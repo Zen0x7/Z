@@ -214,6 +214,8 @@ static bool zlang_parser_parse_type_reference(zlang_parser_t *parser, const char
     return zlang_parser_parse_generic_arguments(parser, _base_name_k, is_function, type_name);
 }
 
+static bool zlang_parse_call_arguments_with_moves(zlang_parser_t *parser, size_t *arguments,
+                                                  bool *moves, size_t *count, size_t capacity);
 static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments, size_t *count,
                                        size_t capacity);
 static bool zlang_parse_expression(zlang_parser_t *parser, size_t *expression);
@@ -523,7 +525,14 @@ static bool zlang_parser_starts_declaration(const zlang_parser_t *parser) {
 
 // NOLINTNEXTLINE(misc-no-recursion)
 static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments, size_t *count,
-                                       size_t capacity) { // NOLINT(misc-no-recursion)
+                                       size_t capacity) {
+    return zlang_parse_call_arguments_with_moves(parser, arguments, NULL, count, capacity);
+}
+
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_parse_call_arguments_with_moves(zlang_parser_t *parser, size_t *arguments,
+                                                  bool *moves, size_t *count,
+                                                  size_t capacity) { // NOLINT(misc-no-recursion)
     if (!zlang_parser_expect(parser, zlang_token_left_paren_, "expected '(' after call")) {
         return false;
     }
@@ -534,6 +543,10 @@ static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments
     }
     for (;;) {
         size_t _argument_k = ZLANG_NO_EXPRESSION;
+        const bool _is_move_k = zlang_parser_current(parser)->kind_ == zlang_token_move_;
+        if (_is_move_k) {
+            zlang_parser_advance(parser);
+        }
         if (!zlang_parse_expression(parser, &_argument_k)) { // NOLINT(misc-no-recursion)
             return false;
         }
@@ -542,6 +555,9 @@ static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments
             return false;
         }
         arguments[*count] = _argument_k;
+        if (moves != NULL) {
+            moves[*count] = _is_move_k;
+        }
         ++*count;
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
             break;
@@ -1024,9 +1040,11 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
             parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_left_paren_) {
             zlang_parser_advance(parser);
             size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+            bool _argument_moves_k[ZLANG_CALL_ARGUMENT_CAPACITY];
             size_t _argument_count_k = 0U;
-            if (!zlang_parse_call_arguments(parser, _arguments_k, &_argument_count_k,
-                                            ZLANG_CALL_ARGUMENT_CAPACITY)) {
+            if (!zlang_parse_call_arguments_with_moves(parser, _arguments_k, _argument_moves_k,
+                                                       &_argument_count_k,
+                                                       ZLANG_CALL_ARGUMENT_CAPACITY)) {
                 return false;
             }
             _expression_k = zlang_parser_add_expression(parser);
@@ -1038,6 +1056,8 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
             for (size_t _argument = 0U; _argument < _argument_count_k; ++_argument) {
                 parser->expressions_[_expression_k].argument_indices_[_argument] =
                     _arguments_k[_argument];
+                parser->expressions_[_expression_k].argument_is_move_[_argument] =
+                    _argument_moves_k[_argument];
             }
             parser->expressions_[_expression_k].argument_count_ = _argument_count_k;
             parser->expressions_[_expression_k].is_string_ =
@@ -2618,11 +2638,14 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
             zlang_parser_advance(parser);
         }
         const zlang_token_kind_t _mode_kind_k = zlang_parser_current(parser)->kind_;
-        if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_) {
-            zlang_parser_unsupported(parser, "expected 'clone' or 'reference' parameter qualifier");
+        if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_ &&
+            _mode_kind_k != zlang_token_heap_) {
+            zlang_parser_unsupported(parser,
+                                     "expected 'clone', 'heap' or 'reference' parameter qualifier");
             return false;
         }
         const bool _is_reference_k = _mode_kind_k == zlang_token_reference_;
+        const bool _is_heap_k = _mode_kind_k == zlang_token_heap_;
         zlang_parser_advance(parser);
         const zlang_token_t *const _type_k = zlang_parser_current(parser);
         const bool _is_array_type_k = _type_k->kind_ == zlang_token_array_;
@@ -2653,6 +2676,7 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
         _parameter_k->column_ = _type_k->column_;
         _parameter_k->is_const_ = _is_const_k;
         _parameter_k->is_reference_ = _is_reference_k;
+        _parameter_k->is_heap_ = _is_heap_k;
         _parameter_k->is_view_ = zlang_std_is_view_type(_parameter_type_k);
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
             break;
@@ -2787,11 +2811,14 @@ static bool zlang_parse_extern_function(zlang_parser_t *parser) {
             zlang_parser_advance(parser);
         }
         const zlang_token_kind_t _mode_kind_k = zlang_parser_current(parser)->kind_;
-        if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_) {
-            zlang_parser_unsupported(parser, "expected 'clone' or 'reference' parameter qualifier");
+        if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_ &&
+            _mode_kind_k != zlang_token_heap_) {
+            zlang_parser_unsupported(parser,
+                                     "expected 'clone', 'heap' or 'reference' parameter qualifier");
             return false;
         }
         const bool _is_reference_k = _mode_kind_k == zlang_token_reference_;
+        const bool _is_heap_k = _mode_kind_k == zlang_token_heap_;
         zlang_parser_advance(parser);
         const char *_parameter_type_k = NULL;
         if (zlang_parser_current(parser)->kind_ == zlang_token_view_) {
@@ -2813,6 +2840,7 @@ static bool zlang_parse_extern_function(zlang_parser_t *parser) {
         _parameter_k->column_ = _name_k->column_;
         _parameter_k->is_const_ = _is_const_k;
         _parameter_k->is_reference_ = _is_reference_k;
+        _parameter_k->is_heap_ = _is_heap_k;
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
             break;
         }
@@ -2922,7 +2950,7 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
     for (;;) {
         const zlang_token_kind_t _qualifier_kind_k = zlang_parser_current(parser)->kind_;
         if (_qualifier_kind_k != zlang_token_const_ && _qualifier_kind_k != zlang_token_clone_ &&
-            _qualifier_kind_k != zlang_token_reference_ &&
+            _qualifier_kind_k != zlang_token_reference_ && _qualifier_kind_k != zlang_token_heap_ &&
             _qualifier_kind_k != zlang_token_array_ &&
             !zlang_parser_is_declaration_type(parser, zlang_parser_current(parser))) {
             break;
@@ -2934,6 +2962,7 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         const zlang_token_t *const _start_k = zlang_parser_current(parser);
         bool _is_const_k = false;
         bool _is_reference_k = false;
+        bool _is_heap_k = false;
         if (_is_main_k) {
             if (_qualifier_kind_k == zlang_token_const_ ||
                 _qualifier_kind_k == zlang_token_clone_ ||
@@ -2949,12 +2978,14 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
                 zlang_parser_advance(parser);
             }
             const zlang_token_kind_t _mode_kind_k = zlang_parser_current(parser)->kind_;
-            if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_) {
-                zlang_parser_unsupported(parser,
-                                         "expected 'clone' or 'reference' parameter qualifier");
+            if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_ &&
+                _mode_kind_k != zlang_token_heap_) {
+                zlang_parser_unsupported(
+                    parser, "expected 'clone', 'heap' or 'reference' parameter qualifier");
                 return false;
             }
             _is_reference_k = _mode_kind_k == zlang_token_reference_;
+            _is_heap_k = _mode_kind_k == zlang_token_heap_;
             zlang_parser_advance(parser);
         }
         const zlang_token_t *const _type_k = zlang_parser_current(parser);
@@ -2985,6 +3016,7 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         _parameter_k->column_ = _start_k->column_;
         _parameter_k->is_const_ = _is_const_k;
         _parameter_k->is_reference_ = _is_reference_k;
+        _parameter_k->is_heap_ = _is_heap_k;
         memset(_parameter_k->extents_, 0, sizeof(_parameter_k->extents_));
         _parameter_k->rank_ = 0U;
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {

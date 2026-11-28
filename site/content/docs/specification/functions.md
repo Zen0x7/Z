@@ -23,7 +23,7 @@ function add(clone int32 left, clone int32 right): int32 {
 }
 ```
 
-`clone` passes a value copy. Mutation affects only the local parameter. `reference` passes an alias to the caller's lvalue; mutation is visible to the caller. `const clone` is a read-only copy and `const reference` is a read-only alias. A mutable `reference` cannot bind a const argument, and reference arguments must be lvalues. References cannot be stored or returned.
+`clone` passes a value copy. Mutation affects only the local parameter. `reference` passes an alias to the caller's lvalue; mutation is visible to the caller. `heap` takes ownership of a heap handle and requires the caller to write `f(move x)`. `const clone` is a read-only copy and `const reference` is a read-only alias. A mutable `reference` cannot bind a const argument, and reference arguments must be lvalues. References cannot be stored or returned.
 
 A `reference` parameter of a small value type with no mutational purpose produces `ZLANG3004`. A mutable reference is warned about when the body never mutates it; `const reference` to a scalar, string or enum is always warned about. Mutated references and references to structs are accepted.
 
@@ -40,10 +40,12 @@ A result category is part of the function contract. `reference T` emits a C poin
 an alias; `clone string` copies bytes into caller-owned bounded storage; `move` transfers ownership
 of a value, not a byte-for-byte copy.
 
-`move` is valid in two forms. A value result uses `return move expr;` with destination-passing: the
-caller allocates the destination and the callee writes directly into it, so no intermediate copy is
-emitted. A heap binding transfers its handle with `heap T b = move a;` or `b = move a;`; the source
-becomes moved-from and can be assigned again.
+`move` is valid in three forms. A value result uses `return move expr;` with destination-passing:
+the caller allocates the destination and the callee writes directly into it, so no intermediate copy
+is emitted. A heap binding transfers its handle with `heap T b = move a;`; the source becomes
+moved-from and can be assigned again. A call transfers ownership when the callee declares a `heap`
+parameter and the caller writes `f(move x)`; the handle is passed by pointer and the callee releases
+it.
 
 `move` is invalid between inline stack bindings. `stack T b = move a;` and `b = move a;` are
 `ZLANG3010`: a stack object has no handle to transfer, so copying its bytes would be a `clone` and

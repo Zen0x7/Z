@@ -103,6 +103,7 @@ typedef struct zlang_ast_expression_t {
     size_t left_;
     size_t right_;
     size_t argument_indices_[ZLANG_CALL_ARGUMENT_CAPACITY];
+    bool argument_is_move_[ZLANG_CALL_ARGUMENT_CAPACITY];
     size_t argument_count_;
     const char *name_;
     const char *base_name_;
@@ -174,6 +175,7 @@ typedef struct zlang_parameter_t {
     uint32_t column_;
     bool is_const_;
     bool is_reference_;
+    bool is_heap_;
     bool is_array_;
     bool is_view_;
 } zlang_parameter_t;

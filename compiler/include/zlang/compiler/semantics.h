@@ -29,6 +29,7 @@ typedef struct zlang_symbol_t {
     bool is_mutated_;
     bool is_const_;
     bool is_reference_;
+    bool is_heap_;
     bool is_moved_;
 } zlang_symbol_t;
 

@@ -3986,9 +3986,14 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             if (_argument > 0U && !zlang_append_text(emitter, ", ")) {
                 return false;
             }
-            if (!zlang_emit_expression_as(program, _index_k, emitter,
-                                          _parameter_k != NULL ? _parameter_k->type_name_ : NULL,
-                                          _parameter_k != NULL && _parameter_k->is_reference_)) {
+            const bool _argument_ok_k =
+                _parameter_k != NULL && _parameter_k->is_heap_
+                    ? zlang_emit_reference_argument(program, _index_k, emitter)
+                    : zlang_emit_expression_as(program, _index_k, emitter,
+                                               _parameter_k != NULL ? _parameter_k->type_name_
+                                                                    : NULL,
+                                               _parameter_k != NULL && _parameter_k->is_reference_);
+            if (!_argument_ok_k) {
                 return false;
             }
         }
@@ -7315,7 +7320,8 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 if (!zlang_register_symbol(
                         emitter, _parameter_k->name_, _parameter_type_name_k, "app_param_",
                         _parameter_k->is_array_ ? _parameter_rank_k : 0U, false, false, false,
-                        _parameter_k->is_reference_, _parameter_name, sizeof(_parameter_name))) {
+                        _parameter_k->is_reference_ || _parameter_k->is_heap_, _parameter_name,
+                        sizeof(_parameter_name))) {
                     return false;
                 }
                 if (_parameter_k->is_array_) {
@@ -7348,12 +7354,14 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                     _parameter_type_k =
                         zlang_generated_type(program, emitter, _parameter_type_name_k);
                 }
+                const bool _parameter_pointer_k =
+                    _parameter_k->is_reference_ || _parameter_k->is_heap_;
                 if (_parameter_type_k == NULL ||
                     (_index > 0U && !zlang_append_text(emitter, ", ")) ||
                     (_parameter_k->is_const_ && !zlang_append_text(emitter, "const ")) ||
                     !zlang_append_text(emitter, _parameter_type_k) ||
-                    (_parameter_k->is_reference_ && !zlang_append_text(emitter, " *")) ||
-                    (!_parameter_k->is_reference_ && !zlang_append_text(emitter, " ")) ||
+                    (_parameter_pointer_k && !zlang_append_text(emitter, " *")) ||
+                    (!_parameter_pointer_k && !zlang_append_text(emitter, " ")) ||
                     !zlang_append_text(emitter, _parameter_name)) {
                     return false;
                 }
@@ -9088,11 +9096,12 @@ static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_
         } else {
             _parameter_type_k = zlang_generated_type(program, emitter, _parameter_type_name_k);
         }
+        const bool _parameter_pointer_k = _parameter_k->is_reference_ || _parameter_k->is_heap_;
         if (_parameter_type_k == NULL || (_index > 0U && !zlang_append_text(emitter, ", ")) ||
             (_parameter_k->is_const_ && !zlang_append_text(emitter, "const ")) ||
             !zlang_append_text(emitter, _parameter_type_k) ||
-            (_parameter_k->is_reference_ && !zlang_append_text(emitter, " *")) ||
-            (!_parameter_k->is_reference_ && !zlang_append_text(emitter, " ")) ||
+            (_parameter_pointer_k && !zlang_append_text(emitter, " *")) ||
+            (!_parameter_pointer_k && !zlang_append_text(emitter, " ")) ||
             !zlang_append_text(emitter, "app_param_") ||
             !zlang_append_text(emitter, _parameter_k->name_)) {
             return false;

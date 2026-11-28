@@ -6333,6 +6333,55 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 _array_symbol_k->array_extents_[_axis] = statement->extents_[_axis];
             }
         }
+        const bool _array_move_source_k =
+            emitter->current_result_category_ == zlang_result_category_value_ &&
+            emitter->current_move_source_ != NULL &&
+            zlang_same_text(statement->name_, emitter->current_move_source_);
+        if (_array_move_source_k && _array_symbol_k != NULL) {
+            if (!zlang_copy_name("app_return", _array_symbol_k->generated_name_,
+                                 sizeof(_array_symbol_k->generated_name_))) {
+                return false;
+            }
+            _array_symbol_k->is_reference_ = true;
+            bool _initializer_ok_k = zlang_append_text(emitter, "(*app_return) = ");
+            if (_initializer_ok_k && statement->expression_ != ZLANG_NO_EXPRESSION) {
+                _initializer_ok_k = zlang_emit_expression(program, statement->expression_, emitter);
+            } else if (_initializer_ok_k && statement->initializer_count_ > 0U) {
+                _initializer_ok_k = zlang_append_text(emitter, "(") &&
+                                    zlang_append_text(emitter, _entry_k->type_name_) &&
+                                    zlang_append_text(emitter, "){ { ") &&
+                                    zlang_emit_sequence_values(program, statement, emitter) &&
+                                    zlang_append_text(emitter, " } }");
+            } else if (_initializer_ok_k) {
+                _initializer_ok_k = zlang_append_text(emitter, "(") &&
+                                    zlang_append_text(emitter, _entry_k->type_name_) &&
+                                    zlang_append_text(emitter, "){ ZLANG_ZERO }");
+            }
+            if (!_initializer_ok_k || !zlang_append_text(emitter, ";\n")) {
+                return false;
+            }
+            return true;
+        }
+        const zlang_ast_statement_t *const _array_move_call_k =
+            zlang_call_value_function(program, statement->expression_);
+        if (_array_move_call_k != NULL) {
+            const char *const _previous_destination_k = emitter->current_move_destination_;
+            if (!zlang_append_text(emitter, _entry_k->type_name_) ||
+                !zlang_append_text(emitter, " ") || !zlang_append_text(emitter, _name) ||
+                !zlang_append_text(emitter, " = { ZLANG_ZERO };\n") ||
+                !zlang_append_indent(emitter, depth)) {
+                return false;
+            }
+            emitter->current_move_destination_ = _name;
+            const bool _call_ok_k =
+                zlang_emit_expression(program, statement->expression_, emitter) &&
+                zlang_append_text(emitter, ";\n");
+            emitter->current_move_destination_ = _previous_destination_k;
+            if (!_call_ok_k) {
+                return false;
+            }
+            return zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
+        }
         if (statement->storage_ == zlang_storage_kind_identified_) {
             return zlang_bind_identified_symbol(emitter, statement, _name, sizeof(_name));
         }

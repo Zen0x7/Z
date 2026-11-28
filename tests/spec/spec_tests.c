@@ -2614,6 +2614,23 @@ static void emits_destination_passing_string_move(zlang_test_context_t *const co
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_make(&app_local_result, ") != NULL);
 }
 
+static void emits_destination_passing_array_move(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function make(): array<int32> {\n"
+                                  "    stack array[2] int32 values = {1, 2};\n"
+                                  "    return move values;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[2] int32 result = make();\n"
+                                  "    return 0;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "void app_fn_make_2_i32(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_return) = ") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_make_2_i32(&app_local_result)") != NULL);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

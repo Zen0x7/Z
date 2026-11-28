@@ -122,7 +122,7 @@ int zlang_wasm_compile(const char *source, const int optimize, char *output,
 
     zlang_memory_plan_t _plan;
     zlang_memory_plan_init(&_plan, _plan_entries, sizeof(_plan_entries) / sizeof(_plan_entries[0]),
-                           ZLANG_DEFAULT_STACK_LIMIT);
+                           ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
     if (!zlang_plan_memory(&_result.program_, &_plan)) {
         zlang_wasm_report(&_diagnostic_state, diagnostics, diagnostics_capacity);
         return ZLANG_WASM_PLAN_FAILED;

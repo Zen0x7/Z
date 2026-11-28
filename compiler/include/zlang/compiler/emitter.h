@@ -174,11 +174,15 @@ typedef struct zlang_emitter_t {
     size_t identified_field_count_;
     bool uses_stateful_std_;
     bool in_function_;
+    bool in_move_declaration_;
     bool has_explicit_main_;
     const zlang_program_t *program_;
     const zlang_ast_statement_t *current_struct_;
     const char *current_return_type_;
     const char *current_return_storage_name_;
+    const char *current_move_destination_;
+    const char *current_move_source_;
+    const char *current_clone_c_type_;
     uint32_t current_return_capacity_;
     zlang_result_category_t current_result_category_;
     const char *current_self_name_;

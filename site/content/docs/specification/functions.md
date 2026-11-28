@@ -38,7 +38,8 @@ function first(clone view<int32> window): int32 { ... }
 
 A result category is part of the function contract. `reference T` emits a C pointer and callers bind
 an alias; `clone string` copies bytes into caller-owned bounded storage; `move` transfers value
-ownership and invalidates the source.
+ownership and invalidates the source. A value result uses destination-passing: the caller allocates
+the destination and the callee writes directly into it. Stack-to-stack moves do not copy.
 
 ```zlang
 function copy_value(): clone string { ... }        // plain return copies
@@ -46,7 +47,9 @@ function borrow_value(): reference string { ... }   // plain return borrows
 function move_value(): string { ... }               // requires return move expr
 ```
 
-`clone` and `reference` use a plain `return expr;`. A value result uses `return move expr;`.
+`clone` and `reference` use a plain `return expr;`. A value result uses `return move expr;`. If a
+move changes storage class, the emitted code performs a copy and the compiler emits
+`ZLANG3007`: the operation was requested as a move but requires a copy.
 
 ## Methods
 

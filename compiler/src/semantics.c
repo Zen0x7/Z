@@ -1244,6 +1244,9 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
         }
         _mutable_k->resolved_type_name_ = _mutable_k->inferred_type_name_;
         _mutable_k->is_const_view_ = _source_symbol_k->is_const_ || context->expected_const_view_;
+        _mutable_k->view_source_storage_ = _source_symbol_k->declaration_ != NULL
+                                               ? _source_symbol_k->declaration_->storage_
+                                               : zlang_storage_kind_unspecified_;
         return _mutable_k->resolved_type_name_;
     }
     case zlang_expression_assignment_: {
@@ -1664,6 +1667,8 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                 _function_k->declaration_->result_category_ == zlang_result_category_reference_;
             _call_expression_k->is_clone_result_ =
                 _function_k->declaration_->result_category_ == zlang_result_category_clone_;
+            _call_expression_k->is_move_result_ =
+                _function_k->declaration_->result_category_ == zlang_result_category_value_;
         }
         if (_imported_k) {
             const char *_argument_types_k[ZLANG_STD_MAX_PARAMETERS] = {NULL};
@@ -2053,10 +2058,18 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 }
                 continue;
             }
+            const bool _bounded_string_field_k =
+                strcmp(_field_k->type_name_, "string") == 0 && _field_k->has_element_capacity_ &&
+                _field_k->capacity_ > 0U && _field_k->expression_ == ZLANG_NO_EXPRESSION &&
+                !_field_k->is_const_;
+            if (_bounded_string_field_k) {
+                continue;
+            }
             if (strcmp(_field_k->type_name_, "string") == 0 ||
                 _field_k->expression_ != ZLANG_NO_EXPRESSION || _field_k->is_const_) {
-                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _field_k,
-                                         "struct fields must be plain scalar or enum declarations");
+                _result_k = zlang_report(
+                    context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _field_k,
+                    "struct fields must be plain scalar, enum, or bounded string declarations");
                 continue;
             }
             const zlang_ast_statement_t *const _previous_k =
@@ -2158,7 +2171,34 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 zlang_find_mutable_symbol(context, _initializer_view_k->name_);
             if (_moved_k != NULL) {
                 _moved_k->is_moved_ = true;
+                const bool _persistent_dest_k =
+                    statement->storage_ == zlang_storage_kind_static_ ||
+                    statement->storage_ == zlang_storage_kind_identified_;
+                const bool _persistent_source_k =
+                    _moved_k->declaration_ != NULL &&
+                    (_moved_k->declaration_->storage_ == zlang_storage_kind_static_ ||
+                     _moved_k->declaration_->storage_ == zlang_storage_kind_identified_);
+                if (_persistent_source_k || _persistent_dest_k) {
+                    (void)zlang_diagnostics_add_warning(
+                        context->diagnostics_, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE, statement->line_,
+                        statement->column_, "move requested but storage change requires a copy");
+                }
             }
+        }
+        if (_initializer_view_k != NULL && zlang_std_is_view_type(statement->type_name_) &&
+            _initializer_view_k->view_source_storage_ == zlang_storage_kind_stack_ &&
+            (statement->storage_ == zlang_storage_kind_static_ ||
+             statement->storage_ == zlang_storage_kind_identified_)) {
+            _result_k = zlang_report_expression(context, ZLANG_DIAGNOSTIC_VIEW_ESCAPE,
+                                                statement->expression_, statement,
+                                                "view would escape the storage it borrows");
+        }
+        if (_initializer_view_k != NULL && _initializer_view_k->is_move_result_ &&
+            (statement->storage_ == zlang_storage_kind_static_ ||
+             statement->storage_ == zlang_storage_kind_identified_)) {
+            (void)zlang_diagnostics_add_warning(
+                context->diagnostics_, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE, statement->line_,
+                statement->column_, "move requested but storage change requires a copy");
         }
         if (_initializer_view_k != NULL && _initializer_view_k->is_const_view_ &&
             zlang_std_is_view_type(statement->type_name_) && !statement->is_const_) {
@@ -2282,11 +2322,27 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         }
         const char *const _actual_k =
             zlang_analyze_expression(context, statement->expression_, statement);
+        if (_function_k != NULL && _return_expression_k != NULL &&
+            zlang_std_is_view_type(context->current_return_type_) &&
+            _return_expression_k->view_source_storage_ == zlang_storage_kind_stack_) {
+            _result_k = zlang_report_expression(context, ZLANG_DIAGNOSTIC_VIEW_ESCAPE,
+                                                statement->expression_, statement,
+                                                "view result would escape the storage it borrows");
+        }
         if (_function_k != NULL && statement->is_move_expression_ && _return_expression_k != NULL &&
             _return_expression_k->kind_ == zlang_expression_identifier_) {
             zlang_symbol_t *const _moved_k =
                 zlang_find_mutable_symbol(context, _return_expression_k->name_);
             if (_moved_k != NULL) {
+                const bool _persistent_source_k =
+                    _moved_k->declaration_ != NULL &&
+                    (_moved_k->declaration_->storage_ == zlang_storage_kind_static_ ||
+                     _moved_k->declaration_->storage_ == zlang_storage_kind_identified_);
+                if (_persistent_source_k) {
+                    (void)zlang_diagnostics_add_warning(
+                        context->diagnostics_, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE, statement->line_,
+                        statement->column_, "move requested but storage change requires a copy");
+                }
                 _moved_k->is_moved_ = true;
             }
         }
@@ -3156,6 +3212,100 @@ static bool zlang_validate_jumps(const zlang_program_t *program, zlang_diagnosti
     return _result_k;
 }
 
+static bool zlang_function_uses_shared_static(const zlang_program_t *program,
+                                              const zlang_ast_statement_t *function) {
+    if (function == NULL || program == NULL) {
+        return false;
+    }
+    const size_t _end_k = function->body_start_ + function->body_count_;
+    for (size_t _index_k = function->body_start_;
+         _index_k < _end_k && _index_k < program->statement_count_; ++_index_k) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index_k];
+        if ((_statement_k->kind_ == zlang_statement_declaration_ ||
+             _statement_k->kind_ == zlang_statement_array_declaration_) &&
+            (_statement_k->storage_ == zlang_storage_kind_static_ ||
+             _statement_k->storage_ == zlang_storage_kind_identified_)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_expression_calls(const zlang_program_t *program, size_t index,
+                                   const char *callee) {
+    if (index == ZLANG_NO_EXPRESSION || index >= program->expression_count_ || callee == NULL) {
+        return false;
+    }
+    const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];
+    if (_expression_k->kind_ == zlang_expression_call_ && _expression_k->name_ != NULL &&
+        strcmp(_expression_k->name_, callee) == 0) {
+        return true;
+    }
+    if (zlang_expression_calls(program, _expression_k->left_, callee) ||
+        zlang_expression_calls(program, _expression_k->right_, callee)) {
+        return true;
+    }
+    for (size_t _argument_k = 0U;
+         _argument_k < _expression_k->argument_count_ && _argument_k < ZLANG_CALL_ARGUMENT_CAPACITY;
+         ++_argument_k) {
+        if (zlang_expression_calls(program, _expression_k->argument_indices_[_argument_k],
+                                   callee)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool zlang_function_calls(const zlang_program_t *program,
+                                 const zlang_ast_statement_t *function, const char *callee) {
+    if (program == NULL || function == NULL || callee == NULL) {
+        return false;
+    }
+    const size_t _end_k = function->body_start_ + function->body_count_;
+    for (size_t _index_k = function->body_start_;
+         _index_k < _end_k && _index_k < program->statement_count_; ++_index_k) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index_k];
+        if (zlang_expression_calls(program, _statement_k->expression_, callee) ||
+            zlang_expression_calls(program, _statement_k->initializer_statement_, callee) ||
+            zlang_expression_calls(program, _statement_k->update_expression_, callee)) {
+            return true;
+        }
+        for (size_t _initializer_k = 0U; _initializer_k < _statement_k->initializer_count_;
+             ++_initializer_k) {
+            if (zlang_expression_calls(program, _statement_k->initializer_start_ + _initializer_k,
+                                       callee)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static void zlang_warn_shared_static_nesting(zlang_program_t *program,
+                                             zlang_diagnostics_t *diagnostics) {
+    for (size_t _index_k = 0U; _index_k < program->statement_count_; ++_index_k) {
+        const zlang_ast_statement_t *const _function_k = &program->statements_[_index_k];
+        if (_function_k->kind_ != zlang_statement_function_ ||
+            !zlang_function_uses_shared_static(program, _function_k)) {
+            continue;
+        }
+        for (size_t _candidate_index_k = 0U; _candidate_index_k < program->statement_count_;
+             ++_candidate_index_k) {
+            const zlang_ast_statement_t *const _candidate_k =
+                &program->statements_[_candidate_index_k];
+            if (_candidate_k != _function_k && _candidate_k->kind_ == zlang_statement_function_ &&
+                _candidate_k->name_ != NULL &&
+                zlang_function_uses_shared_static(program, _candidate_k) &&
+                zlang_function_calls(program, _function_k, _candidate_k->name_)) {
+                (void)zlang_diagnostics_add_warning(
+                    diagnostics, ZLANG_DIAGNOSTIC_SHARED_STATIC_NESTING, _function_k->line_,
+                    _function_k->column_, "nested call reuses shared static storage");
+            }
+        }
+    }
+}
+
 bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *context) {
     context->program_ = program;
     if (!zlang_register_imports(program, context) ||
@@ -3180,5 +3330,6 @@ bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *c
         }
     }
     zlang_report_unused_capacities(context);
+    zlang_warn_shared_static_nesting(program, context->diagnostics_);
     return _result_k && !context->has_error_;
 }

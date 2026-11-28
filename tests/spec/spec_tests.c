@@ -131,7 +131,7 @@ static bool zlang_spec_transpile(zlang_spec_session_t *session, const char *sour
 
     zlang_memory_plan_init(&session->plan_, session->plan_entries_,
                            sizeof(session->plan_entries_) / sizeof(session->plan_entries_[0]),
-                           ZLANG_SPEC_TEST_STACK_LIMIT);
+                           ZLANG_SPEC_TEST_STACK_LIMIT, &session->diagnostics_);
     if (!zlang_plan_memory(&session->result_.program_, &session->plan_)) {
         return false;
     }
@@ -2282,7 +2282,12 @@ static void emits_move_return_expression(zlang_test_context_t *const context) {
                                   "}";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_move_value(void)") != NULL);
+    ZLANG_CHECK(
+        context,
+        strstr(_session.output_,
+               "void app_fn_move_value(zlang_string_t *app_return, char *app_return_storage, "
+               "uint32_t app_return_capacity)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_return)") != NULL);
 }
 
 static void rejects_move_in_clone_result(zlang_test_context_t *const context) {
@@ -2446,6 +2451,167 @@ static void emits_deep_string_clone(zlang_test_context_t *const context) {
                        "app_fn_copy(char *app_return_storage, uint32_t app_return_capacity)") !=
                     NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_clone(") != NULL);
+}
+
+static void rejects_stack_overflow(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[128] int32 values;\n"
+                                  "    return 0;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_STACK_OVERFLOW));
+}
+
+static void warns_move_downgrade(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
+        "function main(): clone int32 {\n"
+        "    stack Box box = Box(7);\n"
+        "    static Box saved = move box;\n"
+        "    return 0;\n"
+        "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_spec_count_diagnostics(&_session, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE) > 0U);
+}
+
+static void rejects_view_escape(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[4] int32 data;\n"
+                                  "    static view<int32> escaped = to_view(data, 0U, 4U);\n"
+                                  "    return 0;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_VIEW_ESCAPE));
+}
+
+static void emits_view_result(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function window(): clone view<int32> {\n"
+                                  "    static array[4] int32 data;\n"
+                                  "    return to_view(data, 0U, 4U);\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack view<int32> result = window();\n"
+                                  "    return result[0];\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_view_t app_fn_window(void)") != NULL);
+}
+
+static void rejects_view_result_from_stack(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function window(): clone view<int32> {\n"
+                                  "    stack array[4] int32 data;\n"
+                                  "    return to_view(data, 0U, 4U);\n"
+                                  "}";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_VIEW_ESCAPE));
+}
+
+static void warns_shared_static_nesting(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function inner(): clone int32 {\n"
+                                  "    static int32 shared = 1;\n"
+                                  "    return shared;\n"
+                                  "}\n"
+                                  "function outer(): clone int32 {\n"
+                                  "    static int32 local = 2;\n"
+                                  "    return inner();\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_spec_count_diagnostics(&_session,
+                                                      ZLANG_DIAGNOSTIC_SHARED_STATIC_NESTING) > 0U);
+}
+
+static void emits_deep_struct_clone(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Note { string[8] text; constructor(clone string initial) { text = initial; } }\n"
+        "function copy(): clone Note {\n"
+        "    stack Note note = Note(\"abc\");\n"
+        "    return note;\n"
+        "}\n"
+        "function main(): clone int32 {\n"
+        "    stack Note result = copy();\n"
+        "    return 0;\n"
+        "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "char text_storage[9]") != NULL);
+    ZLANG_CHECK(
+        context,
+        strstr(_session.output_,
+               "self.text_ = zlang_string_clone(app_param_initial, self.text_storage, 8)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_rebind_app_struct_note_t(") != NULL);
+}
+
+static void emits_deep_string_array_clone(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function copy(): clone array<string> {\n"
+                                  "    stack array[2] string[8] names = {\"a\", \"b\"};\n"
+                                  "    return names;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[2] string[8] result = copy();\n"
+                                  "    return 0;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "static void app_rebind_zlang_gen_array_string_2_t") != NULL);
+}
+
+static void emits_destination_passing_move(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
+        "function make(): Box {\n"
+        "    stack Box box = Box(7);\n"
+        "    return move box;\n"
+        "}\n"
+        "function main(): clone int32 {\n"
+        "    stack Box result = make();\n"
+        "    return 0;\n"
+        "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "void app_fn_make(app_struct_box_t *app_return)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_return)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_make(&app_local_result)") != NULL);
+}
+
+static void emits_destination_passing_string_move(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function make(): string {\n"
+                                  "    stack string[8] value = \"abc\";\n"
+                                  "    return move value;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack string[8] result = make();\n"
+                                  "    return 0;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(
+        context,
+        strstr(_session.output_,
+               "(*app_return) = zlang_string_clone(zlang_gen_literal_0, app_return_storage, "
+               "app_return_capacity)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_make(&app_local_result, ") != NULL);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

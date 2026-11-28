@@ -426,7 +426,7 @@ int main(int argc, char **argv) {
     }
 
     zlang_memory_plan_init(&_plan, _plan_entries, sizeof(_plan_entries) / sizeof(_plan_entries[0]),
-                           ZLANG_DEFAULT_STACK_LIMIT);
+                           ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
     if (!zlang_plan_memory(&_result.program_, &_plan)) {
         return 2;
     }

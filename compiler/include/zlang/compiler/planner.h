@@ -6,6 +6,7 @@
 #define ZLANG_COMPILER_PLANNER_H
 
 #include "zlang/compiler/ast.h"
+#include "zlang/compiler/diagnostics.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -29,10 +30,12 @@ typedef struct zlang_memory_plan_t {
     size_t capacity_;
     size_t count_;
     uint32_t stack_limit_;
+    zlang_diagnostics_t *diagnostics_;
 } zlang_memory_plan_t;
 
 void zlang_memory_plan_init(zlang_memory_plan_t *plan, zlang_memory_plan_entry_t *entries,
-                            size_t capacity, uint32_t stack_limit);
+                            size_t capacity, uint32_t stack_limit,
+                            zlang_diagnostics_t *diagnostics);
 
 bool zlang_plan_memory(const zlang_program_t *program, zlang_memory_plan_t *plan);
 

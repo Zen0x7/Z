@@ -55,7 +55,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *const data, size_t size) {
     }
 
     zlang_memory_plan_init(&_plan_k, _plan_entries_k, ZLANG_FUZZ_PLAN_CAPACITY,
-                           ZLANG_DEFAULT_STACK_LIMIT);
+                           ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_sink_k);
     if (!zlang_plan_memory(&_result_k.program_, &_plan_k)) {
         return 0;
     }

@@ -86,6 +86,14 @@ typedef enum zlang_expression_kind_t {
     zlang_expression_variant_pattern_
 } zlang_expression_kind_t;
 
+typedef enum zlang_storage_kind_t {
+    zlang_storage_kind_unspecified_,
+    zlang_storage_kind_stack_,
+    zlang_storage_kind_static_,
+    zlang_storage_kind_identified_,
+    zlang_storage_kind_heap_
+} zlang_storage_kind_t;
+
 typedef struct zlang_ast_string_value_t {
     const char *data_;
     uint32_t length_;
@@ -117,16 +125,10 @@ typedef struct zlang_ast_expression_t {
     bool is_const_view_;
     bool is_reference_result_;
     bool is_clone_result_;
+    zlang_storage_kind_t view_source_storage_;
+    bool is_move_result_;
     bool is_proven_;
 } zlang_ast_expression_t;
-
-typedef enum zlang_storage_kind_t {
-    zlang_storage_kind_unspecified_,
-    zlang_storage_kind_stack_,
-    zlang_storage_kind_static_,
-    zlang_storage_kind_identified_,
-    zlang_storage_kind_heap_
-} zlang_storage_kind_t;
 
 typedef enum zlang_result_category_t {
     zlang_result_category_value_,
@@ -215,6 +217,7 @@ typedef struct zlang_ast_statement_t {
     bool is_concurrent_;
     zlang_result_category_t result_category_;
     bool is_move_expression_;
+    bool is_move_source_;
     bool is_reference_binding_;
     uint32_t return_extents_[ZLANG_ARRAY_MAX_RANK];
     uint32_t return_rank_;

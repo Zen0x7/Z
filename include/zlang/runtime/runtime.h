@@ -14,14 +14,24 @@
 #include <stdio.h>
 #include <string.h>
 
+#define ZLANG_STRING_ASSIGN(base, field, value, capacity)                                          \
+    ((base).field##_ = zlang_string_clone((value), (base).field##_storage_, (capacity)))
+
 #if defined(_MSC_VER)
 #define ZLANG_CONCURRENT __declspec(thread)
+#define ZLANG_CONCURRENT_SUPPORTED 1
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__STDC_NO_THREADS__)
 #define ZLANG_CONCURRENT _Thread_local
+#define ZLANG_CONCURRENT_SUPPORTED 1
+#elif defined(__wasm__) || defined(__EMSCRIPTEN__)
+#define ZLANG_CONCURRENT
+#define ZLANG_CONCURRENT_SUPPORTED 0
 #elif defined(__GNUC__) || defined(__clang__)
 #define ZLANG_CONCURRENT __thread
+#define ZLANG_CONCURRENT_SUPPORTED 1
 #else
 #define ZLANG_CONCURRENT
+#define ZLANG_CONCURRENT_SUPPORTED 0
 #endif
 
 /** @file
@@ -679,23 +689,20 @@ ZLANG_STATIC_INLINE zlang_string_t zlang_string_array_append(char *storage, zlan
     return _stored_k;
 }
 
-#if defined(ZLANG_STD_VIEW)
-
-/** @brief Bounded borrowed window over caller-owned contiguous storage. */
-typedef struct zlang_view_t {
-    void *data_;
-    uint32_t length_;
-    size_t element_size_;
-} zlang_view_t;
-
-/** @brief Create a bounded view with an offset and count. */
-ZLANG_STATIC_INLINE zlang_view_t zlang_view_make(void *data, uint32_t capacity, uint32_t offset,
-                                                 uint32_t count, size_t element_size) {
-    if (data == NULL || element_size == 0U || offset > capacity || count > capacity - offset) {
-        zlang_trap(ZLANG_TRAP_BOUNDS);
+/** @brief Rebind a length to caller-owned storage after an aggregate copy. */
+ZLANG_STATIC_INLINE zlang_string_t zlang_string_attach(char *storage, uint32_t length,
+                                                       uint32_t capacity) {
+    if (storage == NULL) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+        return (zlang_string_t){(char *)0, 0U};
     }
-    zlang_view_t _view_k = {(char *)data + ((size_t)offset * element_size), count, element_size};
-    return _view_k;
+    if (length > capacity) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+        return (zlang_string_t){storage, 0U};
+    }
+    storage[length] = '\0';
+    zlang_string_t _result_k = {storage, length};
+    return _result_k;
 }
 
 /** @brief Copy a string view into caller-owned storage and return a bounded view. */
@@ -714,6 +721,25 @@ ZLANG_STATIC_INLINE zlang_string_t zlang_string_clone(zlang_string_t source, cha
     storage[_count_k] = '\0';
     zlang_string_t _result_k = {storage, _count_k};
     return _result_k;
+}
+
+#if defined(ZLANG_STD_VIEW)
+
+/** @brief Bounded borrowed window over caller-owned contiguous storage. */
+typedef struct zlang_view_t {
+    void *data_;
+    uint32_t length_;
+    size_t element_size_;
+} zlang_view_t;
+
+/** @brief Create a bounded view with an offset and count. */
+ZLANG_STATIC_INLINE zlang_view_t zlang_view_make(void *data, uint32_t capacity, uint32_t offset,
+                                                 uint32_t count, size_t element_size) {
+    if (data == NULL || element_size == 0U || offset > capacity || count > capacity - offset) {
+        zlang_trap(ZLANG_TRAP_BOUNDS);
+    }
+    zlang_view_t _view_k = {(char *)data + ((size_t)offset * element_size), count, element_size};
+    return _view_k;
 }
 
 /** @brief Create a bounded read-only view with an offset and count. */

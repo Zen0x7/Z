@@ -9,11 +9,13 @@
 #include <string.h>
 
 void zlang_memory_plan_init(zlang_memory_plan_t *plan, zlang_memory_plan_entry_t *entries,
-                            size_t capacity, uint32_t stack_limit) {
+                            size_t capacity, uint32_t stack_limit,
+                            zlang_diagnostics_t *diagnostics) {
     plan->entries_ = entries;
     plan->capacity_ = capacity;
     plan->count_ = 0U;
     plan->stack_limit_ = stack_limit;
+    plan->diagnostics_ = diagnostics;
 }
 
 static const zlang_ast_statement_t *zlang_find_struct(const zlang_program_t *program,
@@ -315,6 +317,13 @@ bool zlang_plan_memory(const zlang_program_t *program, zlang_memory_plan_t *plan
             return false;
         }
         _entry_k->statement_ = _statement_k;
+        if (_statement_k->storage_ == zlang_storage_kind_stack_ &&
+            _entry_k->size_ > plan->stack_limit_ && plan->diagnostics_ != NULL) {
+            (void)zlang_diagnostics_add(plan->diagnostics_, ZLANG_DIAGNOSTIC_STACK_OVERFLOW,
+                                        _statement_k->line_, _statement_k->column_,
+                                        "stack declaration exceeds the stack limit");
+            return false;
+        }
         if (_statement_k->storage_ == zlang_storage_kind_static_ ||
             _statement_k->storage_ == zlang_storage_kind_identified_ ||
             (_statement_k->storage_ == zlang_storage_kind_unspecified_ &&

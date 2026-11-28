@@ -3,6 +3,7 @@ add_library(zlang_compiler_core STATIC
     src/emitter.c
     src/generics.c
     src/lexer.c
+    src/lifetime.c
     src/optimizer.c
     src/parser.c
     src/planner.c

@@ -140,7 +140,7 @@ keep the notices current.
 | `include/zlang/runtime/runtime.h` | Runtime primitives used by emitted C: strings, print, traps, streams |
 | `include/zlang/standard/` | Header-only standard library domains activated by generated macros |
 | `include/zlang/detail/inline.h` | Private shared helper for `static inline` across compilers |
-| `compiler/` | Compiler core: lexer, parser, AST, diagnostics, semantics, planner and C emitter |
+| `compiler/` | Compiler core: lexer, parser, AST, diagnostics, semantics, lifetime, planner and C emitter |
 | `tools/zc/` | Universal `zlang` driver: compile, `init` scaffolding and `zlang.yaml` module resolution |
 | `tools/wasm/` | Reproducible builds for `zc.wasm`, `clang.wasm`, `lld.wasm` and the sysroot |
 | `tests/<module>/` | One test module: CMake file, X-macro case list, test source |

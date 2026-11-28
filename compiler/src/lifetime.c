@@ -1,0 +1,153 @@
+#include "zlang/compiler/lifetime.h"
+
+#include <string.h>
+
+void zlang_lifetime_plan_init(zlang_lifetime_plan_t *plan) {
+    if (plan == NULL) {
+        return;
+    }
+    memset(plan, 0, sizeof(*plan));
+}
+
+static const char *zlang_lifetime_identifier(const zlang_program_t *program, size_t index) {
+    if (index == ZLANG_NO_EXPRESSION || index >= program->expression_count_ ||
+        program->expressions_[index].kind_ != zlang_expression_identifier_) {
+        return NULL;
+    }
+    return program->expressions_[index].name_;
+}
+
+static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *name,
+                                     const zlang_ast_statement_t *declaration) {
+    if (name == NULL || plan->owner_count_ >= ZLANG_LIFETIME_MAX_OWNERS) {
+        return false;
+    }
+    for (size_t _index = 0U; _index < plan->owner_count_; ++_index) {
+        if (strcmp(plan->owners_[_index].name_, name) == 0) {
+            return true;
+        }
+    }
+    plan->owners_[plan->owner_count_].name_ = name;
+    plan->owners_[plan->owner_count_].declaration_ = declaration;
+    ++plan->owner_count_;
+    return true;
+}
+
+static bool zlang_lifetime_add_release(zlang_lifetime_plan_t *plan,
+                                       const zlang_ast_statement_t *statement, size_t owner_index,
+                                       bool is_fallthrough) {
+    if (plan->release_count_ >= ZLANG_LIFETIME_MAX_ACTIONS) {
+        return false;
+    }
+    for (size_t _index = 0U; _index < plan->release_count_; ++_index) {
+        const zlang_lifetime_release_t *const _existing_k = &plan->releases_[_index];
+        if (_existing_k->statement_ == statement && _existing_k->owner_index_ == owner_index &&
+            _existing_k->is_fallthrough_ == is_fallthrough) {
+            return true;
+        }
+    }
+    plan->releases_[plan->release_count_].statement_ = statement;
+    plan->releases_[plan->release_count_].owner_index_ = owner_index;
+    plan->releases_[plan->release_count_].is_fallthrough_ = is_fallthrough;
+    ++plan->release_count_;
+    return true;
+}
+
+static bool zlang_lifetime_plan_function(const zlang_program_t *program,
+                                         zlang_lifetime_plan_t *plan,
+                                         const zlang_ast_statement_t *function,
+                                         size_t owner_start) {
+    const size_t _end_k = function->body_start_ + function->body_count_;
+    for (size_t _index = function->body_start_;
+         _index < _end_k && _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->kind_ == zlang_statement_declaration_ &&
+            _statement_k->storage_ == zlang_storage_kind_heap_ &&
+            !zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k)) {
+            return false;
+        }
+    }
+    for (size_t _index = function->body_start_;
+         _index < _end_k && _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->kind_ != zlang_statement_return_) {
+            continue;
+        }
+        const char *const _moved_k =
+            _statement_k->is_move_expression_
+                ? zlang_lifetime_identifier(program, _statement_k->expression_)
+                : NULL;
+        for (size_t _owner = owner_start; _owner < plan->owner_count_; ++_owner) {
+            if (_moved_k != NULL && strcmp(plan->owners_[_owner].name_, _moved_k) == 0) {
+                continue;
+            }
+            if (!zlang_lifetime_add_release(plan, _statement_k, _owner, false)) {
+                return false;
+            }
+        }
+    }
+    const bool _ends_with_return_k =
+        function->body_count_ > 0U && _end_k - 1U < program->statement_count_ &&
+        program->statements_[_end_k - 1U].kind_ == zlang_statement_return_;
+    if (!_ends_with_return_k) {
+        for (size_t _owner = owner_start; _owner < plan->owner_count_; ++_owner) {
+            if (!zlang_lifetime_add_release(plan, function, _owner, true)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *plan) {
+    if (program == NULL || plan == NULL) {
+        return false;
+    }
+    zlang_lifetime_plan_init(plan);
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->kind_ != zlang_statement_function_ || _statement_k->is_extern_) {
+            continue;
+        }
+        const size_t _owner_start_k = plan->owner_count_;
+        if (!zlang_lifetime_plan_function(program, plan, _statement_k, _owner_start_k)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+size_t zlang_lifetime_release_count(const zlang_lifetime_plan_t *plan,
+                                    const zlang_ast_statement_t *statement, bool is_fallthrough) {
+    if (plan == NULL || statement == NULL) {
+        return 0U;
+    }
+    size_t _count_k = 0U;
+    for (size_t _index = 0U; _index < plan->release_count_; ++_index) {
+        const zlang_lifetime_release_t *const _release_k = &plan->releases_[_index];
+        if (_release_k->statement_ == statement && _release_k->is_fallthrough_ == is_fallthrough) {
+            ++_count_k;
+        }
+    }
+    return _count_k;
+}
+
+const char *zlang_lifetime_release_name(const zlang_lifetime_plan_t *plan,
+                                        const zlang_ast_statement_t *statement, bool is_fallthrough,
+                                        size_t index) {
+    if (plan == NULL || statement == NULL) {
+        return NULL;
+    }
+    size_t _seen_k = 0U;
+    for (size_t _release = 0U; _release < plan->release_count_; ++_release) {
+        const zlang_lifetime_release_t *const _entry_k = &plan->releases_[_release];
+        if (_entry_k->statement_ != statement || _entry_k->is_fallthrough_ != is_fallthrough) {
+            continue;
+        }
+        if (_seen_k == index && _entry_k->owner_index_ < plan->owner_count_) {
+            return plan->owners_[_entry_k->owner_index_].name_;
+        }
+        ++_seen_k;
+    }
+    return NULL;
+}

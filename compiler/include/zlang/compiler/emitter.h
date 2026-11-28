@@ -7,6 +7,7 @@
 
 #include "zlang/compiler/ast.h"
 #include "zlang/compiler/diagnostics.h"
+#include "zlang/compiler/lifetime.h"
 #include "zlang/compiler/planner.h"
 
 #include <stdbool.h>
@@ -176,8 +177,7 @@ typedef struct zlang_emitter_t {
     bool in_function_;
     bool in_move_declaration_;
     bool has_explicit_main_;
-    char heap_locals_[64][ZLANG_EMITTED_NAME_CAPACITY];
-    size_t heap_local_count_;
+    const zlang_lifetime_plan_t *lifetime_;
     const zlang_program_t *program_;
     const zlang_ast_statement_t *current_struct_;
     const char *current_return_type_;
@@ -198,6 +198,8 @@ typedef struct zlang_emitter_t {
     const char *match_binding_types_[16];
     size_t match_binding_count_;
 } zlang_emitter_t;
+
+void zlang_emitter_set_lifetime(zlang_emitter_t *emitter, const zlang_lifetime_plan_t *plan);
 
 void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
                         zlang_diagnostics_t *diagnostics, const zlang_memory_plan_t *plan);

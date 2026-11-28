@@ -36,6 +36,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *const data, size_t size) {
     zlang_parse_result_t _result_k;
     zlang_semantic_context_t _semantic_k;
     zlang_memory_plan_t _plan_k;
+    zlang_lifetime_plan_t _lifetime_k;
     zlang_emitter_t _emitter_k;
 
     zlang_fuzz_source(_source_k, sizeof(_source_k), data, size);
@@ -54,6 +55,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *const data, size_t size) {
         return 0;
     }
 
+    zlang_lifetime_plan_init(&_lifetime_k);
+    if (!zlang_plan_lifetime(&_result_k.program_, &_lifetime_k)) {
+        return 0;
+    }
     zlang_memory_plan_init(&_plan_k, _plan_entries_k, ZLANG_FUZZ_PLAN_CAPACITY,
                            ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_sink_k);
     if (!zlang_plan_memory(&_result_k.program_, &_plan_k)) {
@@ -61,6 +66,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *const data, size_t size) {
     }
 
     zlang_emitter_init(&_emitter_k, _output_k, sizeof(_output_k), &_diagnostic_sink_k, &_plan_k);
+    zlang_emitter_set_lifetime(&_emitter_k, &_lifetime_k);
     (void)zlang_emit_program(&_result_k.program_, &_emitter_k);
     return 0;
 }

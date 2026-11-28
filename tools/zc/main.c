@@ -4,6 +4,7 @@
 
 #include "zlang/compiler/diagnostics.h"
 #include "zlang/compiler/emitter.h"
+#include "zlang/compiler/lifetime.h"
 #include "zlang/compiler/optimizer.h"
 #include "zlang/compiler/parser.h"
 #include "zlang/compiler/planner.h"
@@ -559,6 +560,7 @@ int main(int argc, char **argv) {
     zlang_parse_result_t _result;
     zlang_semantic_context_t _semantic;
     zlang_memory_plan_t _plan;
+    zlang_lifetime_plan_t _lifetime;
     zlang_emitter_t _emitter;
     zlang_parser_init(&_parser, _tokens, sizeof(_tokens) / sizeof(_tokens[0]), _expressions,
                       sizeof(_expressions) / sizeof(_expressions[0]), _statements,
@@ -584,10 +586,15 @@ int main(int argc, char **argv) {
 
     zlang_memory_plan_init(&_plan, _plan_entries, sizeof(_plan_entries) / sizeof(_plan_entries[0]),
                            ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
+    zlang_lifetime_plan_init(&_lifetime);
+    if (!zlang_plan_lifetime(&_result.program_, &_lifetime)) {
+        return 2;
+    }
     if (!zlang_plan_memory(&_result.program_, &_plan)) {
         return 2;
     }
     zlang_emitter_init(&_emitter, _output, sizeof(_output), &_diagnostic_state, &_plan);
+    zlang_emitter_set_lifetime(&_emitter, &_lifetime);
     _emitter.emit_comments_ = !_disable_comments_k;
     _emitter.force_timing_ = _timing_k;
     _emitter.force_dump_ = _dump_k;

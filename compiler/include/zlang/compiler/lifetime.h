@@ -1,0 +1,49 @@
+/** @file
+ * @brief Static ownership and cleanup planning API.
+ */
+
+#ifndef ZLANG_COMPILER_LIFETIME_H
+#define ZLANG_COMPILER_LIFETIME_H
+
+#include "zlang/compiler/ast.h"
+#include "zlang/compiler/diagnostics.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#define ZLANG_LIFETIME_MAX_OWNERS 128U
+#define ZLANG_LIFETIME_MAX_ACTIONS 256U
+
+/* The lifetime plan records which heap handles are released at each exit point.
+   It performs no allocation and emits no C; the emitter consumes it. */
+
+typedef struct zlang_lifetime_owner_t {
+    const char *name_;
+    const zlang_ast_statement_t *declaration_;
+} zlang_lifetime_owner_t;
+
+typedef struct zlang_lifetime_release_t {
+    const zlang_ast_statement_t *statement_;
+    size_t owner_index_;
+    bool is_fallthrough_;
+} zlang_lifetime_release_t;
+
+typedef struct zlang_lifetime_plan_t {
+    zlang_lifetime_owner_t owners_[ZLANG_LIFETIME_MAX_OWNERS];
+    size_t owner_count_;
+    zlang_lifetime_release_t releases_[ZLANG_LIFETIME_MAX_ACTIONS];
+    size_t release_count_;
+} zlang_lifetime_plan_t;
+
+void zlang_lifetime_plan_init(zlang_lifetime_plan_t *plan);
+
+bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *plan);
+
+size_t zlang_lifetime_release_count(const zlang_lifetime_plan_t *plan,
+                                    const zlang_ast_statement_t *statement, bool is_fallthrough);
+
+const char *zlang_lifetime_release_name(const zlang_lifetime_plan_t *plan,
+                                        const zlang_ast_statement_t *statement, bool is_fallthrough,
+                                        size_t index);
+
+#endif /* ZLANG_COMPILER_LIFETIME_H */

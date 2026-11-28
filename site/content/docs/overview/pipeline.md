@@ -10,10 +10,10 @@ navigation:
 The compiler is a sequence of small stages:
 
 ```console
-source.zlang -> lexer -> parser -> semantics -> planner -> emitter -> C compiler
+source.zlang -> lexer -> parser -> semantics -> lifetime -> planner -> emitter -> C compiler
 ```
 
-The lexer reads source text. The parser builds a flat AST. Semantic analysis binds names and checks types. The planner decides storage. The emitter writes C99.
+The lexer reads source text. The parser builds a flat AST. Semantic analysis binds names and checks types. The lifetime pass plans heap ownership and releases. The planner decides storage. The emitter writes C99.
 
 `zlang --emit-c` stops after the emitter. Without that flag, the driver calls the host C compiler.
 

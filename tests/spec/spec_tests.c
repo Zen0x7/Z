@@ -1,5 +1,6 @@
 #include "zlang/compiler/diagnostics.h"
 #include "zlang/compiler/emitter.h"
+#include "zlang/compiler/lifetime.h"
 #include "zlang/compiler/optimizer.h"
 #include "zlang/compiler/parser.h"
 #include "zlang/compiler/planner.h"
@@ -28,6 +29,7 @@ typedef struct zlang_spec_session_t {
     zlang_diagnostics_t diagnostics_;
     zlang_semantic_context_t semantic_;
     zlang_memory_plan_t plan_;
+    zlang_lifetime_plan_t lifetime_;
     zlang_parser_t parser_;
     zlang_parse_result_t result_;
     char source_[8192];
@@ -129,6 +131,10 @@ static bool zlang_spec_transpile(zlang_spec_session_t *session, const char *sour
         return false;
     }
 
+    zlang_lifetime_plan_init(&session->lifetime_);
+    if (!zlang_plan_lifetime(&session->result_.program_, &session->lifetime_)) {
+        return false;
+    }
     zlang_memory_plan_init(&session->plan_, session->plan_entries_,
                            sizeof(session->plan_entries_) / sizeof(session->plan_entries_[0]),
                            ZLANG_SPEC_TEST_STACK_LIMIT, &session->diagnostics_);
@@ -139,6 +145,7 @@ static bool zlang_spec_transpile(zlang_spec_session_t *session, const char *sour
     memset(&session->emitter_, 0, sizeof(session->emitter_));
     zlang_emitter_init(&session->emitter_, session->output_, sizeof(session->output_),
                        &session->diagnostics_, &session->plan_);
+    zlang_emitter_set_lifetime(&session->emitter_, &session->lifetime_);
     return zlang_emit_program(&session->result_.program_, &session->emitter_);
 }
 
@@ -1202,6 +1209,7 @@ static bool zlang_spec_transpile_tto(zlang_spec_session_t *session, const char *
     memset(&session->emitter_, 0, sizeof(session->emitter_));
     zlang_emitter_init(&session->emitter_, session->output_, sizeof(session->output_),
                        &session->diagnostics_, &session->plan_);
+    zlang_emitter_set_lifetime(&session->emitter_, &session->lifetime_);
     return zlang_emit_program(&session->result_.program_, &session->emitter_);
 }
 
@@ -2793,6 +2801,44 @@ static void rejects_heap_string(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+}
+
+static void releases_heap_on_each_return(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
+                                  "    heap int32 value = 7;\n"
+                                  "    if (flag) {\n"
+                                  "        return value;\n"
+                                  "    }\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_,
+                                                      "zlang_heap_release(app_local_value)") == 2U);
+}
+
+static void releases_heap_on_fallthrough(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function touch() {\n"
+                                  "    heap int32 value = 7;\n"
+                                  "    value = 9;\n"
+                                  "    return;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_release(app_local_value)") != NULL);
+}
+
+static void transfers_heap_without_release_on_move_return(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function make(): int32 {\n"
+                                  "    heap int32 value = 7;\n"
+                                  "    return move value;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_release(app_local_value)") == NULL);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

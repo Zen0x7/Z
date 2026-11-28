@@ -10,7 +10,7 @@ it. When it disagrees with the site, the site wins until this file is updated.
 
 Zlang is a source-to-source language. `zlang` emits C99 that calls the header-only `zlang_*` runtime;
 a native C toolchain produces the executable. There is no VM, bytecode, runtime type metadata,
-garbage collector or hidden heap allocator. Names, types, capacities and storage locations are
+garbage collector or hidden heap allocator; heap lifetime is planned statically and released through replaceable hooks. Names, types, capacities and storage locations are
 resolved by the compiler.
 
 Generated C:

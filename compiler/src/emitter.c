@@ -52,6 +52,8 @@ static const zlang_ast_statement_t *zlang_effective_method(const zlang_program_t
                                                            const char *struct_name,
                                                            const char *method_name);
 static bool zlang_emit_base_chain(zlang_emitter_t *emitter, uint32_t depth, bool is_reference);
+static const struct zlang_emitted_symbol_t *zlang_find_active_symbol(const zlang_emitter_t *emitter,
+                                                                     const char *source_name);
 // NOLINTNEXTLINE(misc-no-recursion)
 static bool zlang_emit_expression_as(const zlang_program_t *program, size_t index,
                                      zlang_emitter_t *emitter, const char *expected_type,
@@ -123,7 +125,7 @@ void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
     emitter->in_function_ = false;
     emitter->in_move_declaration_ = false;
     emitter->has_explicit_main_ = false;
-    emitter->heap_local_count_ = 0U;
+    emitter->lifetime_ = NULL;
     emitter->program_ = NULL;
     emitter->current_struct_ = NULL;
     emitter->current_return_type_ = NULL;
@@ -653,36 +655,28 @@ static bool zlang_register_method_parameter(zlang_emitter_t *emitter,
     return true;
 }
 
-static bool zlang_register_heap_local(zlang_emitter_t *emitter, const char *name) {
-    if (emitter->heap_local_count_ >=
-            sizeof(emitter->heap_locals_) / sizeof(emitter->heap_locals_[0]) ||
-        !zlang_copy_name(name, emitter->heap_locals_[emitter->heap_local_count_],
-                         ZLANG_EMITTED_NAME_CAPACITY)) {
-        return false;
-    }
-    ++emitter->heap_local_count_;
-    return true;
-}
-
-static void zlang_remove_heap_local(zlang_emitter_t *emitter, const char *name) {
-    for (size_t _index = 0U; _index < emitter->heap_local_count_; ++_index) {
-        if (strcmp(emitter->heap_locals_[_index], name) != 0) {
-            continue;
-        }
-        for (size_t _next = _index + 1U; _next < emitter->heap_local_count_; ++_next) {
-            memcpy(emitter->heap_locals_[_next - 1U], emitter->heap_locals_[_next],
-                   ZLANG_EMITTED_NAME_CAPACITY);
-        }
-        --emitter->heap_local_count_;
-        return;
+void zlang_emitter_set_lifetime(zlang_emitter_t *emitter, const zlang_lifetime_plan_t *plan) {
+    if (emitter != NULL) {
+        emitter->lifetime_ = plan;
     }
 }
 
-static bool zlang_emit_heap_releases(zlang_emitter_t *emitter, uint32_t depth, size_t start) {
-    for (size_t _index = emitter->heap_local_count_; _index > start; --_index) {
-        if (!zlang_append_indent(emitter, depth) ||
+static bool zlang_emit_lifetime_releases(zlang_emitter_t *emitter,
+                                         const zlang_ast_statement_t *statement,
+                                         bool is_fallthrough, uint32_t depth) {
+    if (emitter->lifetime_ == NULL) {
+        return true;
+    }
+    const size_t _count_k =
+        zlang_lifetime_release_count(emitter->lifetime_, statement, is_fallthrough);
+    for (size_t _index = _count_k; _index > 0U; --_index) {
+        const char *const _source_k =
+            zlang_lifetime_release_name(emitter->lifetime_, statement, is_fallthrough, _index - 1U);
+        const zlang_emitted_symbol_t *const _symbol_k =
+            zlang_find_active_symbol(emitter, _source_k);
+        if (_symbol_k == NULL || !zlang_append_indent(emitter, depth) ||
             !zlang_append_text(emitter, "zlang_heap_release(") ||
-            !zlang_append_text(emitter, emitter->heap_locals_[_index - 1U]) ||
+            !zlang_append_text(emitter, _symbol_k->generated_name_) ||
             !zlang_append_text(emitter, ");\n")) {
             return false;
         }
@@ -6341,7 +6335,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             if (!_initializer_ok_k) {
                 return false;
             }
-            if (!zlang_append_text(emitter, ";\n") || !zlang_register_heap_local(emitter, _name)) {
+            if (!zlang_append_text(emitter, ";\n")) {
                 return false;
             }
             return zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
@@ -6898,9 +6892,10 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             emitter->current_return_type_ != NULL &&
             strcmp(emitter->current_return_type_, "string") == 0 &&
             emitter->current_return_storage_name_ != NULL;
-        const bool _has_heap_locals_k = emitter->heap_local_count_ > 0U;
+        const bool _has_releases_k =
+            zlang_lifetime_release_count(emitter->lifetime_, statement, false) > 0U;
         if (statement->expression_ == ZLANG_NO_EXPRESSION) {
-            return zlang_emit_heap_releases(emitter, depth, 0U) &&
+            return zlang_emit_lifetime_releases(emitter, statement, false, depth) &&
                    zlang_append_indent(emitter, depth) && zlang_append_text(emitter, "return;\n");
         }
         const zlang_ast_expression_t *const _return_expression_k =
@@ -6909,19 +6904,12 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             statement->is_move_expression_ &&
             emitter->current_result_category_ == zlang_result_category_value_ &&
             emitter->current_move_destination_ != NULL;
-        if (_move_value_k && _return_expression_k->kind_ == zlang_expression_identifier_) {
-            const zlang_emitted_symbol_t *const _moved_symbol_k =
-                zlang_find_active_symbol(emitter, _return_expression_k->name_);
-            if (_moved_symbol_k != NULL) {
-                zlang_remove_heap_local(emitter, _moved_symbol_k->generated_name_);
-            }
-        }
         if (_move_value_k && _return_expression_k->kind_ == zlang_expression_identifier_ &&
             zlang_is_move_alias(emitter, _return_expression_k->name_)) {
-            return zlang_emit_heap_releases(emitter, depth, 0U) &&
+            return zlang_emit_lifetime_releases(emitter, statement, false, depth) &&
                    zlang_append_indent(emitter, depth) && zlang_append_text(emitter, "return;\n");
         }
-        if (_has_heap_locals_k &&
+        if (_has_releases_k &&
             emitter->current_result_category_ != zlang_result_category_reference_ &&
             emitter->current_return_type_ != NULL) {
             const char *const _value_type_k =
@@ -6944,7 +6932,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                            !zlang_append_text(emitter, ", app_return_capacity)")
                      : false) ||
                 !zlang_append_text(emitter, ";\n") ||
-                !zlang_emit_heap_releases(emitter, depth, 0U) ||
+                !zlang_emit_lifetime_releases(emitter, statement, false, depth) ||
                 !zlang_append_indent(emitter, depth) || !zlang_append_text(emitter, "return ") ||
                 !zlang_append_text(emitter, _value_name_k) || !zlang_append_text(emitter, ";\n")) {
                 return false;
@@ -7239,12 +7227,6 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 return false;
             }
             const zlang_emitter_scope_t _function_scope_k = zlang_save_scope(emitter);
-            const size_t _heap_scope_k = emitter->heap_local_count_;
-            const bool _body_ends_with_return_k =
-                statement->body_count_ > 0U &&
-                statement->body_start_ + statement->body_count_ - 1U < program->statement_count_ &&
-                program->statements_[statement->body_start_ + statement->body_count_ - 1U].kind_ ==
-                    zlang_statement_return_;
             char _return_array_type_k[ZLANG_EMITTED_NAME_CAPACITY];
             const char *_return_type_k = NULL;
             if (statement->is_array_return_ && _specialization_k != NULL) {
@@ -7388,10 +7370,8 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 zlang_emit_unused_parameter_guards(program, statement, emitter, depth + 1U) &&
                 zlang_emit_body(program, statement->body_start_, statement->body_count_, emitter,
                                 depth + 1U) &&
-                (_body_ends_with_return_k ||
-                 zlang_emit_heap_releases(emitter, depth + 1U, _heap_scope_k)) &&
+                zlang_emit_lifetime_releases(emitter, statement, true, depth + 1U) &&
                 zlang_append_indent(emitter, depth) && zlang_append_text(emitter, "}\n\n");
-            emitter->heap_local_count_ = _heap_scope_k;
             emitter->in_function_ = false;
             emitter->current_result_category_ = zlang_result_category_value_;
             emitter->current_return_storage_name_ = NULL;
@@ -9788,12 +9768,14 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     const size_t _capacity_k = emitter->capacity_;
     zlang_diagnostics_t *const _diagnostics_k = emitter->diagnostics_;
     const zlang_memory_plan_t *const _plan_k = emitter->plan_;
+    const zlang_lifetime_plan_t *const _lifetime_k = emitter->lifetime_;
     const bool _emit_comments_k = emitter->emit_comments_;
     const bool _emit_timing_k = emitter->emit_timing_;
     const bool _emit_dump_k = emitter->emit_dump_;
     const bool _force_timing_k = emitter->force_timing_;
     const bool _force_dump_k = emitter->force_dump_;
     zlang_emitter_init(emitter, _buffer_k, _capacity_k, _diagnostics_k, _plan_k);
+    zlang_emitter_set_lifetime(emitter, _lifetime_k);
     emitter->emit_comments_ = _emit_comments_k;
     emitter->emit_timing_ = _emit_timing_k;
     emitter->emit_dump_ = _emit_dump_k;
@@ -9807,6 +9789,7 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     const size_t _helper_count_k = emitter->requested_array_helper_count_;
     memcpy(_helpers_k, emitter->requested_array_helpers_, sizeof(_helpers_k));
     zlang_emitter_init(emitter, _buffer_k, _capacity_k, _diagnostics_k, _plan_k);
+    zlang_emitter_set_lifetime(emitter, _lifetime_k);
     emitter->emit_comments_ = _emit_comments_k;
     emitter->emit_timing_ = _emit_timing_k;
     emitter->emit_dump_ = _emit_dump_k;

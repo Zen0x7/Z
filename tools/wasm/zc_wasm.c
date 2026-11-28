@@ -8,6 +8,7 @@
 
 #include "zlang/compiler/diagnostics.h"
 #include "zlang/compiler/emitter.h"
+#include "zlang/compiler/lifetime.h"
 #include "zlang/compiler/optimizer.h"
 #include "zlang/compiler/parser.h"
 #include "zlang/compiler/planner.h"
@@ -121,8 +122,14 @@ int zlang_wasm_compile(const char *source, const int optimize, char *output,
     }
 
     zlang_memory_plan_t _plan;
+    zlang_lifetime_plan_t _lifetime;
     zlang_memory_plan_init(&_plan, _plan_entries, sizeof(_plan_entries) / sizeof(_plan_entries[0]),
                            ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
+    zlang_lifetime_plan_init(&_lifetime);
+    if (!zlang_plan_lifetime(&_result.program_, &_lifetime)) {
+        zlang_wasm_report(&_diagnostic_state, diagnostics, diagnostics_capacity);
+        return ZLANG_WASM_PLAN_FAILED;
+    }
     if (!zlang_plan_memory(&_result.program_, &_plan)) {
         zlang_wasm_report(&_diagnostic_state, diagnostics, diagnostics_capacity);
         return ZLANG_WASM_PLAN_FAILED;
@@ -130,6 +137,7 @@ int zlang_wasm_compile(const char *source, const int optimize, char *output,
 
     zlang_emitter_t _emitter;
     zlang_emitter_init(&_emitter, output, output_capacity, &_diagnostic_state, &_plan);
+    zlang_emitter_set_lifetime(&_emitter, &_lifetime);
     if (!zlang_emit_program(&_result.program_, &_emitter)) {
         zlang_wasm_report(&_diagnostic_state, diagnostics, diagnostics_capacity);
         return ZLANG_WASM_EMIT_FAILED;

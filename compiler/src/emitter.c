@@ -6842,7 +6842,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             emitter->current_result_category_ == zlang_result_category_value_ &&
             emitter->current_move_destination_ != NULL;
         if (_move_value_k && _return_expression_k->kind_ == zlang_expression_identifier_ &&
-            zlang_same_text(_return_expression_k->name_, emitter->current_move_source_)) {
+            zlang_is_move_alias(emitter, _return_expression_k->name_)) {
             return zlang_append_text(emitter, "return;\n");
         }
         if (_move_value_k) {

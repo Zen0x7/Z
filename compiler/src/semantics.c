@@ -2251,6 +2251,11 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         break;
     }
     case zlang_statement_declaration_: {
+        if (statement->is_move_expression_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                                     "move requires heap storage or a value return");
+            break;
+        }
         if (!zlang_resolve_auto_declaration(context, statement)) {
             _result_k = false;
             break;
@@ -2270,26 +2275,6 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             statement->expression_ < context->program_->expression_count_
                 ? &context->program_->expressions_[statement->expression_]
                 : NULL;
-        if (statement->is_move_expression_ && _initializer_view_k != NULL &&
-            _initializer_view_k->kind_ == zlang_expression_identifier_) {
-            zlang_symbol_t *const _moved_k =
-                zlang_find_mutable_symbol(context, _initializer_view_k->name_);
-            if (_moved_k != NULL) {
-                _moved_k->is_moved_ = true;
-                const bool _persistent_dest_k =
-                    statement->storage_ == zlang_storage_kind_static_ ||
-                    statement->storage_ == zlang_storage_kind_identified_;
-                const bool _persistent_source_k =
-                    _moved_k->declaration_ != NULL &&
-                    (_moved_k->declaration_->storage_ == zlang_storage_kind_static_ ||
-                     _moved_k->declaration_->storage_ == zlang_storage_kind_identified_);
-                if (_persistent_source_k || _persistent_dest_k) {
-                    (void)zlang_diagnostics_add_warning(
-                        context->diagnostics_, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE, statement->line_,
-                        statement->column_, "move requested but storage change requires a copy");
-                }
-            }
-        }
         if (_initializer_view_k != NULL && zlang_std_is_view_type(statement->type_name_) &&
             _initializer_view_k->view_source_storage_ == zlang_storage_kind_stack_ &&
             (statement->storage_ == zlang_storage_kind_static_ ||
@@ -2334,7 +2319,12 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         }
         break;
     }
-    case zlang_statement_array_declaration_:
+    case zlang_statement_array_declaration_: {
+        if (statement->is_move_expression_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                                     "move requires heap storage or a value return");
+            break;
+        }
         if (!zlang_is_known_type(context, statement->type_name_)) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, statement,
                                      "array uses an unknown element type");
@@ -2369,6 +2359,7 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         }
         _result_k = zlang_add_symbol(context, statement, statement->capacity_, true, false);
         break;
+    }
     case zlang_statement_expression_:
         (void)zlang_analyze_expression(context, statement->expression_, statement);
         break;

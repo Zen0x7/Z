@@ -659,6 +659,14 @@ static bool zlang_append_field_name(zlang_emitter_t *emitter, const char *name) 
            (name[strlen(name) - 1U] == '_' || zlang_append_text(emitter, "_"));
 }
 
+static bool zlang_append_owner_field_name(const zlang_ast_statement_t *owner,
+                                          zlang_emitter_t *emitter, const char *name) {
+    if (owner != NULL && owner->is_extern_) {
+        return zlang_append_text(emitter, name);
+    }
+    return zlang_append_field_name(emitter, name);
+}
+
 static const zlang_emitted_symbol_t *zlang_find_active_symbol(const zlang_emitter_t *emitter,
                                                               const char *source_name) {
     if (source_name == NULL) {
@@ -1515,10 +1523,16 @@ static bool zlang_collect_user_types(zlang_emitter_t *emitter, const zlang_progr
         } else if (_statement_k->kind_ == zlang_statement_variant_) {
             _prefix_k = "app_variant_";
         }
-        if (!zlang_generic_emitted_name(_statement_k->name_, _lower_name, sizeof(_lower_name)) ||
-            !zlang_assemble_name(_prefix_k, _lower_name, "_t", _base, sizeof(_base)) ||
-            !zlang_make_unique_name(emitter, _base, _entry_k->type_name_,
-                                    sizeof(_entry_k->type_name_))) {
+        if (_statement_k->is_extern_) {
+            if (!zlang_copy_name(_statement_k->name_, _entry_k->type_name_,
+                                 sizeof(_entry_k->type_name_))) {
+                return false;
+            }
+        } else if (!zlang_generic_emitted_name(_statement_k->name_, _lower_name,
+                                               sizeof(_lower_name)) ||
+                   !zlang_assemble_name(_prefix_k, _lower_name, "_t", _base, sizeof(_base)) ||
+                   !zlang_make_unique_name(emitter, _base, _entry_k->type_name_,
+                                           sizeof(_entry_k->type_name_))) {
             return false;
         }
         if (_statement_k->kind_ != zlang_statement_enum_) {
@@ -3002,6 +3016,8 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
         if (_count_k < 2U || (_count_k % 2U) != 0U || !zlang_append_text(emitter, "(")) {
             return false;
         }
+        bool _has_wildcard_k = false;
+        const char *_fallback_type_k = NULL;
         for (size_t _arm = 0U; _arm < _count_k; _arm += 2U) {
             const size_t _pattern_index_k = _expression_k->argument_indices_[_arm];
             const size_t _value_index_k = _expression_k->argument_indices_[_arm + 1U];
@@ -3012,6 +3028,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             const bool _wildcard_k =
                 _pattern_k != NULL && _pattern_k->kind_ == zlang_expression_wildcard_;
             if (_wildcard_k) {
+                _has_wildcard_k = true;
                 if (!zlang_emit_expression(program, _value_index_k, emitter)) {
                     return false;
                 }
@@ -3089,6 +3106,9 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                     emitter->match_binding_types_[_binding] = _payload_k->type_name_;
                     ++emitter->match_binding_count_;
                 }
+                if (_arm == 0U) {
+                    _fallback_type_k = zlang_expression_type(program, emitter, _value_index_k);
+                }
                 const bool _value_ok_k = zlang_emit_expression(program, _value_index_k, emitter) &&
                                          zlang_append_text(emitter, " : ");
                 zlang_restore_scope(emitter, _binding_scope_k);
@@ -3097,12 +3117,25 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 }
                 continue;
             }
+            if (_arm == 0U) {
+                _fallback_type_k = zlang_expression_type(program, emitter, _value_index_k);
+            }
             if (!zlang_emit_expression(program, _expression_k->left_, emitter) ||
                 !zlang_append_text(emitter, " == ") ||
                 !zlang_emit_expression(program, _pattern_index_k, emitter) ||
                 !zlang_append_text(emitter, " ? ") ||
                 !zlang_emit_expression(program, _value_index_k, emitter) ||
                 !zlang_append_text(emitter, " : ")) {
+                return false;
+            }
+        }
+        if (!_has_wildcard_k) {
+            const char *const _c_type_k =
+                _fallback_type_k != NULL ? zlang_generated_type(program, emitter, _fallback_type_k)
+                                         : NULL;
+            if (_c_type_k == NULL || !zlang_append_text(emitter, "(") ||
+                !zlang_append_text(emitter, _c_type_k) ||
+                !zlang_append_text(emitter, "){ ZLANG_ZERO }")) {
                 return false;
             }
         }
@@ -3323,6 +3356,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             }
         }
         const char *_separator_k = ".";
+        const zlang_ast_statement_t *_field_owner_k = NULL;
         if (_field_k->base_name_ != NULL) {
             const zlang_emitted_symbol_t *const _symbol_k =
                 zlang_find_active_symbol(emitter, _field_k->base_name_);
@@ -3350,13 +3384,15 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 }
                 return zlang_append_text(emitter, emitter->current_self_name_) &&
                        zlang_append_text(emitter, _self_separator_k) &&
-                       zlang_append_field_name(emitter, _field_k->name_);
+                       zlang_append_owner_field_name(emitter->current_struct_, emitter,
+                                                     _field_k->name_);
             }
             if (_symbol_k == NULL || _generated_type_k == NULL) {
                 return false;
             }
             const zlang_ast_statement_t *const _record_k =
                 zlang_find_struct_statement(program, _symbol_k->type_name_);
+            _field_owner_k = _record_k;
             uint32_t _field_depth_k = 0U;
             const zlang_ast_statement_t *const _field_statement_k =
                 zlang_find_field_owner(program, _record_k, _field_k->name_, &_field_depth_k, 0U);
@@ -3465,7 +3501,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             return true;
         }
         if (!zlang_append_text(emitter, _separator_k) ||
-            !zlang_append_field_name(emitter, _field_k->name_)) {
+            !zlang_append_owner_field_name(_field_owner_k, emitter, _field_k->name_)) {
             return false;
         }
         if (_expression_k->kind_ == zlang_expression_field_assignment_) {
@@ -4027,9 +4063,10 @@ zlang_emit_reference_argument(const zlang_program_t *program, size_t index,
                 return false;
             }
             uint32_t _depth_k = 0U;
-            const zlang_ast_statement_t *const _owner_k = zlang_find_field_owner(
-                program, zlang_find_struct_statement(program, _symbol_k->type_name_),
-                _field_k->name_, &_depth_k, 0U);
+            const zlang_ast_statement_t *const _record_k =
+                zlang_find_struct_statement(program, _symbol_k->type_name_);
+            const zlang_ast_statement_t *const _owner_k =
+                zlang_find_field_owner(program, _record_k, _field_k->name_, &_depth_k, 0U);
             if (_owner_k == NULL) {
                 return false;
             }
@@ -4037,7 +4074,7 @@ zlang_emit_reference_argument(const zlang_program_t *program, size_t index,
                    zlang_append_text(emitter, _symbol_k->generated_name_) &&
                    zlang_append_text(emitter, _symbol_k->is_reference_ ? "->" : ".") &&
                    zlang_emit_base_chain(emitter, _depth_k, false) &&
-                   zlang_append_field_name(emitter, _field_k->name_);
+                   zlang_append_owner_field_name(_record_k, emitter, _field_k->name_);
         }
         return zlang_append_text(emitter, "&") && zlang_emit_expression(program, index, emitter);
     }
@@ -7246,17 +7283,38 @@ static bool zlang_emit_prologue(const zlang_program_t *program, zlang_emitter_t 
         return false;
     }
     size_t _extern_count_k = 0U;
+    char _seen_headers_k[16][ZLANG_EMITTED_NAME_CAPACITY];
+    size_t _seen_header_count_k = 0U;
     for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        if (_statement_k->kind_ != zlang_statement_function_ || !_statement_k->is_extern_ ||
-            _statement_k->header_name_ == NULL) {
+        const bool _extern_function_k =
+            _statement_k->kind_ == zlang_statement_function_ && _statement_k->is_extern_;
+        const bool _extern_struct_k =
+            _statement_k->kind_ == zlang_statement_struct_ && _statement_k->is_extern_;
+        if ((!_extern_function_k && !_extern_struct_k) || _statement_k->header_name_ == NULL) {
             continue;
         }
+        const char *const _header_k = _statement_k->header_name_;
+        bool _already_k = false;
+        for (size_t _seen = 0U; _seen < _seen_header_count_k; ++_seen) {
+            if (strcmp(_seen_headers_k[_seen], _header_k) == 0) {
+                _already_k = true;
+                break;
+            }
+        }
+        if (_already_k) {
+            continue;
+        }
+        if (_seen_header_count_k >= sizeof(_seen_headers_k) / sizeof(_seen_headers_k[0]) ||
+            !zlang_copy_name(_header_k, _seen_headers_k[_seen_header_count_k],
+                             sizeof(_seen_headers_k[0]))) {
+            return false;
+        }
+        ++_seen_header_count_k;
         if (_extern_count_k == 0U && !zlang_append_text(emitter, "\n")) {
             return false;
         }
         ++_extern_count_k;
-        const char *const _header_k = _statement_k->header_name_;
         const bool _local_k = strchr(_header_k, '/') != NULL || strchr(_header_k, '\\') != NULL ||
                               _header_k[0] == '.';
         if (!zlang_append_text(emitter, "#include ") ||
@@ -7983,6 +8041,9 @@ static bool zlang_emit_user_types(const zlang_program_t *program, zlang_emitter_
             if (!zlang_emit_variant_type(program, emitter, _statement_k, _entry_k->type_name_)) {
                 return false;
             }
+            continue;
+        }
+        if (_statement_k->is_extern_) {
             continue;
         }
         if (!zlang_emit_attached_comments(program, emitter, 0U, _statement_k->line_) ||
@@ -9301,7 +9362,9 @@ static bool zlang_emit_method_definitions(const zlang_program_t *program,
 }
 
 static bool zlang_is_type_definition(const zlang_ast_statement_t *statement) {
-    return statement->kind_ == zlang_statement_struct_ || statement->kind_ == zlang_statement_enum_;
+    return statement->kind_ == zlang_statement_struct_ ||
+           statement->kind_ == zlang_statement_enum_ ||
+           statement->kind_ == zlang_statement_variant_;
 }
 
 static bool zlang_is_generic_template(const zlang_ast_statement_t *statement) {

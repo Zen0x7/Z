@@ -833,11 +833,15 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
     case zlang_expression_match_: {
         const char *const _selector_k =
             zlang_analyze_expression(context, _expression_k->left_, statement);
+        const zlang_ast_statement_t *const _selector_variant_k =
+            zlang_find_variant(context->program_, _selector_k);
         const size_t _count_k = _expression_k->argument_count_;
         bool _has_wildcard_k = false;
         const char *_result_k = NULL;
         size_t _patterns_k[32];
         size_t _pattern_count_k = 0U;
+        const char *_covered_k[4] = {NULL};
+        size_t _covered_count_k = 0U;
         bool _valid_k = _selector_k != NULL && _count_k >= 2U && (_count_k % 2U) == 0U;
         for (size_t _arm = 0U; _valid_k && _arm < _count_k; _arm += 2U) {
             const size_t _pattern_index_k = _expression_k->argument_indices_[_arm];
@@ -887,6 +891,22 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                                   "variant pattern does not match the selector");
                     break;
                 }
+                for (size_t _covered = 0U; _covered < _covered_count_k; ++_covered) {
+                    if (_covered_k[_covered] != NULL && _constructor_k->name_ != NULL &&
+                        strcmp(_covered_k[_covered], _constructor_k->name_) == 0) {
+                        _valid_k = false;
+                        (void)zlang_report_expression(
+                            context, ZLANG_DIAGNOSTIC_DUPLICATE_DECLARATION, _pattern_index_k,
+                            statement, "variant pattern is declared twice");
+                        break;
+                    }
+                }
+                if (!_valid_k) {
+                    break;
+                }
+                if (_covered_count_k < sizeof(_covered_k) / sizeof(_covered_k[0])) {
+                    _covered_k[_covered_count_k++] = _constructor_k->name_;
+                }
                 ++context->scope_depth_;
                 for (size_t _binding = 0U; _binding < _pattern_k->argument_count_; ++_binding) {
                     const zlang_ast_expression_t *const _binding_k =
@@ -919,10 +939,43 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                 _result_k = _value_type_k;
             }
         }
-        if (!_valid_k || !_has_wildcard_k) {
-            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, index, statement,
-                                          "match requires matching arms and a default arm");
+        bool _exhaustive_k = _selector_variant_k != NULL;
+        if (_exhaustive_k) {
+            const size_t _end_k =
+                _selector_variant_k->body_start_ + _selector_variant_k->body_count_;
+            for (size_t _constructor = _selector_variant_k->body_start_;
+                 _constructor < _end_k && _constructor < context->program_->statement_count_;
+                 ++_constructor) {
+                const zlang_ast_statement_t *const _constructor_k =
+                    &context->program_->statements_[_constructor];
+                if (_constructor_k->kind_ != zlang_statement_variant_constructor_) {
+                    continue;
+                }
+                bool _found_k = false;
+                for (size_t _covered = 0U; _covered < _covered_count_k; ++_covered) {
+                    if (_covered_k[_covered] != NULL && _constructor_k->name_ != NULL &&
+                        strcmp(_covered_k[_covered], _constructor_k->name_) == 0) {
+                        _found_k = true;
+                        break;
+                    }
+                }
+                if (!_found_k) {
+                    _exhaustive_k = false;
+                    break;
+                }
+            }
+        }
+        if (!_valid_k || (!_has_wildcard_k && !_exhaustive_k)) {
+            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_NON_EXHAUSTIVE_MATCH, index,
+                                          statement,
+                                          "match requires a default arm or full variant "
+                                          "coverage");
             return NULL;
+        }
+        if (_has_wildcard_k && !_exhaustive_k && _selector_variant_k != NULL) {
+            (void)zlang_diagnostics_add_warning(
+                context->diagnostics_, ZLANG_DIAGNOSTIC_DEFAULT_HIDES_VARIANTS, statement->line_,
+                statement->column_, "default hides unhandled variants");
         }
         for (size_t _arm = 0U; _arm + 2U < _count_k; _arm += 2U) {
             const zlang_ast_expression_t *const _pattern_k =
@@ -1897,6 +1950,47 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         break;
     }
     case zlang_statement_struct_: {
+        if (statement->is_extern_) {
+            if (statement->header_name_ == NULL || statement->body_count_ == 0U ||
+                statement->is_generic_ || statement->base_name_ != NULL ||
+                statement->uses_count_ != 0U || statement->implements_count_ != 0U) {
+                _result_k =
+                    zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                 "extern struct requires fields and a header, without inheritance");
+                break;
+            }
+            const size_t _end_k = statement->body_start_ + statement->body_count_;
+            for (size_t _field = statement->body_start_;
+                 _field < _end_k && _field < context->program_->statement_count_; ++_field) {
+                const zlang_ast_statement_t *const _field_k =
+                    &context->program_->statements_[_field];
+                if (_field_k->kind_ != zlang_statement_declaration_ ||
+                    !zlang_is_known_type(context, _field_k->type_name_) ||
+                    _field_k->has_explicit_capacity_ || _field_k->has_element_capacity_ ||
+                    _field_k->expression_ != ZLANG_NO_EXPRESSION ||
+                    _field_k->initializer_count_ != 0U ||
+                    (!zlang_is_variant_payload_type(context->program_, _field_k->type_name_) &&
+                     strcmp(_field_k->type_name_, "string") != 0)) {
+                    _result_k =
+                        zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _field_k,
+                                     "extern struct fields must be plain scalar, enum or string "
+                                     "fields");
+                    continue;
+                }
+                for (size_t _previous = statement->body_start_; _previous < _field; ++_previous) {
+                    const zlang_ast_statement_t *const _previous_k =
+                        &context->program_->statements_[_previous];
+                    if (_previous_k->kind_ == zlang_statement_declaration_ &&
+                        _previous_k->name_ != NULL && _field_k->name_ != NULL &&
+                        strcmp(_previous_k->name_, _field_k->name_) == 0) {
+                        _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_DUPLICATE_DECLARATION,
+                                                 _field_k, "extern struct field is declared twice");
+                        break;
+                    }
+                }
+            }
+            break;
+        }
         if (!zlang_validate_generic_declaration(context, statement)) {
             return false;
         }

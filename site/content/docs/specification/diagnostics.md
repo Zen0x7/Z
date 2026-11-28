@@ -37,6 +37,8 @@ file:line:column: error[ZLANGxxxx]: message
 | `ZLANG2004` | type mismatch |
 | `ZLANG2005` | shadowed declaration |
 | `ZLANG2006` | string capacity required |
+| `ZLANG2007` | non-exhaustive match |
+| `ZLANG2008` | `default` hides unhandled variants (warning) |
 | `ZLANG3001` | unbounded array |
 | `ZLANG3002` | unused capacity warning |
 | `ZLANG3003` | initializer too long |

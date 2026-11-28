@@ -157,7 +157,8 @@ native results, streams, diagnostics, golden examples and installed-package beha
 - **0.39** — labels, jumps, `switch`, `match`, ternary `?:`, bitwise and shift operators, `do while`,
   range literals, labeled loop jumps, and named interface contracts.
 - **0.40** — `auto` type inference, generic interface constraints, bounded views and explicit C interop.
-- **0.41** — tagged variants with destructuring `match` and a final `default` arm.
+- **0.41** — tagged variants with destructuring `match`; `default` is required for non-variant
+  selectors and optional for exhaustive variant matches.
 
 ## 0.40 type inference and interop foundations
 
@@ -214,6 +215,11 @@ return match (shape) {
 `match` remains a value expression; arms produce values and contain no `return`. Payload fields are
 plain scalar or enum values. The C99 layout uses an internal tag and a union. No heap, vtable or
 runtime type lookup is emitted. Duplicate constructors and duplicate match patterns are diagnostics.
+A variant match is exhaustive when every constructor has an arm; missing constructors are
+`ZLANG2007`, and `default` that hides an uncovered constructor is `ZLANG2008`.
+
+`extern struct` declares a borrowed C layout with plain fields and a header clause. Generated C
+includes the header and uses the user-owned type name directly; Zlang emits no duplicate typedef.
 
 Older numbered status sections and duplicated design notes were folded into the site specification
 and removed from this working file.

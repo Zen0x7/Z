@@ -574,6 +574,7 @@ static bool zlang_parser_is_string_name(const zlang_parser_t *parser, const char
 static bool zlang_parse_if(zlang_parser_t *parser);
 static bool zlang_parse_for(zlang_parser_t *parser);
 static bool zlang_parse_struct(zlang_parser_t *parser);
+static bool zlang_parse_extern_struct(zlang_parser_t *parser);
 static bool zlang_parse_trait(zlang_parser_t *parser);
 static bool zlang_parse_interface(zlang_parser_t *parser);
 static bool zlang_parse_enum(zlang_parser_t *parser);
@@ -2690,6 +2691,75 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
                                "expected ';' after method signature");
 }
 
+static bool zlang_parse_extern_header(zlang_parser_t *parser, const char **header) {
+    const zlang_token_t *const _header_k = zlang_parser_current(parser);
+    if (_header_k->kind_ == zlang_token_native_specifier_) {
+        zlang_parser_advance(parser);
+    } else if (!zlang_parser_expect(parser, zlang_token_string_literal_,
+                                    "expected a header string or @native alias")) {
+        return false;
+    }
+    *header = _header_k->text_;
+    return zlang_parser_expect(parser, zlang_token_semicolon_,
+                               "expected ';' after extern declaration");
+}
+
+static bool zlang_parse_extern_struct(zlang_parser_t *parser) {
+    const zlang_token_t *const _keyword_k = zlang_parser_current(parser);
+    zlang_parser_advance(parser);
+    if (!zlang_parser_expect(parser, zlang_token_struct_, "expected 'struct' after 'extern'")) {
+        return false;
+    }
+    const zlang_token_t *const _name_k = zlang_parser_current(parser);
+    if (!zlang_parser_expect(parser, zlang_token_identifier_, "expected an extern struct name")) {
+        return false;
+    }
+    if (!zlang_parser_expect(parser, zlang_token_left_brace_,
+                             "expected '{' after extern struct name")) {
+        return false;
+    }
+    const size_t _statement_k = zlang_parser_add_statement(parser);
+    if (_statement_k == (size_t)-1) {
+        return false;
+    }
+    zlang_ast_statement_t *const _statement_k_k = &parser->statements_[_statement_k];
+    _statement_k_k->kind_ = zlang_statement_struct_;
+    _statement_k_k->name_ = _name_k->text_;
+    _statement_k_k->expression_ = ZLANG_NO_EXPRESSION;
+    _statement_k_k->initializer_statement_ = ZLANG_NO_STATEMENT;
+    _statement_k_k->update_expression_ = ZLANG_NO_EXPRESSION;
+    _statement_k_k->body_start_ = ZLANG_NO_STATEMENT;
+    _statement_k_k->body_count_ = 0U;
+    _statement_k_k->else_start_ = ZLANG_NO_STATEMENT;
+    _statement_k_k->else_count_ = 0U;
+    _statement_k_k->line_ = _keyword_k->line_;
+    _statement_k_k->column_ = _keyword_k->column_;
+    _statement_k_k->is_extern_ = true;
+    const size_t _member_start_k = parser->statement_count_;
+    while (zlang_parser_current(parser)->kind_ != zlang_token_right_brace_ &&
+           zlang_parser_current(parser)->kind_ != zlang_token_end_of_file_) {
+        if (!zlang_parser_starts_declaration(parser)) {
+            zlang_parser_unsupported(parser, "expected a field in an extern struct");
+            return false;
+        }
+        parser->parsing_struct_field_ = true;
+        const bool _field_ok_k = zlang_parse_declaration(parser);
+        parser->parsing_struct_field_ = false;
+        if (!_field_ok_k) {
+            return false;
+        }
+    }
+    _statement_k_k->body_start_ = _member_start_k;
+    _statement_k_k->body_count_ = parser->statement_count_ - _member_start_k;
+    if (!zlang_parser_expect(parser, zlang_token_right_brace_,
+                             "expected '}' after extern struct fields") ||
+        !zlang_parser_expect(parser, zlang_token_from_,
+                             "expected 'from' after extern struct fields")) {
+        return false;
+    }
+    return zlang_parse_extern_header(parser, &_statement_k_k->header_name_);
+}
+
 static bool zlang_parse_extern_function(zlang_parser_t *parser) {
     const zlang_token_t *const _keyword_k = zlang_parser_current(parser);
     zlang_parser_advance(parser);
@@ -3302,7 +3372,12 @@ static bool zlang_parse_statements(zlang_parser_t *parser) {
                 return false;
             }
         } else if (_kind_k == zlang_token_extern_) {
-            if (!zlang_parse_extern_function(parser)) {
+            const bool _extern_struct_k =
+                parser->position_ + 1U < parser->token_count_ &&
+                parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_struct_;
+            const bool _extern_ok_k = _extern_struct_k ? zlang_parse_extern_struct(parser)
+                                                       : zlang_parse_extern_function(parser);
+            if (!_extern_ok_k) {
                 return false;
             }
         } else if (_kind_k == zlang_token_switch_) {
@@ -4214,7 +4289,12 @@ bool zlang_parse(zlang_parser_t *parser, const char *source, char *scratch, size
                 return false;
             }
         } else if (_kind_k == zlang_token_extern_) {
-            if (!zlang_parse_extern_function(parser)) {
+            const bool _extern_struct_k =
+                parser->position_ + 1U < parser->token_count_ &&
+                parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_struct_;
+            const bool _extern_ok_k = _extern_struct_k ? zlang_parse_extern_struct(parser)
+                                                       : zlang_parse_extern_function(parser);
+            if (!_extern_ok_k) {
                 return false;
             }
         } else if (_kind_k == zlang_token_switch_) {

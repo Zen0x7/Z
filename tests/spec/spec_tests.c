@@ -2631,6 +2631,77 @@ static void emits_destination_passing_array_move(zlang_test_context_t *const con
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_make_2_i32(&app_local_result)") != NULL);
 }
 
+static void emits_exhaustive_variant_match(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "variant Shape = Circle(int32 radius) | Rect(int32 w, int32 h);\n"
+                                  "function area(clone Shape shape): clone int32 {\n"
+                                  "    return match (shape) {\n"
+                                  "        Circle(radius) => radius * radius,\n"
+                                  "        Rect(w, h) => w * h\n"
+                                  "    };\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "APP_VARIANT_SHAPE_CIRCLE") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "(int32_t){ ZLANG_ZERO }") != NULL);
+}
+
+static void rejects_non_exhaustive_variant_match(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "variant Shape = Circle(int32 radius) | Rect(int32 w, int32 h);\n"
+                                  "function area(clone Shape shape): clone int32 {\n"
+                                  "    return match (shape) {\n"
+                                  "        Circle(radius) => radius * radius\n"
+                                  "    };\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_NON_EXHAUSTIVE_MATCH));
+}
+
+static void warns_default_hides_variant(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "variant Shape = Circle(int32 radius) | Rect(int32 w, int32 h);\n"
+                                  "function area(clone Shape shape): clone int32 {\n"
+                                  "    return match (shape) {\n"
+                                  "        Circle(radius) => radius * radius,\n"
+                                  "        default => 0\n"
+                                  "    };\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_DEFAULT_HIDES_VARIANTS));
+}
+
+static void emits_extern_struct(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "extern struct Point { int32 x; int32 y; } from \"point.h\";\n"
+                                  "function sum(): clone int32 {\n"
+                                  "    stack Point p;\n"
+                                  "    p.x = 2;\n"
+                                  "    p.y = 3;\n"
+                                  "    return p.x + p.y;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "#include <point.h>") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "typedef struct Point") == NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "Point app_local_p") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_p.x = 2") != NULL);
+}
+
+static void rejects_invalid_extern_struct(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "extern struct Point { array[2] int32 values; } from \"point.h\";";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

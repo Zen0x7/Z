@@ -39,6 +39,8 @@ Each line gives a file, line, column and code. `zc` can print more than one diag
 | `ZLANG2004` | Type mismatch |
 | `ZLANG2005` | Shadowed declaration |
 | `ZLANG2006` | Explicit string capacity required |
+| `ZLANG2007` | Non-exhaustive match |
+| `ZLANG2008` | Default hides unhandled variants (warning) |
 | `ZLANG3001` | Unbounded array |
 | `ZLANG3002` | Unused array capacity (warning) |
 | `ZLANG3003` | Initializer too long |

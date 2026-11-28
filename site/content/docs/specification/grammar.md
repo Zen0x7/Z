@@ -83,6 +83,8 @@ functionSignature = "function" identifier "(" parameters ")" ( ":" type )? ";" ;
 functionDeclaration = "function" identifier typeParameters? "(" parameters ")"
                       ( ":" type )? block ;
 externDeclaration = "extern" functionSignature "from"
+                    ( stringLiteral | nativeSpecifier ) ";"
+                  | "extern" "struct" identifier "{" fieldDeclaration* "}" "from"
                     ( stringLiteral | nativeSpecifier ) ";" ;
 nativeSpecifier  = "@native/" identifier ;
 parameterMode  = "clone" | "reference" ;

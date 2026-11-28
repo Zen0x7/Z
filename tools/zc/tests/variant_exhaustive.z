@@ -1,0 +1,12 @@
+variant Shape = Circle(int32 radius) | Rect(int32 width, int32 height);
+
+function area(clone Shape shape): clone int32 {
+    return match (shape) {
+        Circle(radius) => radius * radius,
+        Rect(width, height) => width * height
+    };
+}
+
+function main(): clone int32 {
+    return area(Rect(3, 4));
+}

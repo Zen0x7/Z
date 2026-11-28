@@ -1,0 +1,12 @@
+extern struct Point { int32 x; int32 y; } from "./extern_struct.h";
+
+function sum(): clone int32 {
+    stack Point p;
+    p.x = 2;
+    p.y = 3;
+    return p.x + p.y;
+}
+
+function main(): clone int32 {
+    return sum();
+}

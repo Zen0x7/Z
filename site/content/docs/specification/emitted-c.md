@@ -63,7 +63,7 @@ Imports add their activation macros before these includes.
 | `values[i] = x` | checked index statement, then a direct store |
 | `foreach`, `if`, `while`, `do while`, `repeat`, `for` | native C `for`, `if`, `while` and `for` |
 | `switch`, `case`, `default` | native C `switch` with an inserted `break;` after each body |
-| `match (...) { ... }` | nested C conditional expressions over literal and enum comparisons |
+| `match (...) { ... }` | nested C conditional expressions over literal, enum and variant-tag comparisons; exhaustive variant matches use a zero-value fallback |
 | `condition ? a : b` | native C `?:` expression |
 | `&`, `|`, `^`, `~`, `<<`, `>>` | native C integral operators |
 | `label:`, `jump label;` | native C label and `goto` |

@@ -134,7 +134,8 @@ a used trait, and that every trait requirement is satisfied by an implemented in
 
 - Variant declarations with named constructors and flat scalar or enum payloads — planned.
 - Constructor calls that produce a variant value — planned.
-- Destructuring `match` patterns with a final `default` arm — planned.
+- Destructuring `match` patterns with optional `default` for exhaustive variants — delivered.
+- `extern struct` with header or `@native` alias — delivered.
 - C99 tag + union layout with no heap, vtable or runtime lookup — planned.
 
 ## Remaining work

@@ -6301,6 +6301,10 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             emitter->current_result_category_ == zlang_result_category_value_ &&
             emitter->current_move_source_ != NULL && zlang_is_move_alias(emitter, statement->name_);
         const bool _heap_k = statement->storage_ == zlang_storage_kind_heap_;
+        const zlang_emitted_symbol_t *const _heap_move_symbol_k =
+            _heap_k && _move_source_name_k != NULL
+                ? zlang_find_active_symbol(emitter, _move_source_name_k)
+                : NULL;
         if (!zlang_register_symbol(emitter, statement->name_, statement->type_name_, "app_local_",
                                    statement->capacity_, statement->has_explicit_capacity_,
                                    _needs_storage_k && !_alias_to_return_k && !_heap_k, false,
@@ -6314,6 +6318,15 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             return false;
         }
         if (_heap_k) {
+            if (_heap_move_symbol_k != NULL) {
+                if (!zlang_copy_name(_heap_move_symbol_k->generated_name_,
+                                     _symbol_k->generated_name_,
+                                     sizeof(_symbol_k->generated_name_))) {
+                    return false;
+                }
+                return zlang_append_unused_guard(program, emitter, statement->name_,
+                                                 _symbol_k->generated_name_, depth);
+            }
             const char *const _emitted_type_k =
                 zlang_generated_type(program, emitter, statement->type_name_);
             if (_emitted_type_k == NULL || !zlang_append_text(emitter, _emitted_type_k) ||

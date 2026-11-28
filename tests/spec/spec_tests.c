@@ -2841,6 +2841,36 @@ static void transfers_heap_without_release_on_move_return(zlang_test_context_t *
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_release(app_local_value)") == NULL);
 }
 
+static void moves_heap_handle_between_locals(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function move_heap(): clone int32 {\n"
+                                  "    heap int32 a = 7;\n"
+                                  "    heap int32 b = move a;\n"
+                                  "    b = 9;\n"
+                                  "    return b;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_allocate") == 1U);
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_local_a) = 9") != NULL);
+}
+
+static void rejects_use_of_moved_heap_source(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function bad(): clone int32 {\n"
+                                  "    heap int32 a = 7;\n"
+                                  "    heap int32 b = move a;\n"
+                                  "    return a;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

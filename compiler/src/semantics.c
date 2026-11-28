@@ -2265,10 +2265,25 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 break;
             }
         }
+        zlang_symbol_t *_moved_symbol_k = NULL;
         if (statement->is_move_expression_) {
-            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
-                                     "move requires heap storage or a value return");
-            break;
+            const zlang_ast_expression_t *const _source_k =
+                statement->expression_ < context->program_->expression_count_
+                    ? &context->program_->expressions_[statement->expression_]
+                    : NULL;
+            zlang_symbol_t *const _moved_k =
+                _source_k != NULL && _source_k->kind_ == zlang_expression_identifier_
+                    ? zlang_find_mutable_symbol(context, _source_k->name_)
+                    : NULL;
+            const bool _heap_move_k = statement->storage_ == zlang_storage_kind_heap_ &&
+                                      _moved_k != NULL && _moved_k->declaration_ != NULL &&
+                                      _moved_k->declaration_->storage_ == zlang_storage_kind_heap_;
+            if (!_heap_move_k) {
+                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                                         "move requires heap storage or a value return");
+                break;
+            }
+            _moved_symbol_k = _moved_k;
         }
         if (!zlang_resolve_auto_declaration(context, statement)) {
             _result_k = false;
@@ -2285,6 +2300,9 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         const char *const _actual_k =
             zlang_analyze_expression(context, statement->expression_, statement);
         context->expected_const_view_ = _previous_const_view_k;
+        if (_moved_symbol_k != NULL) {
+            _moved_symbol_k->is_moved_ = true;
+        }
         const zlang_ast_expression_t *const _initializer_view_k =
             statement->expression_ < context->program_->expression_count_
                 ? &context->program_->expressions_[statement->expression_]

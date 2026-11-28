@@ -33,6 +33,19 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     return true;
 }
 
+static size_t zlang_lifetime_find_owner(const zlang_lifetime_plan_t *plan, size_t start,
+                                        const char *name) {
+    if (name == NULL) {
+        return plan == NULL ? 0U : plan->owner_count_;
+    }
+    for (size_t _index = start; _index < plan->owner_count_; ++_index) {
+        if (strcmp(plan->owners_[_index].name_, name) == 0) {
+            return _index;
+        }
+    }
+    return plan->owner_count_;
+}
+
 static bool zlang_lifetime_add_release(zlang_lifetime_plan_t *plan,
                                        const zlang_ast_statement_t *statement, size_t owner_index,
                                        bool is_fallthrough) {
@@ -61,9 +74,24 @@ static bool zlang_lifetime_plan_function(const zlang_program_t *program,
     for (size_t _index = function->body_start_;
          _index < _end_k && _index < program->statement_count_; ++_index) {
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        if (_statement_k->kind_ == zlang_statement_declaration_ &&
-            _statement_k->storage_ == zlang_storage_kind_heap_ &&
-            !zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k)) {
+        if (_statement_k->kind_ != zlang_statement_declaration_ ||
+            _statement_k->storage_ != zlang_storage_kind_heap_) {
+            continue;
+        }
+        const char *const _moved_k =
+            _statement_k->is_move_expression_
+                ? zlang_lifetime_identifier(program, _statement_k->expression_)
+                : NULL;
+        if (_moved_k != NULL) {
+            const size_t _source_k = zlang_lifetime_find_owner(plan, owner_start, _moved_k);
+            if (_source_k >= plan->owner_count_) {
+                return false;
+            }
+            plan->owners_[_source_k].name_ = _statement_k->name_;
+            plan->owners_[_source_k].declaration_ = _statement_k;
+            continue;
+        }
+        if (!zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k)) {
             return false;
         }
     }

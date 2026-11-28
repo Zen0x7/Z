@@ -171,7 +171,8 @@ Generic parameters may declare interface constraints with
 `function describe<T implements { Named, Other }>(clone T value): string`. The compiler checks the
 constraints when a generic application is specialized.
 
-A bounded borrowed array window uses `view<T>` and `to_view(source, offset, count)`. The view is a
+A bounded borrowed array window uses `view<T>` and `to_view(source, offset, count)`. `const view<T>`
+is read-only and is the only view that can borrow a const array. The view is a
 small descriptor with a borrowed data pointer and a runtime length. It can be passed by `clone` to a
 function declaring a `view<T>` parameter. It cannot be stored in a struct or returned from a
 function. Accesses are bounds-checked.

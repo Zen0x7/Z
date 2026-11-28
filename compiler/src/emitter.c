@@ -3261,7 +3261,9 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             !zlang_activate_macro(emitter, "ZLANG_STD_VIEW")) {
             return false;
         }
-        return zlang_append_text(emitter, "zlang_view_make(") &&
+        const char *const _make_k =
+            _expression_k->is_const_view_ ? "zlang_view_make_const(" : "zlang_view_make(";
+        return zlang_append_text(emitter, _make_k) &&
                zlang_append_text(emitter, _symbol_k->generated_name_) &&
                zlang_append_text(emitter, ".data_, ") &&
                zlang_append_array_extent(emitter, _symbol_k) && zlang_append_text(emitter, ", ") &&

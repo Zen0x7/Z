@@ -688,6 +688,21 @@ ZLANG_STATIC_INLINE zlang_view_t zlang_view_make(void *data, uint32_t capacity, 
     return _view_k;
 }
 
+/** @brief Create a bounded read-only view with an offset and count. */
+ZLANG_STATIC_INLINE zlang_view_t zlang_view_make_const(const void *data, uint32_t capacity,
+                                                       uint32_t offset, uint32_t count,
+                                                       size_t element_size) {
+    if (data == NULL || element_size == 0U || offset > capacity || count > capacity - offset) {
+        zlang_trap(ZLANG_TRAP_BOUNDS);
+    }
+    zlang_view_t _view_k;
+    memcpy(&_view_k.data_, &data, sizeof(data));
+    _view_k.data_ = (char *)_view_k.data_ + ((size_t)offset * element_size);
+    _view_k.length_ = count;
+    _view_k.element_size_ = element_size;
+    return _view_k;
+}
+
 #endif
 
 /**

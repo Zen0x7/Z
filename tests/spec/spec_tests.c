@@ -2325,6 +2325,48 @@ static void rejects_identified_static_type_conflict(zlang_test_context_t *const 
                                                     ZLANG_DIAGNOSTIC_STATIC_CONTAINER_CONFLICT));
 }
 
+static void emits_const_view_access(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    const stack array[4] int32 data = {1, 2, 3, 4};\n"
+                                  "    const stack view<int32> window = to_view(data, 0U, 4U);\n"
+                                  "    return window[0];\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "const zlang_view_t app_local_window") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_view_make_const(") != NULL);
+}
+
+static void rejects_write_through_const_view(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[4] int32 data;\n"
+                                  "    const stack view<int32> window = to_view(data, 0U, 4U);\n"
+                                  "    window[0] = 9;\n"
+                                  "    return 0;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
+}
+
+static void rejects_const_view_to_mutable_parameter(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "function take(clone view<int32> values): clone int32 { return values[0]; }\n"
+        "function main(): clone int32 {\n"
+        "    const stack array[4] int32 data = {1, 2, 3, 4};\n"
+        "    const stack view<int32> window = to_view(data, 0U, 4U);\n"
+        "    return take(window);\n"
+        "}";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

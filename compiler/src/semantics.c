@@ -29,6 +29,7 @@ void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol
     context->loop_depth_ = 0U;
     context->switch_depth_ = 0U;
     context->current_return_type_ = NULL;
+    context->expected_const_view_ = false;
     context->has_error_ = false;
     context->diagnostics_ = diagnostics;
     context->program_ = program;
@@ -962,6 +963,10 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                 _symbol_k->declaration_->kind_ == zlang_statement_import_) {
                 return NULL;
             }
+            if (_symbol_k->is_const_ && zlang_std_is_view_type(_symbol_k->type_name_)) {
+                zlang_ast_expression_t *const _mutable_k = &context->program_->expressions_[index];
+                _mutable_k->is_const_view_ = true;
+            }
             return _symbol_k->type_name_;
         }
         if (context->current_struct_ != NULL) {
@@ -1207,7 +1212,8 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                 ? zlang_find_symbol(context, _source_k->name_)
                 : NULL;
         if (_source_symbol_k == NULL || !_source_symbol_k->is_sequence_ ||
-            _source_symbol_k->rank_ != 1U || _source_symbol_k->is_const_) {
+            _source_symbol_k->rank_ != 1U ||
+            (_source_symbol_k->is_const_ && !context->expected_const_view_)) {
             _ok_k = false;
         }
         for (size_t _argument = 1U; _argument < 3U && _ok_k; ++_argument) {
@@ -1231,6 +1237,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             return NULL;
         }
         _mutable_k->resolved_type_name_ = _mutable_k->inferred_type_name_;
+        _mutable_k->is_const_view_ = _source_symbol_k->is_const_ || context->expected_const_view_;
         return _mutable_k->resolved_type_name_;
     }
     case zlang_expression_assignment_: {
@@ -1725,6 +1732,9 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             const zlang_parameter_t *const _parameter_k =
                 &context->program_->parameters_[_parameter_index_k];
             const char *const _expected_k = _parameter_k->type_name_;
+            const bool _previous_const_view_k = context->expected_const_view_;
+            context->expected_const_view_ =
+                _parameter_k->is_const_ && zlang_std_is_view_type(_expected_k);
             bool _argument_is_const_k = false;
             if (_parameter_k->is_reference_ &&
                 !zlang_expression_is_lvalue(context, _expression_index_k, &_argument_is_const_k)) {
@@ -1739,6 +1749,17 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             }
             const char *const _actual_k =
                 zlang_analyze_expression(context, _expression_index_k, statement);
+            context->expected_const_view_ = _previous_const_view_k;
+            const zlang_ast_expression_t *const _argument_k =
+                _expression_index_k < context->program_->expression_count_
+                    ? &context->program_->expressions_[_expression_index_k]
+                    : NULL;
+            if (_argument_k != NULL && _argument_k->is_const_view_ &&
+                zlang_std_is_view_type(_expected_k) && !_parameter_k->is_const_) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH,
+                                              _expression_index_k, statement,
+                                              "const view cannot bind a mutable view parameter");
+            }
             if (!zlang_type_accepts(context->program_, _expected_k, _actual_k)) {
                 (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH,
                                               _expression_index_k, statement,
@@ -2102,8 +2123,22 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                                      "declaration uses an unknown type");
             break;
         }
+        const bool _previous_const_view_k = context->expected_const_view_;
+        context->expected_const_view_ =
+            statement->is_const_ && zlang_std_is_view_type(statement->type_name_);
         const char *const _actual_k =
             zlang_analyze_expression(context, statement->expression_, statement);
+        context->expected_const_view_ = _previous_const_view_k;
+        const zlang_ast_expression_t *const _initializer_view_k =
+            statement->expression_ < context->program_->expression_count_
+                ? &context->program_->expressions_[statement->expression_]
+                : NULL;
+        if (_initializer_view_k != NULL && _initializer_view_k->is_const_view_ &&
+            zlang_std_is_view_type(statement->type_name_) && !statement->is_const_) {
+            _result_k = zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH,
+                                                statement->expression_, statement,
+                                                "const view cannot initialize a mutable view");
+        }
         if (statement->expression_ != ZLANG_NO_EXPRESSION &&
             !zlang_type_accepts(context->program_, statement->type_name_, _actual_k)) {
             _result_k = zlang_report_expression(

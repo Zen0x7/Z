@@ -7,7 +7,7 @@ navigation:
 
 # First program
 
-Write this to `hello.z`:
+Write this to `hello.zlang`:
 
 ```zlang
 import { write } from "@std/io";
@@ -24,7 +24,7 @@ function main(): int32 {
 ## Run it
 
 ```bash
-./build/tools/zc/zc hello.z
+./build/tools/zc/zlang hello.zlang
 ./hello
 ```
 
@@ -32,11 +32,11 @@ function main(): int32 {
 Hello from Zlang
 ```
 
-`zc` writes `hello.c` and calls the host C compiler. The binary uses the generated C and the header-only runtime.
+`zlang` writes `hello.c` and calls the host C compiler. The binary uses the generated C and the header-only runtime.
 
 ## Generated C
 
-`zc` writes the two literals as interned views and lowers each `write` call to the C symbol registered for a string argument. This is an excerpt from `examples/features/hello/main.c`:
+`zlang` writes the two literals as interned views and lowers each `write` call to the C symbol registered for a string argument. This is an excerpt from `examples/features/hello/main.c`:
 
 ```c
 /* generated string literals */

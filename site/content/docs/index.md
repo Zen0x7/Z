@@ -1,6 +1,6 @@
 ---
 title: Documentation
-description: Guides and reference for the Zlang language, zc compiler and runtime.
+description: Guides and reference for the Zlang language, zlang compiler and runtime.
 navigation:
   title: Documentation
 ---

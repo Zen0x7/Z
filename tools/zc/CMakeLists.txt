@@ -1,10 +1,17 @@
+add_executable(zlang_driver main.c modules.c)
+set_target_properties(zlang_driver PROPERTIES OUTPUT_NAME zlang)
+target_link_libraries(zlang_driver PRIVATE zlang::compiler_core)
+target_compile_definitions(
+    zlang_driver PRIVATE ZLANG_RUNTIME_INCLUDE_DIR="${CMAKE_SOURCE_DIR}/include")
+
+# Compatibility alias: the public driver is `zlang`; `zc` remains installed for existing scripts.
 add_executable(zc main.c modules.c)
 set_target_properties(zc PROPERTIES OUTPUT_NAME zc)
 target_link_libraries(zc PRIVATE zlang::compiler_core)
 target_compile_definitions(
     zc PRIVATE ZLANG_RUNTIME_INCLUDE_DIR="${CMAKE_SOURCE_DIR}/include")
 
-install(TARGETS zc RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS zlang_driver zc RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 if(ZLANG_BUILD_TESTS)
     configure_file(tests/emit_c.z ${CMAKE_CURRENT_BINARY_DIR}/emit_c.z COPYONLY)
@@ -47,6 +54,30 @@ if(ZLANG_BUILD_TESTS)
     set_tests_properties(zlang.cli.emit_c PROPERTIES LABELS module:cli)
     set_tests_properties(zlang.cli.emit_c.output PROPERTIES LABELS module:cli
                          DEPENDS zlang.cli.emit_c)
+
+    add_test(NAME zlang.cli.init
+             COMMAND $<TARGET_FILE:zlang_driver> init ${CMAKE_CURRENT_BINARY_DIR}/init_project)
+    set_tests_properties(zlang.cli.init PROPERTIES LABELS module:cli)
+
+    add_test(NAME zlang.cli.init.output
+             COMMAND ${CMAKE_COMMAND}
+                     -DPROJECT_DIR=${CMAKE_CURRENT_BINARY_DIR}/init_project
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_init.cmake)
+    set_tests_properties(zlang.cli.init.output PROPERTIES LABELS module:cli
+                                                          DEPENDS zlang.cli.init)
+
+    add_test(NAME zlang.cli.init.compiles
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/init_project/app/app.zlang
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/init_project/app
+                     -DC_COMPILER=${CMAKE_C_COMPILER}
+                     -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
+                     -DC_COMPILER_FRONTEND=${CMAKE_C_COMPILER_FRONTEND_VARIANT}
+                     -DINCLUDE_DIR=${CMAKE_SOURCE_DIR}/include
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_compile_generated_c.cmake)
+    set_tests_properties(zlang.cli.init.compiles PROPERTIES LABELS module:cli
+                                                            DEPENDS zlang.cli.init)
 
     add_test(NAME zlang.cli.diagnostic_format
              COMMAND ${CMAKE_COMMAND}

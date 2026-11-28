@@ -7,7 +7,7 @@ navigation:
 
 # Compiler
 
-`zc` writes C from Zlang source. By default it also calls a C compiler. With `--emit-c`, it stops after writing the `.c` file.
+`zlang` writes C from Zlang source. By default it also calls a C compiler. With `--emit-c`, it stops after writing the `.c` file.
 
 The compiler is a set of small stages. Each stage uses buffers owned by its caller. The core keeps no mutable globals and calls no allocator.
 

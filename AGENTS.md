@@ -36,14 +36,17 @@ cmake --build build-coverage --target zlang_coverage
 
 Reports land in `<build-dir>/coverage/`.
 
-Compiler driver:
+Universal driver:
 
 ```sh
-./build/tools/zc/zc example.z --emit-c
-./build/tools/zc/zc example.z
+./build/tools/zc/zlang init .
+./build/tools/zc/zlang example.zlang --emit-c
+./build/tools/zc/zlang example.zlang
 ```
 
-`--emit-c` writes `<stem>.c`; default mode also invokes `$ZLANG_CC` (`cc`, `cl` on Windows).
+`init` scaffolds a project with `app/app.zlang`, `zlang.yaml` and replaceable allocator hooks.
+`--emit-c` writes `<stem>.c`; default mode also invokes `$ZLANG_CC` (`cc`, `cl` on Windows). The
+installed `zc` binary remains a compatibility alias.
 
 Installed-package check:
 
@@ -138,7 +141,7 @@ keep the notices current.
 | `include/zlang/standard/` | Header-only standard library domains activated by generated macros |
 | `include/zlang/detail/inline.h` | Private shared helper for `static inline` across compilers |
 | `compiler/` | Compiler core: lexer, parser, AST, diagnostics, semantics, planner and C emitter |
-| `tools/zc/` | Compiler driver with `z.yaml` module resolution |
+| `tools/zc/` | Universal `zlang` driver: compile, `init` scaffolding and `zlang.yaml` module resolution |
 | `tools/wasm/` | Reproducible builds for `zc.wasm`, `clang.wasm`, `lld.wasm` and the sysroot |
 | `tests/<module>/` | One test module: CMake file, X-macro case list, test source |
 | `tests/spec/` | Conformance fixtures and emitter tests derived from the site specification |

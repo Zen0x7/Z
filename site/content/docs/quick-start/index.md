@@ -14,7 +14,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang
 cmake --build build -j
 ```
 
-Write `hello.z`:
+Write `hello.zlang`:
 
 ```zlang
 import { write } from "@std/io";
@@ -29,7 +29,7 @@ function main(): int32 {
 Compile and run:
 
 ```bash
-./build/tools/zc/zc hello.z
+./build/tools/zc/zlang hello.zlang
 ./hello
 ```
 
@@ -37,7 +37,7 @@ Compile and run:
 Hello from Zlang
 ```
 
-`zc` writes `hello.c` and calls your C compiler. The binary uses the generated C and the header-only runtime.
+`zlang` writes `hello.c` and calls your C compiler. The binary uses the generated C and the header-only runtime.
 
 For sanitizers, coverage, tests and header checks, see [Build](/docs/quick-start/build).
 

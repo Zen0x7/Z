@@ -15,7 +15,7 @@ source.z -> lexer -> parser -> semantics -> planner -> emitter -> C compiler
 
 The lexer reads source text. The parser builds a flat AST. Semantic analysis binds names and checks types. The planner decides storage. The emitter writes C99.
 
-`zc --emit-c` stops after the emitter. Without that flag, the driver calls the host C compiler.
+`zlang --emit-c` stops after the emitter. Without that flag, the driver calls the host C compiler.
 
 ## Ownership
 

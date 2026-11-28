@@ -28,7 +28,7 @@ Regenerate a golden only after an intentional emitter change:
 
 ```sh
 cd examples/algorithms/fibonacci
-../../../build/tools/zc/zc main.z
+../../../build/tools/zc/zlang main.zlang
 ./main > expected.txt
 ```
 

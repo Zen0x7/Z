@@ -19,7 +19,12 @@
 #include <string.h>
 
 #if defined(_WIN32)
+#include <direct.h>
 #include <windows.h>
+#define ZLANG_CLI_MKDIR(path) _mkdir(path)
+#else
+#include <sys/stat.h>
+#define ZLANG_CLI_MKDIR(path) mkdir(path, 0777)
 #endif
 
 #define ZLANG_CLI_SOURCE_CAPACITY 65536U
@@ -46,8 +51,9 @@
 #endif
 
 static void zlang_cli_usage(void) {
-    (void)fprintf(stderr, "usage: zc <source.z> [--emit-c] [--disable-comments] [--tto] [--timing] "
-                          "[--dump]\n");
+    (void)fprintf(stderr, "usage: zlang <source.zlang> [--emit-c] [--disable-comments] [--tto] "
+                          "[--timing] [--dump]\n"
+                          "       zlang init [path]\n");
 }
 
 static size_t zlang_cli_stem_length(const char *path) {
@@ -346,6 +352,123 @@ static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
     return true;
 }
 
+static bool zlang_cli_path_join(const char *root, const char *name, char *output, size_t capacity) {
+    const size_t _root_k = strlen(root);
+    const bool _separator_k =
+        _root_k > 0U && root[_root_k - 1U] != '/' && root[_root_k - 1U] != '\\';
+    size_t _length_k = 0U;
+    output[0] = '\0';
+    return zlang_cli_append(output, capacity, &_length_k, root) &&
+           (!_separator_k || zlang_cli_append(output, capacity, &_length_k, "/")) &&
+           zlang_cli_append(output, capacity, &_length_k, name);
+}
+
+static void zlang_cli_ensure_dir(const char *path) {
+    char _prefix_k[ZLANG_CLI_PATH_CAPACITY];
+    const size_t _length_k = strlen(path);
+    if (_length_k == 0U || _length_k >= sizeof(_prefix_k)) {
+        return;
+    }
+    for (size_t _index = 0U; _index < _length_k; ++_index) {
+        if (path[_index] != '/' && path[_index] != '\\') {
+            continue;
+        }
+        if (_index == 0U) {
+            continue;
+        }
+        memcpy(_prefix_k, path, _index);
+        _prefix_k[_index] = '\0';
+        (void)ZLANG_CLI_MKDIR(_prefix_k);
+    }
+    (void)ZLANG_CLI_MKDIR(path);
+}
+
+static bool zlang_cli_file_exists(const char *path) {
+    FILE *const _file_k = fopen(path, "rb");
+    if (_file_k == NULL) {
+        return false;
+    }
+    (void)fclose(_file_k);
+    return true;
+}
+
+static bool zlang_cli_write_file(const char *path, const char *content) {
+    if (zlang_cli_file_exists(path)) {
+        return true;
+    }
+    FILE *const _file_k = fopen(path, "wb");
+    if (_file_k == NULL) {
+        return false;
+    }
+    const bool _written_k = fputs(content, _file_k) != EOF;
+    const bool _closed_k = fclose(_file_k) == 0;
+    return _written_k && _closed_k;
+}
+
+static bool zlang_cli_init(const char *root) {
+    static const char app_k[] = "import { write } from \"@std/io\";\n\n"
+                                "function main(): clone int32 {\n"
+                                "    write(\"Hello, Zlang!\\n\");\n"
+                                "    return 0;\n"
+                                "}\n";
+    static const char runtime_k[] =
+        "#ifndef ZLANG_PROJECT_NATIVE_ZLANG_RUNTIME_H\n"
+        "#define ZLANG_PROJECT_NATIVE_ZLANG_RUNTIME_H\n\n"
+        "/* Project-local alias for the runtime shipped with the Zlang toolchain. */\n"
+        "#include <zlang/runtime/runtime.h>\n\n"
+        "#endif\n";
+    static const char bootstrap_header_k[] = "#ifndef ZLANG_PROJECT_BOOTSTRAP_H\n"
+                                             "#define ZLANG_PROJECT_BOOTSTRAP_H\n\n"
+                                             "#include <stddef.h>\n\n"
+                                             "void *zlang_project_acquire(size_t size);\n"
+                                             "void zlang_project_release(void *pointer);\n\n"
+                                             "#endif\n";
+    static const char bootstrap_source_k[] =
+        "#include \"bootstrap.h\"\n\n"
+        "#include <stdlib.h>\n\n"
+        "/* Replace these hooks with mmap, a pool, or any custom allocator. */\n"
+        "void *zlang_project_acquire(const size_t size) {\n"
+        "    return malloc(size);\n"
+        "}\n\n"
+        "void zlang_project_release(void *const pointer) {\n"
+        "    free(pointer);\n"
+        "}\n";
+    static const char yaml_k[] = "# Zlang project configuration.\n"
+                                 "native:\n";
+    static const char ignore_k[] = "*\n!.gitignore\n";
+
+    char _path_k[ZLANG_CLI_PATH_CAPACITY];
+    char _directory_k[ZLANG_CLI_PATH_CAPACITY];
+    const char *const _dirs_k[] = {"app", "native/zlang", "native/app", "bin", "build"};
+    for (size_t _index = 0U; _index < sizeof(_dirs_k) / sizeof(_dirs_k[0]); ++_index) {
+        if (!zlang_cli_path_join(root, _dirs_k[_index], _directory_k, sizeof(_directory_k))) {
+            return false;
+        }
+        zlang_cli_ensure_dir(_directory_k);
+    }
+
+    const char *const _files_k[] = {
+        "app/app.zlang",
+        "native/zlang/runtime.h",
+        "native/app/bootstrap.h",
+        "native/app/bootstrap.c",
+        "zlang.yaml",
+        "bin/.gitignore",
+        "build/.gitignore",
+    };
+    const char *const _contents_k[] = {
+        app_k, runtime_k, bootstrap_header_k, bootstrap_source_k, yaml_k, ignore_k, ignore_k};
+    for (size_t _index = 0U; _index < sizeof(_files_k) / sizeof(_files_k[0]); ++_index) {
+        if (!zlang_cli_path_join(root, _files_k[_index], _path_k, sizeof(_path_k)) ||
+            !zlang_cli_write_file(_path_k, _contents_k[_index])) {
+            (void)fprintf(stderr, "error: cannot write '%s'\n", _path_k);
+            return false;
+        }
+    }
+    (void)printf("Project configured at %s\n", root);
+    return true;
+}
+
 int main(int argc, char **argv) {
     static char _source[ZLANG_CLI_SOURCE_CAPACITY];
     static char _scratch[ZLANG_CLI_SOURCE_CAPACITY];
@@ -366,6 +489,14 @@ int main(int argc, char **argv) {
     if (argc < 2 || strcmp(argv[1], "--help") == 0) {
         zlang_cli_usage();
         return argc < 2 ? 1 : 0;
+    }
+    if (strcmp(argv[1], "init") == 0) {
+        if (argc > 3) {
+            zlang_cli_usage();
+            return 1;
+        }
+        const char *const _root_k = argc == 3 ? argv[2] : ".";
+        return zlang_cli_init(_root_k) ? 0 : 1;
     }
     bool _emit_only_k = false;
     bool _disable_comments_k = false;

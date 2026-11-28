@@ -215,11 +215,21 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
     }
     char _candidate_k[ZLANG_MODULE_PATH_CAPACITY];
     char _config_k[ZLANG_MODULE_SOURCE_CAPACITY];
+    static const char *const config_names_k[] = {"zlang.yaml", "z.yaml"};
+    bool _found_k = false;
     for (;;) {
-        if (!zlang_modules_join(_directory_k, "z.yaml", _candidate_k, sizeof(_candidate_k))) {
-            return false;
+        for (size_t _name = 0U; _name < sizeof(config_names_k) / sizeof(config_names_k[0]);
+             ++_name) {
+            if (!zlang_modules_join(_directory_k, config_names_k[_name], _candidate_k,
+                                    sizeof(_candidate_k))) {
+                return false;
+            }
+            if (zlang_modules_read_file(_candidate_k, _config_k, sizeof(_config_k))) {
+                _found_k = true;
+                break;
+            }
         }
-        if (zlang_modules_read_file(_candidate_k, _config_k, sizeof(_config_k))) {
+        if (_found_k) {
             break;
         }
         if (strcmp(_directory_k, ".") == 0 || strcmp(_directory_k, "/") == 0) {
@@ -828,7 +838,7 @@ static bool zlang_modules_transform(zlang_modules_t *modules, zlang_module_t *mo
             zlang_native_t *_native_k = NULL;
             if (!zlang_modules_find_native(modules, _alias_k, &_native_k)) {
                 zlang_modules_diag(diagnostics, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER,
-                                   "native alias is not declared in z.yaml");
+                                   "native alias is not declared in zlang.yaml");
                 return false;
             }
             char _header_k[ZLANG_MODULE_PATH_CAPACITY];

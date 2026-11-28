@@ -35,7 +35,7 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure -j
 ```
 
-Create `hello.z`:
+Create `hello.zlang`:
 
 ```zlang
 import { write } from "@std/io";
@@ -51,14 +51,14 @@ function main(): int32 {
 Then compile and run it:
 
 ```sh
-./build/tools/zc/zc hello.z
+./build/tools/zc/zlang hello.zlang
 ./hello
 ```
 
 Use `--emit-c` to write only the generated C file:
 
 ```sh
-./build/tools/zc/zc hello.z --emit-c
+./build/tools/zc/zlang hello.zlang --emit-c
 ```
 
 ## Browser playground

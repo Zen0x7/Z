@@ -29,7 +29,6 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     }
     plan->owners_[plan->owner_count_].name_ = name;
     plan->owners_[plan->owner_count_].declaration_ = declaration;
-    plan->owners_[plan->owner_count_].transferred_ = false;
     ++plan->owner_count_;
     return true;
 }
@@ -67,54 +66,11 @@ static bool zlang_lifetime_add_release(zlang_lifetime_plan_t *plan,
     return true;
 }
 
-// NOLINTNEXTLINE(misc-no-recursion)
-static void zlang_lifetime_mark_transfers(const zlang_program_t *program,
-                                          zlang_lifetime_plan_t *plan, size_t owner_start,
-                                          size_t expression, uint32_t depth) {
-    if (depth > 16U || expression == ZLANG_NO_EXPRESSION ||
-        expression >= program->expression_count_) {
-        return;
-    }
-    const zlang_ast_expression_t *const _expression_k = &program->expressions_[expression];
-    if (_expression_k->kind_ == zlang_expression_call_) {
-        for (size_t _argument = 0U;
-             _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
-             ++_argument) {
-            if (!_expression_k->argument_is_move_[_argument]) {
-                continue;
-            }
-            const char *const _name_k =
-                zlang_lifetime_identifier(program, _expression_k->argument_indices_[_argument]);
-            const size_t _owner_k = zlang_lifetime_find_owner(plan, owner_start, _name_k);
-            if (_owner_k < plan->owner_count_) {
-                plan->owners_[_owner_k].transferred_ = true;
-            }
-        }
-    }
-    zlang_lifetime_mark_transfers(program, plan, owner_start, _expression_k->left_, depth + 1U);
-    zlang_lifetime_mark_transfers(program, plan, owner_start, _expression_k->right_, depth + 1U);
-    for (size_t _argument = 0U;
-         _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
-         ++_argument) {
-        zlang_lifetime_mark_transfers(program, plan, owner_start,
-                                      _expression_k->argument_indices_[_argument], depth + 1U);
-    }
-}
-
 static bool zlang_lifetime_plan_function(const zlang_program_t *program,
                                          zlang_lifetime_plan_t *plan,
                                          const zlang_ast_statement_t *function,
                                          size_t owner_start) {
     const size_t _end_k = function->body_start_ + function->body_count_;
-    const size_t _parameter_end_k = function->parameter_start_ + function->parameter_count_;
-    for (size_t _index = function->parameter_start_;
-         _index < _parameter_end_k && _index < program->parameter_count_; ++_index) {
-        const zlang_parameter_t *const _parameter_k = &program->parameters_[_index];
-        if (_parameter_k->is_heap_ &&
-            !zlang_lifetime_add_owner(plan, _parameter_k->name_, function)) {
-            return false;
-        }
-    }
     for (size_t _index = function->body_start_;
          _index < _end_k && _index < program->statement_count_; ++_index) {
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
@@ -133,19 +89,11 @@ static bool zlang_lifetime_plan_function(const zlang_program_t *program,
             }
             plan->owners_[_source_k].name_ = _statement_k->name_;
             plan->owners_[_source_k].declaration_ = _statement_k;
-            plan->owners_[_source_k].transferred_ = false;
             continue;
         }
         if (!zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k)) {
             return false;
         }
-    }
-    for (size_t _index = function->body_start_;
-         _index < _end_k && _index < program->statement_count_; ++_index) {
-        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        zlang_lifetime_mark_transfers(program, plan, owner_start, _statement_k->expression_, 0U);
-        zlang_lifetime_mark_transfers(program, plan, owner_start, _statement_k->update_expression_,
-                                      0U);
     }
     for (size_t _index = function->body_start_;
          _index < _end_k && _index < program->statement_count_; ++_index) {
@@ -158,8 +106,7 @@ static bool zlang_lifetime_plan_function(const zlang_program_t *program,
                 ? zlang_lifetime_identifier(program, _statement_k->expression_)
                 : NULL;
         for (size_t _owner = owner_start; _owner < plan->owner_count_; ++_owner) {
-            if (plan->owners_[_owner].transferred_ ||
-                (_moved_k != NULL && strcmp(plan->owners_[_owner].name_, _moved_k) == 0)) {
+            if (_moved_k != NULL && strcmp(plan->owners_[_owner].name_, _moved_k) == 0) {
                 continue;
             }
             if (!zlang_lifetime_add_release(plan, _statement_k, _owner, false)) {
@@ -172,9 +119,6 @@ static bool zlang_lifetime_plan_function(const zlang_program_t *program,
         program->statements_[_end_k - 1U].kind_ == zlang_statement_return_;
     if (!_ends_with_return_k) {
         for (size_t _owner = owner_start; _owner < plan->owner_count_; ++_owner) {
-            if (plan->owners_[_owner].transferred_) {
-                continue;
-            }
             if (!zlang_lifetime_add_release(plan, function, _owner, true)) {
                 return false;
             }

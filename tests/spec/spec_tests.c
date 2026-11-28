@@ -2871,40 +2871,6 @@ static void rejects_use_of_moved_heap_source(zlang_test_context_t *const context
                                                     ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER));
 }
 
-static void transfers_heap_to_call(zlang_test_context_t *const context) {
-    zlang_spec_session_t _session;
-    const char *const _source_k = "function consume(heap int32 value) {\n"
-                                  "    value = value + 1;\n"
-                                  "    return;\n"
-                                  "}\n"
-                                  "function main(): clone int32 {\n"
-                                  "    heap int32 x = 7;\n"
-                                  "    consume(move x);\n"
-                                  "    return 0;\n"
-                                  "}\n";
-
-    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context,
-                strstr(_session.output_, "void app_fn_consume(int32_t *app_param_value)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_consume(app_local_x)") != NULL);
-    ZLANG_CHECK(context,
-                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
-}
-
-static void rejects_heap_call_without_move(zlang_test_context_t *const context) {
-    zlang_spec_session_t _session;
-    const char *const _source_k = "function consume(heap int32 value) { return; }\n"
-                                  "function main(): clone int32 {\n"
-                                  "    heap int32 x = 7;\n"
-                                  "    consume(x);\n"
-                                  "    return 0;\n"
-                                  "}\n";
-
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context,
-                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE));
-}
-
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

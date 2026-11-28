@@ -20,7 +20,6 @@
 typedef struct zlang_lifetime_owner_t {
     const char *name_;
     const zlang_ast_statement_t *declaration_;
-    bool transferred_;
 } zlang_lifetime_owner_t;
 
 typedef struct zlang_lifetime_release_t {

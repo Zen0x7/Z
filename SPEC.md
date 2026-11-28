@@ -220,10 +220,10 @@ A variant match is exhaustive when every constructor has an arm; missing constru
 
 `extern struct` declares a borrowed C layout with plain fields and a header clause. Generated C
 includes the header and uses the user-owned type name directly; Zlang emits no duplicate typedef.
-Local `move` between stack bindings keeps two storages. `stack T b = move a;` writes the value into
-`b`'s own storage and marks `a` moved-from; reads of `a` are rejected until reassignment. Assigning
-to a moved-from binding restores it. A move chain ending in `return move b;` aliases the chain to
-the caller destination only while earlier sources are not reassigned after their move.
+`move` is valid only for a `: T` return (destination-passing) or between heap handles. Inline stack
+bindings cannot be moved between each other: `stack T b = move a;` and `b = move a;` are
+`ZLANG3010`. Copying inline bytes is `clone`; aliasing the stack slot prevents independent reuse of
+the moved-from source. `ZLANG3007` remains reserved for future `heap -> static` downgrades.
 
 
 Older numbered status sections and duplicated design notes were folded into the site specification

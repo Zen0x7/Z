@@ -43,6 +43,12 @@ file:line:column: error[ZLANGxxxx]: message
 | `ZLANG3002` | unused capacity warning |
 | `ZLANG3003` | initializer too long |
 | `ZLANG3004` | unnecessary reference parameter |
+| `ZLANG3005` | static container conflict |
+| `ZLANG3006` | stack overflow |
+| `ZLANG3007` | move downgrade warning |
+| `ZLANG3008` | view escape |
+| `ZLANG3009` | shared static nesting warning |
+| `ZLANG3010` | illegal move |
 
 Legacy postfix array declarations and reserved identifiers use `ZLANG1004`. Invalid generic applications, duplicate type parameters and exhausted generic capacity are reported through the syntax, type and resource classes.
 

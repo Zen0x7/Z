@@ -45,6 +45,12 @@ Each line gives a file, line, column and code. `zc` can print more than one diag
 | `ZLANG3002` | Unused array capacity (warning) |
 | `ZLANG3003` | Initializer too long |
 | `ZLANG3004` | Unnecessary reference parameter (warning) |
+| `ZLANG3005` | Static container conflict |
+| `ZLANG3006` | Stack overflow |
+| `ZLANG3007` | Move downgrade (warning) |
+| `ZLANG3008` | View escape |
+| `ZLANG3009` | Shared static nesting (warning) |
+| `ZLANG3010` | Illegal move |
 
 Warnings use the `warning` prefix and do not stop compilation.
 

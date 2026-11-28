@@ -37,16 +37,18 @@ function first(clone view<int32> window): int32 { ... }
 ```
 
 A result category is part of the function contract. `reference T` emits a C pointer and callers bind
-an alias; `clone string` copies bytes into caller-owned bounded storage; `move` transfers value
-ownership and invalidates the source. A value result uses destination-passing: the caller allocates
-the destination and the callee writes directly into it. Stack-to-stack moves do not copy.
+an alias; `clone string` copies bytes into caller-owned bounded storage; `move` transfers ownership
+of a value, not a byte-for-byte copy.
 
-Local stack moves keep two distinct storages: `stack T b = move a;` writes the value from `a` into
-`b`'s own storage. The source becomes moved-from; reading it is rejected until it is assigned again.
-Assignment to a moved-from binding restores it, so `stack T a = x; stack T b = move a; a = y;` is
-valid. A move chain that ends in `return move b;` aliases the chain to the caller's destination only
-while the earlier sources are not reassigned after their move; otherwise the return uses the value
-captured at the move.
+`move` is valid in two forms. A value result uses `return move expr;` with destination-passing: the
+caller allocates the destination and the callee writes directly into it, so no intermediate copy is
+emitted. A heap binding transfers its handle with `heap T b = move a;` or `b = move a;`; the source
+becomes moved-from and can be assigned again.
+
+`move` is invalid between inline stack bindings. `stack T b = move a;` and `b = move a;` are
+`ZLANG3010`: a stack object has no handle to transfer, so copying its bytes would be a `clone` and
+aliasing its slot would prevent independent reuse of the source. Use `clone` or ordinary assignment
+for an independent copy.
 
 ```zlang
 function copy_value(): clone string { ... }        // plain return copies
@@ -54,9 +56,9 @@ function borrow_value(): reference string { ... }   // plain return borrows
 function move_value(): string { ... }               // requires return move expr
 ```
 
-`clone` and `reference` use a plain `return expr;`. A value result uses `return move expr;`. If a
-move changes storage class, the emitted code performs a copy and the compiler emits
-`ZLANG3007`: the operation was requested as a move but requires a copy.
+`clone` and `reference` use a plain `return expr;`. A value result uses `return move expr;`.
+`ZLANG3007` is reserved for a future `heap -> static` downgrade warning; it does not turn an inline
+stack copy into a move.
 
 ## Methods
 

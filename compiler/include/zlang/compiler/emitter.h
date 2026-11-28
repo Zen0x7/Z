@@ -182,6 +182,8 @@ typedef struct zlang_emitter_t {
     const char *current_return_storage_name_;
     const char *current_move_destination_;
     const char *current_move_source_;
+    char current_move_aliases_[16][ZLANG_EMITTED_NAME_CAPACITY];
+    size_t current_move_alias_count_;
     const char *current_clone_c_type_;
     uint32_t current_return_capacity_;
     zlang_result_category_t current_result_category_;

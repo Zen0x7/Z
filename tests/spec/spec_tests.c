@@ -2702,6 +2702,68 @@ static void rejects_invalid_extern_struct(zlang_test_context_t *const context) {
                                                     ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
 }
 
+static void aliases_local_move_storage(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
+        "function f(): clone int32 {\n"
+        "    stack Box a = Box(7);\n"
+        "    stack Box b = move a;\n"
+        "    return b.value;\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_a") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_a.value_") != NULL);
+}
+
+static void aliases_local_move_chain_to_return(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
+        "function make(): Box {\n"
+        "    stack Box a = Box(7);\n"
+        "    stack Box b = move a;\n"
+        "    return move b;\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "void app_fn_make(app_struct_box_t *app_return)") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "(*app_return) = app_fn_box_construct(7)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_a") == NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
+}
+
+static void aliases_local_string_move_storage(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function f(): clone int32 {\n"
+                                  "    stack string[8] a = \"abc\";\n"
+                                  "    stack string[8] b = move a;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_string_t app_local_") == 1U);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
+}
+
+static void aliases_local_array_move_storage(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function f(): clone int32 {\n"
+                                  "    stack array[2] int32 a = {1, 2};\n"
+                                  "    stack array[2] int32 b = move a;\n"
+                                  "    return b[1];\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_array_a_t app_local_a") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

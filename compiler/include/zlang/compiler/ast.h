@@ -115,6 +115,8 @@ typedef struct zlang_ast_expression_t {
     bool is_float_;
     bool is_string_;
     bool is_const_view_;
+    bool is_reference_result_;
+    bool is_clone_result_;
     bool is_proven_;
 } zlang_ast_expression_t;
 
@@ -210,9 +212,10 @@ typedef struct zlang_ast_statement_t {
     bool is_array_return_;
     zlang_storage_kind_t storage_;
     const char *storage_name_;
-    bool is_thread_local_;
+    bool is_concurrent_;
     zlang_result_category_t result_category_;
     bool is_move_expression_;
+    bool is_reference_binding_;
     uint32_t return_extents_[ZLANG_ARRAY_MAX_RANK];
     uint32_t return_rank_;
     const char *foreach_names_[ZLANG_ARRAY_MAX_RANK];

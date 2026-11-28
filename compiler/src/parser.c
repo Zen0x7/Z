@@ -495,7 +495,7 @@ static bool zlang_parser_starts_label(const zlang_parser_t *parser) {
 static bool zlang_parser_starts_declaration(const zlang_parser_t *parser) {
     const zlang_token_t *const _token_k = zlang_parser_current(parser);
     if (_token_k->kind_ == zlang_token_const_ || _token_k->kind_ == zlang_token_stack_ ||
-        _token_k->kind_ == zlang_token_heap_ || _token_k->kind_ == zlang_token_thread_ ||
+        _token_k->kind_ == zlang_token_heap_ || _token_k->kind_ == zlang_token_concurrent_ ||
         _token_k->kind_ == zlang_token_static_ || _token_k->kind_ == zlang_token_array_ ||
         _token_k->kind_ == zlang_token_view_ || _token_k->kind_ == zlang_token_auto_ ||
         zlang_token_is_type(_token_k) || zlang_std_is_native_generic_base(_token_k->text_)) {
@@ -1665,9 +1665,9 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     }
     zlang_storage_kind_t _storage_k = zlang_storage_kind_unspecified_;
     const char *_storage_name_k = NULL;
-    bool _is_thread_local_k = false;
-    if (zlang_parser_current(parser)->kind_ == zlang_token_thread_) {
-        _is_thread_local_k = true;
+    bool _is_concurrent_k = false;
+    if (zlang_parser_current(parser)->kind_ == zlang_token_concurrent_) {
+        _is_concurrent_k = true;
         zlang_parser_advance(parser);
     }
     if (zlang_parser_current(parser)->kind_ == zlang_token_stack_) {
@@ -1870,7 +1870,7 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     _statement_ptr_k->is_const_ = _is_const_k;
     _statement_ptr_k->storage_ = _storage_k;
     _statement_ptr_k->storage_name_ = _storage_name_k;
-    _statement_ptr_k->is_thread_local_ = _is_thread_local_k;
+    _statement_ptr_k->is_concurrent_ = _is_concurrent_k;
     _statement_ptr_k->rank_ = _rank_k;
     for (uint32_t _index = 0U; _index < _rank_k; ++_index) {
         _statement_ptr_k->extents_[_index] = _extents_k[_index];
@@ -1916,6 +1916,10 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     }
     if (zlang_parser_current(parser)->kind_ == zlang_token_equal_) {
         zlang_parser_advance(parser);
+        if (zlang_parser_current(parser)->kind_ == zlang_token_move_) {
+            _statement_ptr_k->is_move_expression_ = true;
+            zlang_parser_advance(parser);
+        }
         if (_is_array_k && zlang_parser_current(parser)->kind_ == zlang_token_left_brace_) {
             _statement_ptr_k->initializer_start_ = parser->expression_count_;
             uint32_t _initializer_extents_k[ZLANG_ARRAY_MAX_RANK] = {0};
@@ -3171,7 +3175,7 @@ zlang_parse_for(zlang_parser_t *parser) { // NOLINT(misc-no-recursion)
                zlang_parser_current(parser)->kind_ == zlang_token_stack_ ||
                zlang_parser_current(parser)->kind_ == zlang_token_static_ ||
                zlang_parser_current(parser)->kind_ == zlang_token_heap_ ||
-               zlang_parser_current(parser)->kind_ == zlang_token_thread_) {
+               zlang_parser_current(parser)->kind_ == zlang_token_concurrent_) {
         _initializer_k = parser->statement_count_;
         parser->parsing_for_init_ = true;
         const bool _initializer_ok_k = zlang_parse_declaration(parser);

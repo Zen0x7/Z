@@ -14,6 +14,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#if defined(_MSC_VER)
+#define ZLANG_CONCURRENT __declspec(thread)
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__STDC_NO_THREADS__)
+#define ZLANG_CONCURRENT _Thread_local
+#elif defined(__GNUC__) || defined(__clang__)
+#define ZLANG_CONCURRENT __thread
+#else
+#define ZLANG_CONCURRENT
+#endif
+
 /** @file
  * @brief Runtime primitives called by C code emitted from Zlang.
  *
@@ -686,6 +696,24 @@ ZLANG_STATIC_INLINE zlang_view_t zlang_view_make(void *data, uint32_t capacity, 
     }
     zlang_view_t _view_k = {(char *)data + ((size_t)offset * element_size), count, element_size};
     return _view_k;
+}
+
+/** @brief Copy a string view into caller-owned storage and return a bounded view. */
+ZLANG_STATIC_INLINE zlang_string_t zlang_string_clone(zlang_string_t source, char *storage,
+                                                      uint32_t capacity) {
+    if (storage == NULL || capacity == 0U) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+    }
+    uint32_t _count_k = source.length_;
+    if (_count_k > capacity) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+    }
+    if (_count_k > 0U) {
+        memcpy(storage, source.data_, _count_k);
+    }
+    storage[_count_k] = '\0';
+    zlang_string_t _result_k = {storage, _count_k};
+    return _result_k;
 }
 
 /** @brief Create a bounded read-only view with an offset and count. */

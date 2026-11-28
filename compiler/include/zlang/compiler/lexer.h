@@ -49,7 +49,7 @@ typedef enum zlang_token_kind_t {
     zlang_token_reference_,
     zlang_token_stack_,
     zlang_token_heap_,
-    zlang_token_thread_,
+    zlang_token_concurrent_,
     zlang_token_repeat_,
     zlang_token_return_,
     zlang_token_length_,

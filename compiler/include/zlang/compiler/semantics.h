@@ -29,6 +29,7 @@ typedef struct zlang_symbol_t {
     bool is_mutated_;
     bool is_const_;
     bool is_reference_;
+    bool is_moved_;
 } zlang_symbol_t;
 
 typedef struct zlang_semantic_context_t {
@@ -42,7 +43,7 @@ typedef struct zlang_semantic_context_t {
     bool expected_const_view_;
     bool has_error_;
     zlang_diagnostics_t *diagnostics_;
-    const zlang_program_t *program_;
+    zlang_program_t *program_;
     const zlang_ast_statement_t *current_struct_;
     const zlang_ast_statement_t *current_function_;
     const zlang_ast_statement_t *current_generic_declaration_;
@@ -50,10 +51,10 @@ typedef struct zlang_semantic_context_t {
 
 void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol_t *symbols,
                                  size_t symbol_capacity, zlang_diagnostics_t *diagnostics,
-                                 const zlang_program_t *program);
+                                 zlang_program_t *program);
 
 /* Checks declarations, identifier use, and bounded sequence capacity before
    emission. Returns false when any semantic diagnostic was added. */
-bool zlang_analyze_program(const zlang_program_t *program, zlang_semantic_context_t *context);
+bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *context);
 
 #endif /* ZLANG_COMPILER_SEMANTICS_H */

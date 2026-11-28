@@ -21,7 +21,7 @@ static const char *zlang_semantic_std_domain(const char *specifier) {
 
 void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol_t *symbols,
                                  size_t symbol_capacity, zlang_diagnostics_t *diagnostics,
-                                 const zlang_program_t *program) {
+                                 zlang_program_t *program) {
     context->symbols_ = symbols;
     context->symbol_capacity_ = symbol_capacity;
     context->symbol_count_ = 0U;
@@ -656,6 +656,7 @@ static bool zlang_add_symbol(zlang_semantic_context_t *context,
     _symbol_k->is_mutated_ = false;
     _symbol_k->is_const_ = statement->is_const_;
     _symbol_k->is_reference_ = false;
+    _symbol_k->is_moved_ = false;
     return true;
 }
 
@@ -959,6 +960,11 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
     case zlang_expression_identifier_: {
         const zlang_symbol_t *const _symbol_k = zlang_find_symbol(context, _expression_k->name_);
         if (_symbol_k != NULL) {
+            if (_symbol_k->is_moved_) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
+                                              statement, "use of a moved value");
+                return NULL;
+            }
             if (_symbol_k->declaration_ != NULL &&
                 _symbol_k->declaration_->kind_ == zlang_statement_import_) {
                 return NULL;
@@ -1377,6 +1383,11 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
         if (_expression_k->base_name_ != NULL) {
             const zlang_symbol_t *const _base_k =
                 zlang_find_symbol(context, _expression_k->base_name_);
+            if (_base_k != NULL && _base_k->is_moved_) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
+                                              statement, "use of a moved value");
+                return NULL;
+            }
             _record_name_k = _base_k != NULL ? _base_k->type_name_ : NULL;
         } else {
             _record_name_k = zlang_analyze_expression(context, _expression_k->left_, statement);
@@ -1645,6 +1656,14 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
                                           statement, "call target is not a declared function");
             return NULL;
+        }
+        if (!_imported_k && _function_k != NULL && _function_k->declaration_ != NULL) {
+            zlang_ast_expression_t *const _call_expression_k =
+                &context->program_->expressions_[index];
+            _call_expression_k->is_reference_result_ =
+                _function_k->declaration_->result_category_ == zlang_result_category_reference_;
+            _call_expression_k->is_clone_result_ =
+                _function_k->declaration_->result_category_ == zlang_result_category_clone_;
         }
         if (_imported_k) {
             const char *_argument_types_k[ZLANG_STD_MAX_PARAMETERS] = {NULL};
@@ -2133,6 +2152,14 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             statement->expression_ < context->program_->expression_count_
                 ? &context->program_->expressions_[statement->expression_]
                 : NULL;
+        if (statement->is_move_expression_ && _initializer_view_k != NULL &&
+            _initializer_view_k->kind_ == zlang_expression_identifier_) {
+            zlang_symbol_t *const _moved_k =
+                zlang_find_mutable_symbol(context, _initializer_view_k->name_);
+            if (_moved_k != NULL) {
+                _moved_k->is_moved_ = true;
+            }
+        }
         if (_initializer_view_k != NULL && _initializer_view_k->is_const_view_ &&
             zlang_std_is_view_type(statement->type_name_) && !statement->is_const_) {
             _result_k = zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH,
@@ -2226,8 +2253,43 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                                      "value result requires return move");
             break;
         }
+        const zlang_ast_expression_t *const _return_expression_k =
+            statement->expression_ < context->program_->expression_count_
+                ? &context->program_->expressions_[statement->expression_]
+                : NULL;
+        if (_function_k != NULL &&
+            _function_k->result_category_ == zlang_result_category_reference_) {
+            bool _is_lvalue_k = zlang_expression_is_lvalue(context, statement->expression_, NULL);
+            const zlang_ast_expression_t *const _return_k =
+                statement->expression_ < context->program_->expression_count_
+                    ? &context->program_->expressions_[statement->expression_]
+                    : NULL;
+            const zlang_symbol_t *const _return_symbol_k =
+                _return_k != NULL && _return_k->kind_ == zlang_expression_identifier_
+                    ? zlang_find_symbol(context, _return_k->name_)
+                    : NULL;
+            const bool _outlives_k =
+                _return_symbol_k != NULL &&
+                (_return_symbol_k->is_reference_ ||
+                 (_return_symbol_k->declaration_ != NULL &&
+                  (_return_symbol_k->declaration_->storage_ == zlang_storage_kind_static_ ||
+                   _return_symbol_k->declaration_->storage_ == zlang_storage_kind_identified_)));
+            if (!_is_lvalue_k || !_outlives_k) {
+                _result_k = zlang_report_expression(
+                    context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, statement->expression_, statement,
+                    "reference result requires storage that outlives the call");
+            }
+        }
         const char *const _actual_k =
             zlang_analyze_expression(context, statement->expression_, statement);
+        if (_function_k != NULL && statement->is_move_expression_ && _return_expression_k != NULL &&
+            _return_expression_k->kind_ == zlang_expression_identifier_) {
+            zlang_symbol_t *const _moved_k =
+                zlang_find_mutable_symbol(context, _return_expression_k->name_);
+            if (_moved_k != NULL) {
+                _moved_k->is_moved_ = true;
+            }
+        }
         if (strcmp(context->current_return_type_, "void") == 0) {
             _result_k = zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH,
                                                 statement->expression_, statement,
@@ -3094,7 +3156,7 @@ static bool zlang_validate_jumps(const zlang_program_t *program, zlang_diagnosti
     return _result_k;
 }
 
-bool zlang_analyze_program(const zlang_program_t *program, zlang_semantic_context_t *context) {
+bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *context) {
     context->program_ = program;
     if (!zlang_register_imports(program, context) ||
         !zlang_validate_jumps(program, context->diagnostics_) ||

@@ -36,7 +36,9 @@ function sum(clone array<int32> values): clone int32 { ... }
 function first(clone view<int32> window): int32 { ... }
 ```
 
-A result category is part of the function contract:
+A result category is part of the function contract. `reference T` emits a C pointer and callers bind
+an alias; `clone string` copies bytes into caller-owned bounded storage; `move` transfers value
+ownership and invalidates the source.
 
 ```zlang
 function copy_value(): clone string { ... }        // plain return copies

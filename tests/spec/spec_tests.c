@@ -2702,7 +2702,7 @@ static void rejects_invalid_extern_struct(zlang_test_context_t *const context) {
                                                     ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
 }
 
-static void aliases_local_move_storage(zlang_test_context_t *const context) {
+static void moves_local_value_into_distinct_storage(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
         "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
@@ -2714,11 +2714,12 @@ static void aliases_local_move_storage(zlang_test_context_t *const context) {
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_local_a") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_local_a.value_") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b = app_local_a") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b.value_") != NULL);
 }
 
-static void aliases_local_move_chain_to_return(zlang_test_context_t *const context) {
+static void keeps_move_chain_alias_to_return(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
         "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
@@ -2737,7 +2738,7 @@ static void aliases_local_move_chain_to_return(zlang_test_context_t *const conte
     ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
 }
 
-static void aliases_local_string_move_storage(zlang_test_context_t *const context) {
+static void moves_local_string_into_distinct_storage(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function f(): clone int32 {\n"
                                   "    stack string[8] a = \"abc\";\n"
@@ -2747,11 +2748,11 @@ static void aliases_local_string_move_storage(zlang_test_context_t *const contex
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
-                zlang_spec_count_occurrences(_session.output_, "zlang_string_t app_local_") == 1U);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
+                zlang_spec_count_occurrences(_session.output_, "zlang_string_t app_local_") == 2U);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") != NULL);
 }
 
-static void aliases_local_array_move_storage(zlang_test_context_t *const context) {
+static void moves_local_array_into_distinct_storage(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function f(): clone int32 {\n"
                                   "    stack array[2] int32 a = {1, 2};\n"
@@ -2761,7 +2762,43 @@ static void aliases_local_array_move_storage(zlang_test_context_t *const context
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_array_a_t app_local_a") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") == NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b = app_local_a") != NULL);
+}
+
+static void allows_reassignment_after_local_move(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
+        "function f(): clone int32 {\n"
+        "    stack Box a = Box(7);\n"
+        "    stack Box b = move a;\n"
+        "    a = Box(30);\n"
+        "    return a.value + b.value;\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_a") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_b") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "app_local_a = app_fn_box_construct(30)") != NULL);
+}
+
+static void keeps_reassigned_source_out_of_return_alias(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Box { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
+        "function make(): Box {\n"
+        "    stack Box a = Box(7);\n"
+        "    stack Box b = move a;\n"
+        "    a = Box(30);\n"
+        "    return move b;\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_return) = app_local_a") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "app_local_a = app_fn_box_construct(30)") != NULL);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

@@ -220,9 +220,10 @@ A variant match is exhaustive when every constructor has an arm; missing constru
 
 `extern struct` declares a borrowed C layout with plain fields and a header clause. Generated C
 includes the header and uses the user-owned type name directly; Zlang emits no duplicate typedef.
-Local `move` between stack bindings preserves storage identity. `stack T b = move a;` aliases `b`
-to `a` without a second object or bounded string buffer, and invalidates `a`. A move chain ending
-in `return move b;` aliases every binding in the chain to the caller destination.
+Local `move` between stack bindings keeps two storages. `stack T b = move a;` writes the value into
+`b`'s own storage and marks `a` moved-from; reads of `a` are rejected until reassignment. Assigning
+to a moved-from binding restores it. A move chain ending in `return move b;` aliases the chain to
+the caller destination only while earlier sources are not reassigned after their move.
 
 
 Older numbered status sections and duplicated design notes were folded into the site specification

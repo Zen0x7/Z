@@ -41,10 +41,12 @@ an alias; `clone string` copies bytes into caller-owned bounded storage; `move` 
 ownership and invalidates the source. A value result uses destination-passing: the caller allocates
 the destination and the callee writes directly into it. Stack-to-stack moves do not copy.
 
-Local stack moves preserve storage identity as well: `stack T b = move a;` makes `b` refer to the
-same storage as `a` and invalidates `a`. No second object or bounded string buffer is emitted. A
-move chain that ends in `return move b;` aliases every binding in the chain to the caller's
-destination.
+Local stack moves keep two distinct storages: `stack T b = move a;` writes the value from `a` into
+`b`'s own storage. The source becomes moved-from; reading it is rejected until it is assigned again.
+Assignment to a moved-from binding restores it, so `stack T a = x; stack T b = move a; a = y;` is
+valid. A move chain that ends in `return move b;` aliases the chain to the caller's destination only
+while the earlier sources are not reassigned after their move; otherwise the return uses the value
+captured at the move.
 
 ```zlang
 function copy_value(): clone string { ... }        // plain return copies

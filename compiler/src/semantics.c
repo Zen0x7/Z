@@ -1381,6 +1381,11 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             }
         }
         zlang_mark_mutated(context, _symbol_k->name_);
+        zlang_symbol_t *const _mutable_symbol_k =
+            zlang_find_mutable_symbol(context, _symbol_k->name_);
+        if (_mutable_symbol_k != NULL) {
+            _mutable_symbol_k->is_moved_ = false;
+        }
         return _actual_k;
     }
     case zlang_expression_index_assignment_: {
@@ -1552,9 +1557,15 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               "cannot assign to a field of a const value");
                 return NULL;
             }
-            if (_base_symbol_k != NULL &&
-                (_base_symbol_k->is_sequence_ || _base_symbol_k->is_reference_)) {
-                zlang_mark_mutated(context, _base_symbol_k->name_);
+            if (_base_symbol_k != NULL) {
+                zlang_symbol_t *const _mutable_base_k =
+                    zlang_find_mutable_symbol(context, _base_symbol_k->name_);
+                if (_mutable_base_k != NULL) {
+                    _mutable_base_k->is_moved_ = false;
+                }
+                if (_base_symbol_k->is_sequence_ || _base_symbol_k->is_reference_) {
+                    zlang_mark_mutated(context, _base_symbol_k->name_);
+                }
             }
         } else if (_target_k->left_ < context->program_->expression_count_) {
             const zlang_ast_expression_t *const _base_k =

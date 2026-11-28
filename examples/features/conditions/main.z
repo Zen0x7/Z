@@ -1,8 +1,8 @@
 import { write } from "@std/io";
 
-function main(): int32 {
-    int32 value = 2;
-    boolean ready = true;
+function main(): clone int32 {
+    stack int32 value = 2;
+    stack boolean ready = true;
 
     if (value == 1) {
         write("one");

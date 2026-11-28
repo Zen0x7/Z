@@ -1,2 +1,2 @@
 // trace me
-int32 value = 1;
+stack int32 value = 1;

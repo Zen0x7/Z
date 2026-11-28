@@ -1,6 +1,6 @@
 struct Point {
-    int32 x;
-    int32 y;
+    stack int32 x;
+    stack int32 y;
 }
 
 enum Color {

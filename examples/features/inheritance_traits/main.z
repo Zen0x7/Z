@@ -1,12 +1,12 @@
 import { write } from "@std/io";
 
 interface Named {
-    int32 value;
-    function label(): int32;
+    stack int32 value;
+    function label(): clone int32;
 }
 
 trait NamedTrait requires Named {
-    function label(): int32 {
+    function label(): clone int32 {
         return self.value;
     }
 }
@@ -14,37 +14,37 @@ trait NamedTrait requires Named {
 struct Shape implements Named {
     use NamedTrait;
 
-    int32 value;
+    stack int32 value;
 
     constructor(clone int32 initial) {
         value = initial;
     }
 
-    function area(): int32 {
+    function area(): clone int32 {
         return value;
     }
 }
 
 struct Square : Shape {
-    int32 side;
+    stack int32 side;
 
     constructor(clone int32 initial, clone int32 side_value) {
         side = side_value;
         value = initial;
     }
 
-    function area(): int32 {
+    function area(): clone int32 {
         return side * side;
     }
 }
 
-function describe(reference Shape shape): int32 {
+function describe(reference Shape shape): clone int32 {
     return shape.area();
 }
 
-function main(): int32 {
-    Shape base = Shape(2);
-    Square square = Square(3, 4);
+function main(): clone int32 {
+    stack Shape base = Shape(2);
+    stack Square square = Square(3, 4);
     write(describe(base));
     write(" ");
     write(describe(square));

@@ -1,9 +1,9 @@
 import { write } from "@std/io";
-function first(): int32 {
+function first(): clone int32 {
     return second();
 }
 
-function second(): int32 {
+function second(): clone int32 {
     return 7;
 }
 

@@ -42,6 +42,8 @@ typedef struct zlang_parser_t {
     size_t active_generic_parameter_count_;
     size_t position_;
     size_t switch_depth_;
+    bool parsing_for_init_;
+    bool parsing_struct_field_;
     bool failed_;
 } zlang_parser_t;
 

@@ -1,14 +1,14 @@
 import { write } from "@std/io";
-const int32 base = 2;
-array[] int32 values = {1, 2, 3};
-array[5] int32 fixed = {4, 5};
+const stack int32 base = 2;
+stack array[3] int32 values = {1, 2, 3};
+stack array[5] int32 fixed = {4, 5};
 fixed[0] = values[1];
-string message = "temp_" + "_01";
-string[32] label = message + "sensor";
+stack string message = "temp_" + "_01";
+stack string[32] label = message + "sensor";
 label = label + "!";
-boolean a = true;
-boolean b = false;
-boolean ok = !(a && b) || a;
+stack boolean a = true;
+stack boolean b = false;
+stack boolean ok = !(a && b) || a;
 if (ok) {
     write("yes");
 } else if (b) {
@@ -29,10 +29,10 @@ while (a) {
     break;
 }
 repeat(2U) { continue; }
-function add(clone int32 left, clone int32 right) : int32 { return left + right; }
-int32 total = add(1, base);
-for (uint32 outer = 0U; outer < 2U; outer += 1U) {
-    for (uint32 inner = 0U; inner < 2U; inner += 1U) {
+function add(clone int32 left, clone int32 right) : clone int32 { return left + right; }
+stack int32 total = add(1, base);
+for (stack uint32 outer = 0U; outer < 2U; outer += 1U) {
+    for (stack uint32 inner = 0U; inner < 2U; inner += 1U) {
         write(outer);
         write(inner);
     }
@@ -45,6 +45,6 @@ foreach (row, item in values) {
         write(other);
     }
 }
-string[8] text = "abc";
-uint32 first = text[0];
+stack string[8] text = "abc";
+stack uint32 first = text[0];
 write(first);

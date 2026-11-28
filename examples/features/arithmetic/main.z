@@ -1,17 +1,17 @@
 import { write } from "@std/io";
 
-function main(): int32 {
-    int32 left = 10;
-    int32 right = 3;
-    uint32 count = 5U;
+function main(): clone int32 {
+    stack int32 left = 10;
+    stack int32 right = 3;
+    stack uint32 count = 5U;
 
-    int32 sum = left + right;
-    int32 difference = left - right;
-    int32 product = left * right;
-    int32 quotient = left / right;
-    int32 remainder = left % right;
-    uint32 grown = count + 2U;
-    int32 negative = -sum;
+    stack int32 sum = left + right;
+    stack int32 difference = left - right;
+    stack int32 product = left * right;
+    stack int32 quotient = left / right;
+    stack int32 remainder = left % right;
+    stack uint32 grown = count + 2U;
+    stack int32 negative = -sum;
 
     left += right;
     left -= right;

@@ -1,4 +1,4 @@
-int32 value = 2;
+stack int32 value = 2;
 switch (value) {
 case 1:
     value = 10;

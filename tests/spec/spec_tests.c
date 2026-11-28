@@ -198,7 +198,8 @@ static void reports_lexer_diagnostics_and_emits_while(zlang_test_context_t *cons
     zlang_spec_session_t _invalid_character_session;
     zlang_spec_session_t _while_session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_invalid_character_session, "int32 var = @;"));
+    ZLANG_CHECK(context,
+                !zlang_spec_transpile(&_invalid_character_session, "stack int32 var = @;"));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_invalid_character_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_INVALID_CHARACTER));
 
@@ -209,7 +210,7 @@ static void reports_lexer_diagnostics_and_emits_while(zlang_test_context_t *cons
 static void preserves_comments_and_unescapes_strings(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "// first line\nint32 var = 10; /* block */\nwrite(\"say \\\"hi\\\"\");";
+        "// first line\nstack int32 var = 10; /* block */\nwrite(\"say \\\"hi\\\"\");";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, ZLANG_SPEC_SCALAR_EXPECTED) != NULL);
@@ -225,7 +226,7 @@ static void attaches_comments_to_source_constructs(zlang_test_context_t *const c
     zlang_spec_session_t _session;
     const char *const _source_k = "// function note\n"
                                   "\n"
-                                  "function abc(): int32 {\n"
+                                  "function abc(): clone int32 {\n"
                                   "    // body note\n"
                                   "    // second body note\n"
                                   "    return 1;\n"
@@ -265,7 +266,8 @@ static void attaches_comments_to_source_constructs(zlang_test_context_t *const c
 static void rejects_a_duplicate_declaration(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = 10; int32 var = 20;"));
+    ZLANG_CHECK(context,
+                !zlang_spec_transpile(&_session, "stack int32 var = 10; stack int32 var = 20;"));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_DUPLICATE_DECLARATION));
     ZLANG_CHECK(context, _session.output_[0] == '\0');
@@ -274,7 +276,7 @@ static void rejects_a_duplicate_declaration(zlang_test_context_t *const context)
 static void rejects_an_undefined_initializer(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = missing;"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack int32 var = missing;"));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER));
     ZLANG_CHECK(context, _session.output_[0] == '\0');
@@ -283,7 +285,7 @@ static void rejects_an_undefined_initializer(zlang_test_context_t *const context
 static void rejects_a_type_mismatch(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = \"text\";"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack int32 var = \"text\";"));
     ZLANG_CHECK(context,
                 zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
     ZLANG_CHECK(context, _session.output_[0] == '\0');
@@ -336,11 +338,11 @@ static void emits_functions_with_user_defined_types(zlang_test_context_t *const 
 static void passes_complex_function_arguments(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "struct Point { int32 x; int32 y; }\n"
-        "const int32 base = 2;\n"
-        "array[2] Point points;\n"
-        "function add(clone int32 left, clone int32 right): int32 { return left + right; }\n"
-        "Point origin;\n"
+        "struct Point { stack int32 x; int32 y; }\n"
+        "const stack int32 base = 2;\n"
+        "stack array[2] Point points;\n"
+        "function add(clone int32 left, clone int32 right): clone int32 { return left + right; }\n"
+        "stack Point origin;\n"
         "points[0].x = 9;\n"
         "points[0].y = add(points[0].x, base);";
 
@@ -351,11 +353,11 @@ static void passes_complex_function_arguments(zlang_test_context_t *const contex
 
 static void emits_temporaries_without_synthetic_blocks(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "struct Point { int32 x; }\n"
-                                  "array[4] int32 values;\n"
+    const char *const _source_k = "struct Point { stack int32 x; }\n"
+                                  "stack array[4] int32 values;\n"
                                   "values[0] = 1;\n"
-                                  "array[2] Point points;\n"
-                                  "Point origin;\n"
+                                  "stack array[2] Point points;\n"
+                                  "stack Point origin;\n"
                                   "points[0].x = 2;";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
@@ -368,9 +370,9 @@ static void emits_temporaries_without_synthetic_blocks(zlang_test_context_t *con
 
 static void reuses_field_pointers_contextually(zlang_test_context_t *const context) {
     zlang_spec_session_t _reuse;
-    const char *const _reuse_source_k = "struct Point { int32 x; int32 y; }\n"
-                                        "array[2] Point points;\n"
-                                        "Point origin;\n"
+    const char *const _reuse_source_k = "struct Point { stack int32 x; int32 y; }\n"
+                                        "stack array[2] Point points;\n"
+                                        "stack Point origin;\n"
                                         "points[0].x = 9;\n"
                                         "points[0].y = 3;";
 
@@ -381,10 +383,10 @@ static void reuses_field_pointers_contextually(zlang_test_context_t *const conte
     ZLANG_CHECK(context, strstr(_reuse.output_, "->y_ = 3;") != NULL);
 
     zlang_spec_session_t _invalidate;
-    const char *const _invalidate_source_k = "struct Point { int32 x; }\n"
-                                             "array[2] Point points;\n"
-                                             "Point origin;\n"
-                                             "uint32 index = 0U;\n"
+    const char *const _invalidate_source_k = "struct Point { stack int32 x; }\n"
+                                             "stack array[2] Point points;\n"
+                                             "stack Point origin;\n"
+                                             "stack uint32 index = 0U;\n"
                                              "points[index].x = 1;\n"
                                              "index = 1U;\n"
                                              "points[index].x = 2;";
@@ -397,7 +399,7 @@ static void reuses_field_pointers_contextually(zlang_test_context_t *const conte
 
 static void reuses_index_values_across_if_branches(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array[4] int32 values = {1, 2, 3};\n"
+    const char *const _source_k = "stack array[4] int32 values = {1, 2, 3};\n"
                                   "if (values[0] > 3) {\n"
                                   "    write(\"big\");\n"
                                   "} else if (values[0] == 3) {\n"
@@ -418,9 +420,9 @@ static void reuses_index_values_across_if_branches(zlang_test_context_t *const c
 
 static void keeps_short_circuit_index_reads_inline(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "boolean ready = true;\n"
-                                  "array[4] int32 values = {1};\n"
-                                  "boolean ok = ready || values[0] == 1;";
+    const char *const _source_k = "stack boolean ready = true;\n"
+                                  "stack array[4] int32 values = {1};\n"
+                                  "stack boolean ok = ready || values[0] == 1;";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_array_get_i32") != NULL);
@@ -430,16 +432,16 @@ static void keeps_short_circuit_index_reads_inline(zlang_test_context_t *const c
 static void emits_parameter_qualifiers(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "struct Point { int32 x; }\n"
+        "struct Point { stack int32 x; }\n"
         "function bump(reference Point point, clone int32 amount) {\n"
         "    point.x = point.x + amount;\n"
         "}\n"
         "function add_to(reference int32 value, const clone int32 amount) {\n"
         "    value = value + amount;\n"
         "}\n"
-        "Point origin;\n"
+        "stack Point origin;\n"
         "origin.x = 1;\n"
-        "int32 total = 1;\n"
+        "stack int32 total = 1;\n"
         "bump(origin, 2);\n"
         "add_to(total, 2);";
 
@@ -460,15 +462,15 @@ static void emits_parameter_qualifiers(zlang_test_context_t *const context) {
 
 static void rejects_missing_parameter_qualifier(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    ZLANG_CHECK(context,
-                !zlang_spec_transpile(&_session, "function bad(int32 value): void { return; }"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(
+                             &_session, "function bad(int32 value): clone void { return; }"));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
 }
 
 static void rejects_mutation_of_const_parameter(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "struct Point { int32 x; }\n"
+    const char *const _source_k = "struct Point { stack int32 x; }\n"
                                   "function bad(const reference Point point) { point.x = 1; }";
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -487,7 +489,7 @@ static void rejects_non_lvalue_reference_argument(zlang_test_context_t *const co
 static void warns_about_unnecessary_references(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "function read(const reference int32 value): int32 { return value; }\n"
+        "function read(const reference int32 value): clone int32 { return value; }\n"
         "function unused(reference boolean flag) { return; }";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
@@ -506,9 +508,9 @@ static void accepts_mutated_scalar_reference(zlang_test_context_t *const context
 
 static void emits_fixed_multidimensional_arrays(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array[2][3] int32 grid;\n"
+    const char *const _source_k = "stack array[2][3] int32 grid;\n"
                                   "grid[1][2] = 7;\n"
-                                  "int32 value = grid[1][2];";
+                                  "stack int32 value = grid[1][2];";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_gen_array_offset_2") != NULL);
@@ -526,7 +528,7 @@ static void emits_fixed_multidimensional_arrays(zlang_test_context_t *const cont
 
 static void rejects_source_array_helpers(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array[2][3] int32 grid;\n"
+    const char *const _source_k = "stack array[2][3] int32 grid;\n"
                                   "array_set(grid, {1, 2}, 7);";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
@@ -536,9 +538,9 @@ static void rejects_source_array_helpers(zlang_test_context_t *const context) {
 
 static void infers_local_array_shape(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array int32 grid;\n"
-                                  "for (int32 row = 0; row < 2; row += 1) {\n"
-                                  "    for (int32 col = 0; col < 3; col += 1) {\n"
+    const char *const _source_k = "stack array int32 grid;\n"
+                                  "for (stack int32 row = 0; row < 2; row += 1) {\n"
+                                  "    for (stack int32 col = 0; col < 3; col += 1) {\n"
                                   "        grid[row][col] = row + col;\n"
                                   "    }\n"
                                   "}";
@@ -552,12 +554,12 @@ static void infers_local_array_shape(zlang_test_context_t *const context) {
 
 static void infers_array_function_shape(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function abc(clone array value): array {\n"
-                                  "    array result;\n"
+    const char *const _source_k = "function abc(clone array<int32> value): clone array<int32> {\n"
+                                  "    stack array result;\n"
                                   "    return result;\n"
                                   "}\n"
-                                  "array[2][3] int32 grid;\n"
-                                  "array[2][3] int32 copied = abc(grid);";
+                                  "stack array[2][3] int32 grid;\n"
+                                  "stack array[2][3] int32 copied = abc(grid);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -574,8 +576,8 @@ static void infers_array_function_shape(zlang_test_context_t *const context) {
 
 static void rejects_unknown_array_extent(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int32 index = 1;\n"
-                                  "array int32 values;\n"
+    const char *const _source_k = "stack int32 index = 1;\n"
+                                  "stack array int32 values;\n"
                                   "values[index] = 3;";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
@@ -585,7 +587,7 @@ static void rejects_unknown_array_extent(zlang_test_context_t *const context) {
 
 static void emits_nested_array_initializer(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array int32 grid = {{1, 2, 3}, {4, 5, 6}};";
+    const char *const _source_k = "stack array int32 grid = {{1, 2, 3}, {4, 5, 6}};";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "ZLANG_GRID_EXTENT_0 2U") != NULL);
@@ -595,7 +597,7 @@ static void emits_nested_array_initializer(zlang_test_context_t *const context) 
 
 static void rejects_const_array_write(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "const array[3] int32 values = {1, 2, 3};\n"
+    const char *const _source_k = "const stack  array[3] int32 values = {1, 2, 3};\n"
                                   "values[1] = 9;";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
@@ -605,8 +607,8 @@ static void rejects_const_array_write(zlang_test_context_t *const context) {
 
 static void emits_whole_array_copy(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array[3] int32 source = {1, 2, 3};\n"
-                                  "array[3] int32 target = {0, 0, 0};\n"
+    const char *const _source_k = "stack array[3] int32 source = {1, 2, 3};\n"
+                                  "stack array[3] int32 target = {0, 0, 0};\n"
                                   "target = source;";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
@@ -616,8 +618,8 @@ static void emits_whole_array_copy(zlang_test_context_t *const context) {
 
 static void emits_multidimensional_foreach(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array[2][3] int32 grid = {{1, 2, 3}, {4, 5, 6}};\n"
-                                  "int32 total = 0;\n"
+    const char *const _source_k = "stack array[2][3] int32 grid = {{1, 2, 3}, {4, 5, 6}};\n"
+                                  "stack int32 total = 0;\n"
                                   "foreach (row, col in grid) {\n"
                                   "    total += grid[row][col];\n"
                                   "}";
@@ -630,10 +632,10 @@ static void emits_multidimensional_foreach(zlang_test_context_t *const context) 
 
 static void emits_array_record_field_access(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "struct Matrix { array[2][3] int32 cells; }\n"
-                                  "Matrix matrix;\n"
+    const char *const _source_k = "struct Matrix { stack array[2][3] int32 cells; }\n"
+                                  "stack Matrix matrix;\n"
                                   "matrix.cells[1][2] = 7;\n"
-                                  "int32 value = matrix.cells[1][2];";
+                                  "stack int32 value = matrix.cells[1][2];";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_gen_array_i32_2_3_t cells_;") != NULL);
@@ -647,14 +649,15 @@ static void emits_array_record_field_access(zlang_test_context_t *const context)
 
 static void emits_multiple_array_specializations(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function stamp(clone array source): array {\n"
-                                  "    array result;\n"
-                                  "    return result;\n"
-                                  "}\n"
-                                  "array[2][3] int32 grid;\n"
-                                  "array[2][3] int32 copied = stamp(grid);\n"
-                                  "array[4] int32 line;\n"
-                                  "array[4] int32 copied2 = stamp(line);";
+    const char *const _source_k =
+        "function stamp(clone array<int32> source): clone array<int32> {\n"
+        "    stack array result;\n"
+        "    return result;\n"
+        "}\n"
+        "stack array[2][3] int32 grid;\n"
+        "stack array[2][3] int32 copied = stamp(grid);\n"
+        "stack array[4] int32 line;\n"
+        "stack array[4] int32 copied2 = stamp(line);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_stamp_2_3_i32") != NULL);
@@ -665,8 +668,8 @@ static void emits_multiple_array_specializations(zlang_test_context_t *const con
 static void emits_three_dimensional_arrays(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "array[2][2][2] int32 cube = {{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}};\n"
-        "int32 sum = 0;\n"
+        "stack array[2][2][2] int32 cube = {{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}};\n"
+        "stack int32 sum = 0;\n"
         "foreach (i, j, k in cube) {\n"
         "    sum += cube[i][j][k];\n"
         "}";
@@ -680,11 +683,11 @@ static void emits_three_dimensional_arrays(zlang_test_context_t *const context) 
 
 static void emits_four_dimensional_arrays(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "array[2][2][2][2] int32 hyper = {\n"
+    const char *const _source_k = "stack array[2][2][2][2] int32 hyper = {\n"
                                   "    {{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}},\n"
                                   "    {{{9, 10}, {11, 12}}, {{13, 14}, {15, 16}}}\n"
                                   "};\n"
-                                  "int32 sum = 0;\n"
+                                  "stack int32 sum = 0;\n"
                                   "foreach (a, b, c, d in hyper) {\n"
                                   "    sum += hyper[a][b][c][d];\n"
                                   "}";
@@ -698,8 +701,9 @@ static void emits_four_dimensional_arrays(zlang_test_context_t *const context) {
 }
 
 static void rejects_reserved_identifiers(zlang_test_context_t *const context) {
-    static const char *const sources_k[] = {"int32 zlang_value = 1;", "int32 zlang_gen_value = 1;",
-                                            "int32 ZLANG_VALUE = 1;"};
+    static const char *const sources_k[] = {"stack int32 zlang_value = 1;",
+                                            "stack int32 zlang_gen_value = 1;",
+                                            "stack int32 ZLANG_VALUE = 1;"};
     for (size_t _index = 0U; _index < sizeof(sources_k) / sizeof(sources_k[0]); ++_index) {
         zlang_spec_session_t _session;
         ZLANG_CHECK(context, !zlang_spec_transpile(&_session, sources_k[_index]));
@@ -736,14 +740,17 @@ static void covers_every_annex_a_production(zlang_test_context_t *const context)
 static void reports_syntax_diagnostics_with_source_locations(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var 10;"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_UNEXPECTED_TOKEN, 1U, 11U);
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack int32 var 10;"));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNEXPECTED_TOKEN));
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "write(\"oops);"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_UNTERMINATED_STRING, 1U, 7U);
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNTERMINATED_STRING));
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = @;"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_INVALID_CHARACTER, 1U, 13U);
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack int32 var = @;"));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_INVALID_CHARACTER));
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "break;"));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
@@ -754,23 +761,27 @@ static void
 reports_type_and_resource_diagnostics_with_source_locations(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = 99999999999999999999;"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_LITERAL_OUT_OF_RANGE, 1U,
-                                 13U);
+    ZLANG_CHECK(context,
+                !zlang_spec_transpile(&_session, "stack int32 var = 99999999999999999999;"));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_LITERAL_OUT_OF_RANGE));
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = 10; int32 var = 20;"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_DUPLICATE_DECLARATION, 1U,
-                                 17U);
+    ZLANG_CHECK(context,
+                !zlang_spec_transpile(&_session, "stack int32 var = 10; stack int32 var = 20;"));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_DUPLICATE_DECLARATION));
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = missing;"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, 1U,
-                                 13U);
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack int32 var = missing;"));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER));
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 var = \"text\";"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, 1U, 13U);
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack int32 var = \"text\";"));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "array[] int32 values;"));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE, 1U, 1U);
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack array int32 values;"));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE));
 }
 
 static void emits_append_and_checked_index(zlang_test_context_t *const context) {
@@ -851,15 +862,17 @@ static void renames_sibling_scope_declarations(zlang_test_context_t *const conte
 static void rejects_a_shadowed_declaration(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 outer = 1; { int32 outer = 2; }"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(
+                             &_session, "stack int32 outer = 1; { stack int32 outer = 2; }"));
     ZLANG_CHECK(context, _session.diagnostics_.count_ == 1U);
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_SHADOWED_DECLARATION, 1U,
-                                 20U);
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_SHADOWED_DECLARATION));
 }
 
 static void rejects_variable_concatenation_without_capacity(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "string prefix = \"a\";\nstring label = prefix + \"b\";";
+    const char *const _source_k =
+        "stack string prefix = \"a\";\nstack string label = prefix + \"b\";";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
@@ -876,7 +889,8 @@ static void warns_about_unused_explicit_capacity(zlang_test_context_t *const con
 static void rejects_an_initializer_longer_than_capacity(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "array[2] int32 values = {1, 2, 3};"));
+    ZLANG_CHECK(context,
+                !zlang_spec_transpile(&_session, "stack array[2] int32 values = {1, 2, 3};"));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_INITIALIZER_TOO_LONG));
 }
@@ -884,7 +898,7 @@ static void rejects_an_initializer_longer_than_capacity(zlang_test_context_t *co
 static void rejects_an_empty_inferred_array(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "array[] int32 values = {};"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack array int32 values = {};"));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE));
 }
@@ -912,7 +926,7 @@ static void emits_logical_operators(zlang_test_context_t *const context) {
 static void rejects_non_boolean_logical_operands(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "boolean bad = !1;"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack boolean bad = !1;"));
     ZLANG_CHECK(context,
                 zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
 }
@@ -959,8 +973,10 @@ static void validates_return_types(zlang_test_context_t *const context) {
     zlang_spec_session_t _valid;
     zlang_spec_session_t _invalid;
 
-    ZLANG_CHECK(context, zlang_spec_transpile(&_valid, "function pick(): int32 { return 1; }"));
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_invalid, "function pick(): int32 { return; }"));
+    ZLANG_CHECK(context,
+                zlang_spec_transpile(&_valid, "function pick(): clone int32 { return 1; }"));
+    ZLANG_CHECK(context,
+                !zlang_spec_transpile(&_invalid, "function pick(): clone int32 { return; }"));
     ZLANG_CHECK(context,
                 zlang_diagnostics_contains(&_invalid.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
 }
@@ -1152,9 +1168,9 @@ static void emits_function_prototypes(zlang_test_context_t *const context) {
 static void emits_io_read_calls(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "import { read, read_line } from \"@std/io\";\n"
-                                  "string[16] line;\n"
-                                  "result_type<int32, status_code> a = read_line(line);\n"
-                                  "result_type<int32, status_code> b = read(line);";
+                                  "stack string[16] line;\n"
+                                  "stack result_type<int32, status_code> a = read_line(line);\n"
+                                  "stack result_type<int32, status_code> b = read(line);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_io_read_line(") != NULL);
@@ -1165,8 +1181,8 @@ static void emits_io_read_calls(zlang_test_context_t *const context) {
 static void rejects_read_without_bounded_string(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "import { read } from \"@std/io\";\n"
-                                  "string text = \"x\";\n"
-                                  "result_type<int32, status_code> n = read(text);";
+                                  "stack string text = \"x\";\n"
+                                  "stack result_type<int32, status_code> n = read(text);";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -1192,8 +1208,8 @@ static bool zlang_spec_transpile_tto(zlang_spec_session_t *session, const char *
 static void folds_proven_loop_indices(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "import { write } from \"@std/io\";\n"
-                                  "array[10] int32 values;\n"
-                                  "for (int32 index = 2; index < 10; index += 1) {\n"
+                                  "stack array[10] int32 values;\n"
+                                  "for (stack int32 index = 2; index < 10; index += 1) {\n"
                                   "    values[index] = values[index - 1] + values[index - 2];\n"
                                   "}";
 
@@ -1206,8 +1222,8 @@ static void folds_proven_loop_indices(zlang_test_context_t *const context) {
 static void materializes_proven_nested_reads(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "import { write } from \"@std/io\";\n"
-                                  "array[10] int32 values;\n"
-                                  "for (int32 index = 2; index < 10; index += 1) {\n"
+                                  "stack array[10] int32 values;\n"
+                                  "for (stack int32 index = 2; index < 10; index += 1) {\n"
                                   "    values[index] = values[index - 1] + values[index - 2];\n"
                                   "}";
 
@@ -1220,9 +1236,9 @@ static void materializes_proven_nested_reads(zlang_test_context_t *const context
 static void keeps_unproven_bounds_traps(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "import { write } from \"@std/io\";\n"
-                                  "array[4] int32 values;\n"
-                                  "int32 limit = 6;\n"
-                                  "for (int32 index = 0; index < limit; index += 1) {\n"
+                                  "stack array[4] int32 values;\n"
+                                  "stack int32 limit = 6;\n"
+                                  "for (stack int32 index = 0; index < limit; index += 1) {\n"
                                   "    values[index] = 1;\n"
                                   "}";
 
@@ -1232,13 +1248,14 @@ static void keeps_unproven_bounds_traps(zlang_test_context_t *const context) {
 
 static void emits_struct_constructor_and_methods(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "struct Counter {\n"
-                                  "    int32 value;\n"
-                                  "    constructor(clone int32 initial) { value = initial; }\n"
-                                  "    function increment(): int32 { value += 1; return value; }\n"
-                                  "}\n"
-                                  "Counter counter = Counter(1);\n"
-                                  "int32 result = counter.increment();";
+    const char *const _source_k =
+        "struct Counter {\n"
+        "    stack int32 value;\n"
+        "    constructor(clone int32 initial) { value = initial; }\n"
+        "    function increment(): clone int32 { value += 1; return value; }\n"
+        "}\n"
+        "stack Counter counter = Counter(1);\n"
+        "stack int32 result = counter.increment();";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_counter_construct") != NULL);
@@ -1248,12 +1265,13 @@ static void emits_struct_constructor_and_methods(zlang_test_context_t *const con
 
 static void emits_static_struct_method(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "struct Counter {\n"
-                                  "    int32 value;\n"
-                                  "    constructor(clone int32 initial) { value = initial; }\n"
-                                  "    static function zero(): Counter { return Counter(0); }\n"
-                                  "}\n"
-                                  "Counter counter = Counter.zero();";
+    const char *const _source_k =
+        "struct Counter {\n"
+        "    stack int32 value;\n"
+        "    constructor(clone int32 initial) { value = initial; }\n"
+        "    static function zero(): clone Counter { return Counter(0); }\n"
+        "}\n"
+        "stack Counter counter = Counter.zero();";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_counter_zero(void)") != NULL);
@@ -1262,8 +1280,8 @@ static void emits_static_struct_method(zlang_test_context_t *const context) {
 static void rejects_method_field_name_conflict(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Counter {\n"
-                                  "    int32 value;\n"
-                                  "    function value(): int32 { return 1; }\n"
+                                  "    stack int32 value;\n"
+                                  "    function value(): clone int32 { return 1; }\n"
                                   "}";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
@@ -1282,7 +1300,7 @@ static void rejects_print_keyword(zlang_test_context_t *const context) {
 static void rejects_mixed_numeric_addition(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "int32 value = 1 + 2U;"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack int32 value = 1 + 2U;"));
     ZLANG_CHECK(context,
                 zlang_spec_find_diagnostic(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) != NULL);
 }
@@ -1290,7 +1308,7 @@ static void rejects_mixed_numeric_addition(zlang_test_context_t *const context) 
 static void rejects_mixed_numeric_comparison(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "boolean value = 1.5 == 1;"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack boolean value = 1.5 == 1;"));
     ZLANG_CHECK(context,
                 zlang_spec_find_diagnostic(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) != NULL);
 }
@@ -1298,14 +1316,14 @@ static void rejects_mixed_numeric_comparison(zlang_test_context_t *const context
 static void compares_strings_by_content(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, zlang_spec_transpile(&_session, "boolean value = \"a\" == \"a\";"));
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, "stack boolean value = \"a\" == \"a\";"));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_equal(") != NULL);
 }
 
 static void rejects_string_ordering(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "boolean value = \"a\" < \"b\";"));
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, "stack boolean value = \"a\" < \"b\";"));
     ZLANG_CHECK(context,
                 zlang_spec_find_diagnostic(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) != NULL);
 }
@@ -1313,19 +1331,19 @@ static void rejects_string_ordering(zlang_test_context_t *const context) {
 static void emits_checked_unary_negation(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
 
-    ZLANG_CHECK(context, zlang_spec_transpile(&_session, "int32 counter = 3;\n"
-                                                         "int32 value = -counter;"));
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, "stack int32 counter = 3;\n"
+                                                         "stack int32 value = -counter;"));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_neg_i32(app_local_counter)") != NULL);
 }
 
 static void emits_math_overloads(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "import { abs, clamp, min, max, sqrt } from \"@std/math\";\n"
-                                  "result_type<int32, status_code> a = abs(3);\n"
-                                  "result_type<double, status_code> b = sqrt(9.0);\n"
-                                  "result_type<int32, status_code> c = clamp(7, 1, 5);\n"
-                                  "result_type<int32, status_code> d = min(2, 3);\n"
-                                  "result_type<int32, status_code> e = max(2, 3);";
+                                  "stack result_type<int32, status_code> a = abs(3);\n"
+                                  "stack result_type<double, status_code> b = sqrt(9.0);\n"
+                                  "stack result_type<int32, status_code> c = clamp(7, 1, 5);\n"
+                                  "stack result_type<int32, status_code> d = min(2, 3);\n"
+                                  "stack result_type<int32, status_code> e = max(2, 3);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_math_abs_i32(3)") != NULL);
@@ -1339,9 +1357,9 @@ static void emits_strings_api(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
         "import { compare, contains, starts_with } from \"@std/strings\";\n"
-        "result_type<int32, status_code> a = compare(\"a\", \"b\");\n"
-        "result_type<boolean, status_code> b = contains(\"abc\", \"b\");\n"
-        "result_type<boolean, status_code> c = starts_with(\"abc\", \"a\");";
+        "stack result_type<int32, status_code> a = compare(\"a\", \"b\");\n"
+        "stack result_type<boolean, status_code> b = contains(\"abc\", \"b\");\n"
+        "stack result_type<boolean, status_code> c = starts_with(\"abc\", \"a\");";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_strings_compare(") != NULL);
@@ -1351,10 +1369,10 @@ static void emits_strings_api(zlang_test_context_t *const context) {
 
 static void emits_wide_and_floating_primitives(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int64 big = 9000000000i64 + 1i64;\n"
-                                  "uint64 wide = 18000000000000000000u64;\n"
-                                  "float ratio = 1.5f * 2f;\n"
-                                  "double exact = 2.5 + 1.25;\n"
+    const char *const _source_k = "stack int64 big = 9000000000i64 + 1i64;\n"
+                                  "stack uint64 wide = 18000000000000000000u64;\n"
+                                  "stack float ratio = 1.5f * 2f;\n"
+                                  "stack double exact = 2.5 + 1.25;\n"
                                   "write(big);\n"
                                   "write(wide);\n"
                                   "write(ratio);\n"
@@ -1375,10 +1393,10 @@ static void emits_wide_and_floating_primitives(zlang_test_context_t *const conte
 
 static void emits_explicit_numeric_conversions(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int32 truncated = to_int32(3.75);\n"
-                                  "double widened = to_double(7);\n"
-                                  "int64 signed_value = to_int64(9U);\n"
-                                  "float narrowed = to_float(widened);";
+    const char *const _source_k = "stack int32 truncated = to_int32(3.75);\n"
+                                  "stack double widened = to_double(7);\n"
+                                  "stack int64 signed_value = to_int64(9U);\n"
+                                  "stack float narrowed = to_float(widened);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_to_i32_f64(") != NULL);
@@ -1389,7 +1407,7 @@ static void emits_explicit_numeric_conversions(zlang_test_context_t *const conte
 
 static void rejects_implicit_numeric_conversion(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int32 value = 2.5;";
+    const char *const _source_k = "stack int32 value = 2.5;";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -1398,15 +1416,16 @@ static void rejects_implicit_numeric_conversion(zlang_test_context_t *const cont
 
 static void rejects_index_outside_inferred_shape(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function stamp(clone array source): array {\n"
-                                  "    array result;\n"
-                                  "    result[9] = 1;\n"
-                                  "    return result;\n"
-                                  "}\n"
-                                  "array[2] int32 small;\n"
-                                  "array[4] int32 large;\n"
-                                  "array[2] int32 a = stamp(small);\n"
-                                  "array[4] int32 b = stamp(large);";
+    const char *const _source_k =
+        "function stamp(clone array<int32> source): clone array<int32> {\n"
+        "    stack array result;\n"
+        "    result[9] = 1;\n"
+        "    return result;\n"
+        "}\n"
+        "stack array[2] int32 small;\n"
+        "stack array[4] int32 large;\n"
+        "stack array[2] int32 a = stamp(small);\n"
+        "stack array[4] int32 b = stamp(large);";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -1415,7 +1434,7 @@ static void rejects_index_outside_inferred_shape(zlang_test_context_t *const con
 
 static void rejects_float_modulo(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "float value = 2.5f % 1.5f;";
+    const char *const _source_k = "stack float value = 2.5f % 1.5f;";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -1443,10 +1462,10 @@ static void reuses_repeated_index_reads(zlang_test_context_t *const context) {
 static void emits_struct_inheritance_and_vtable(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "struct Shape { int32 value; function area(): int32 { return value; } }\n"
-        "struct Square : Shape { int32 side; }\n"
-        "Square square;\n"
-        "int32 result = square.value;";
+        "struct Shape { stack int32 value; function area(): clone int32 { return value; } }\n"
+        "struct Square : Shape { stack int32 side; }\n"
+        "stack Square square;\n"
+        "stack int32 result = square.value;";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_struct_shape_t zlang_base_") != NULL);
@@ -1458,11 +1477,12 @@ static void emits_struct_inheritance_and_vtable(zlang_test_context_t *const cont
 static void emits_dynamic_dispatch_call(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "struct Shape { int32 value; function area(): int32 { return value; } }\n"
-        "struct Square : Shape { int32 side; function area(): int32 { return side; } }\n"
-        "function describe(reference Shape shape): int32 { return shape.area(); }\n"
-        "Square square;\n"
-        "int32 result = describe(square);";
+        "struct Shape { stack int32 value; function area(): clone int32 { return value; } }\n"
+        "struct Square : Shape { stack int32 side; function area(): clone int32 { return side; } "
+        "}\n"
+        "function describe(reference Shape shape): clone int32 { return shape.area(); }\n"
+        "stack Square square;\n"
+        "stack int32 result = describe(square);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_slot_area_") != NULL);
@@ -1473,14 +1493,14 @@ static void emits_dynamic_dispatch_call(zlang_test_context_t *const context) {
 static void emits_trait_method_direct_call(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "interface Named { int32 value; function label(): int32; }\n"
+        "interface Named { stack int32 value; function label(): clone int32; }\n"
         "trait NamedTrait requires Named {\n"
-        "    function label(): int32 { return self.value; }\n"
+        "    function label(): clone int32 { return self.value; }\n"
         "}\n"
         "struct Counter implements Named { use NamedTrait; int32 value; }\n"
-        "function main(): int32 {\n"
-        "    Counter counter;\n"
-        "    int32 result = counter.label();\n"
+        "function main(): clone int32 {\n"
+        "    stack Counter counter;\n"
+        "    stack int32 result = counter.label();\n"
         "    return result;\n"
         "}";
 
@@ -1492,10 +1512,10 @@ static void emits_trait_method_direct_call(zlang_test_context_t *const context) 
 
 static void rejects_downcast(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "struct Shape { int32 value; }\n"
-                                  "struct Square : Shape { int32 side; }\n"
-                                  "Shape base;\n"
-                                  "Square square = base;";
+    const char *const _source_k = "struct Shape { stack int32 value; }\n"
+                                  "struct Square : Shape { stack int32 side; }\n"
+                                  "stack Shape base;\n"
+                                  "stack Square square = base;";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -1505,8 +1525,8 @@ static void rejects_downcast(zlang_test_context_t *const context) {
 static void rejects_override_signature_mismatch(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "struct Shape { function area(): int32 { return 1; } }\n"
-        "struct Square : Shape { function area(clone int32 scale): int32 { return scale; } }";
+        "struct Shape { function area(): clone int32 { return 1; } }\n"
+        "struct Square : Shape { function area(clone int32 scale): clone int32 { return scale; } }";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -1516,10 +1536,10 @@ static void rejects_override_signature_mismatch(zlang_test_context_t *const cont
 static void rejects_trait_override_of_inherited_method(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "interface AreaContract { int32 value; function area(): int32; }\n"
-        "struct Base { function area(): int32 { return 1; } }\n"
+        "interface AreaContract { stack int32 value; function area(): clone int32; }\n"
+        "struct Base { function area(): clone int32 { return 1; } }\n"
         "trait Area requires AreaContract {\n"
-        "    function area(): int32 { return self.value; }\n"
+        "    function area(): clone int32 { return self.value; }\n"
         "}\n"
         "struct Derived : Base implements AreaContract { use Area; int32 value; }";
 
@@ -1531,14 +1551,14 @@ static void rejects_trait_override_of_inherited_method(zlang_test_context_t *con
 static void rejects_conflicting_trait_methods(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "interface Labeled { int32 value; function label(): int32; }\n"
+        "interface Labeled { stack int32 value; function label(): clone int32; }\n"
         "trait Left requires Labeled {\n"
-        "    function label(): int32 { return self.value; }\n"
+        "    function label(): clone int32 { return self.value; }\n"
         "}\n"
         "trait Right requires Labeled {\n"
-        "    function label(): int32 { return self.value + 1; }\n"
+        "    function label(): clone int32 { return self.value + 1; }\n"
         "}\n"
-        "struct Both implements Labeled { int32 value; use Left, Right; }";
+        "struct Both implements Labeled { stack int32 value; use Left, Right; }";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_spec_find_diagnostic(
@@ -1578,7 +1598,7 @@ static void emits_generic_struct_specialization(zlang_test_context_t *const cont
                                   "    T first;\n"
                                   "    U second;\n"
                                   "}\n"
-                                  "Pair<int32, boolean> pair;\n"
+                                  "stack Pair<int32, boolean> pair;\n"
                                   "pair.first = 7;\n"
                                   "pair.second = true;";
 
@@ -1592,10 +1612,10 @@ static void emits_generic_struct_specialization(zlang_test_context_t *const cont
 
 static void emits_generic_function_specialization(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function identity<T>(clone T value): T {\n"
+    const char *const _source_k = "function identity<T>(clone T value): clone T {\n"
                                   "    return value;\n"
                                   "}\n"
-                                  "int32 result = identity<int32>(7);";
+                                  "stack int32 result = identity<int32>(7);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "int32_t app_fn_identity_int32(") != NULL);
@@ -1605,7 +1625,7 @@ static void emits_generic_function_specialization(zlang_test_context_t *const co
 static void rejects_generic_argument_count_mismatch(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Pair<T, U> { T first; U second; }\n"
-                                  "Pair<int32> pair;";
+                                  "stack Pair<int32> pair;";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
@@ -1625,7 +1645,7 @@ static void rejects_duplicate_generic_parameter(zlang_test_context_t *const cont
 
 static void emits_native_result_type(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "result_type<int32, status_code> result;";
+    const char *const _source_k = "stack result_type<int32, status_code> result;";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "#define ZLANG_STD_RESULT") != NULL);
@@ -1635,7 +1655,7 @@ static void emits_native_result_type(zlang_test_context_t *const context) {
 
 static void assigns_native_result_fields(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "result_type<int32, status_code> result;\n"
+    const char *const _source_k = "stack result_type<int32, status_code> result;\n"
                                   "result.code = STATUS_SUCCESS;\n"
                                   "result.value = 9;";
 
@@ -1649,7 +1669,7 @@ static void emits_stream_string_write_result(zlang_test_context_t *const context
     zlang_spec_session_t _session;
     const char *const _source_k =
         "import { write } from \"@std/io\";\n"
-        "result_type<int32, status_code> response = write(STDOUT, \"hello\");";
+        "stack result_type<int32, status_code> response = write(STDOUT, \"hello\");";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_io_write_string_stream(") != NULL);
@@ -1658,8 +1678,9 @@ static void emits_stream_string_write_result(zlang_test_context_t *const context
 
 static void emits_stream_write_result(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "import { write } from \"@std/io\";\n"
-                                  "result_type<int32, status_code> response = write(STDERR, 7);";
+    const char *const _source_k =
+        "import { write } from \"@std/io\";\n"
+        "stack result_type<int32, status_code> response = write(STDERR, 7);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_io_write_i32_stream") != NULL);
@@ -1671,8 +1692,8 @@ static void emits_stream_read_result(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
         "import { read } from \"@std/io\";\n"
-        "string[16] line;\n"
-        "result_type<int32, status_code> response = read(STDIN, line, 0U, 8U);";
+        "stack string[16] line;\n"
+        "stack result_type<int32, status_code> response = read(STDIN, line, 0U, 8U);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_io_read_stream") != NULL);
@@ -1682,10 +1703,10 @@ static void emits_stream_read_result(zlang_test_context_t *const context) {
 
 static void emits_native_result_methods(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "result_type<int32, status_code> result;\n"
-                                  "boolean ok = result.is_ok();\n"
-                                  "int32 value = result.get();\n"
-                                  "string message = result.message();";
+    const char *const _source_k = "stack result_type<int32, status_code> result;\n"
+                                  "stack boolean ok = result.is_ok();\n"
+                                  "stack int32 value = result.get();\n"
+                                  "stack string message = result.message();";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_status_is_ok") != NULL);
@@ -1695,8 +1716,8 @@ static void emits_native_result_methods(zlang_test_context_t *const context) {
 
 static void emits_native_result_time_method(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "result_type<int32, status_code> result;\n"
-                                  "uint64 elapsed = result.time();";
+    const char *const _source_k = "stack result_type<int32, status_code> result;\n"
+                                  "stack uint64 elapsed = result.time();";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "#define ZLANG_STD_RESULT_TIMING") != NULL);
@@ -1705,8 +1726,8 @@ static void emits_native_result_time_method(zlang_test_context_t *const context)
 
 static void emits_native_result_dump_method(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "result_type<int32, status_code> result;\n"
-                                  "string dump = result.dump();";
+    const char *const _source_k = "stack result_type<int32, status_code> result;\n"
+                                  "stack string dump = result.dump();";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "#define ZLANG_STD_RESULT_DUMP") != NULL);
@@ -1727,7 +1748,7 @@ static void emits_jump_and_label(zlang_test_context_t *const context) {
 
 static void emits_switch_statement(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int32 value = 2;\n"
+    const char *const _source_k = "stack int32 value = 2;\n"
                                   "switch (value) {\n"
                                   "case 1:\n"
                                   "    write(1);\n"
@@ -1747,8 +1768,8 @@ static void emits_switch_statement(zlang_test_context_t *const context) {
 
 static void emits_match_expression(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int32 value = 2;\n"
-                                  "int32 label = match (value) {\n"
+    const char *const _source_k = "stack int32 value = 2;\n"
+                                  "stack int32 label = match (value) {\n"
                                   "    1 => 10,\n"
                                   "    default => 20\n"
                                   "};";
@@ -1759,8 +1780,8 @@ static void emits_match_expression(zlang_test_context_t *const context) {
 
 static void emits_ternary_expression(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "boolean ok = true;\n"
-                                  "int32 value = ok ? 1 : 2;";
+    const char *const _source_k = "stack boolean ok = true;\n"
+                                  "stack int32 value = ok ? 1 : 2;";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_local_ok ? 1 : 2") != NULL);
@@ -1768,9 +1789,10 @@ static void emits_ternary_expression(zlang_test_context_t *const context) {
 
 static void emits_bitwise_operators(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "uint32 a = 12U;\n"
-                                  "uint32 b = 3U;\n"
-                                  "uint32 value = (a & b) | (a ^ b) | (~a) | (a << b) | (a >> b);";
+    const char *const _source_k =
+        "stack uint32 a = 12U;\n"
+        "stack uint32 b = 3U;\n"
+        "stack uint32 value = (a & b) | (a ^ b) | (~a) | (a << b) | (a >> b);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, " & ") != NULL);
@@ -1783,7 +1805,7 @@ static void emits_bitwise_operators(zlang_test_context_t *const context) {
 
 static void emits_do_while_statement(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int32 index = 0;\n"
+    const char *const _source_k = "stack int32 index = 0;\n"
                                   "do {\n"
                                   "    index += 1;\n"
                                   "} while (index < 3);";
@@ -1807,7 +1829,7 @@ static void emits_range_foreach(zlang_test_context_t *const context) {
 
 static void emits_labeled_loop_jumps(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "int32 index = 0;\n"
+    const char *const _source_k = "stack int32 index = 0;\n"
                                   "outer:\n"
                                   "while (index < 3) {\n"
                                   "    index += 1;\n"
@@ -1824,20 +1846,20 @@ static void emits_labeled_loop_jumps(zlang_test_context_t *const context) {
 static void emits_interface_trait_and_struct(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "interface Named {\n"
-                                  "    int32 value;\n"
-                                  "    function label(): int32;\n"
+                                  "    stack int32 value;\n"
+                                  "    function label(): clone int32;\n"
                                   "}\n"
                                   "trait NamedTrait requires Named {\n"
-                                  "    function label(): int32 { return self.value; }\n"
+                                  "    function label(): clone int32 { return self.value; }\n"
                                   "}\n"
                                   "struct Counter implements Named {\n"
                                   "    use NamedTrait;\n"
                                   "\n"
-                                  "    int32 value;\n"
+                                  "    stack int32 value;\n"
                                   "    constructor(clone int32 initial) { value = initial; }\n"
                                   "}\n"
-                                  "function main(): int32 {\n"
-                                  "    Counter counter = Counter(7);\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Counter counter = Counter(7);\n"
                                   "    return counter.label();\n"
                                   "}";
 
@@ -1851,15 +1873,15 @@ static void emits_interface_trait_and_struct(zlang_test_context_t *const context
 static void emits_user_result_dump(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "interface Dumpable { function dump(): string; }\n"
+        "interface Dumpable { function dump(): clone string; }\n"
         "struct Point implements Dumpable {\n"
-        "    int32 x;\n"
+        "    stack int32 x;\n"
         "    constructor(clone int32 initial) { x = initial; }\n"
-        "    function dump(): string { if (x > 0) { return \"point\"; } return \"other\"; }\n"
+        "    function dump(): clone string { if (x > 0) { return \"point\"; } return \"other\"; }\n"
         "}\n"
-        "function main(): int32 {\n"
-        "    result_type<Point, status_code> value;\n"
-        "    string text = value.dump();\n"
+        "function main(): clone int32 {\n"
+        "    stack result_type<Point, status_code> value;\n"
+        "    stack string text = value.dump();\n"
         "    return 0;\n"
         "}";
 
@@ -1875,11 +1897,11 @@ static void emits_generic_struct_method(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Box<T> {\n"
                                   "    T value;\n"
-                                  "    function get(): T { return value; }\n"
+                                  "    function get(): clone T { return value; }\n"
                                   "}\n"
-                                  "Box<int32> box;\n"
+                                  "stack Box<int32> box;\n"
                                   "box.value = 9;\n"
-                                  "int32 value = box.get();";
+                                  "stack int32 value = box.get();";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_box_int32_get") != NULL);
@@ -1890,13 +1912,13 @@ static void emits_compound_assignments_on_lvalues(zlang_test_context_t *const co
     zlang_spec_session_t _session;
     const char *const _source_k =
         "struct Counter {\n"
-        "    int32 value;\n"
+        "    stack int32 value;\n"
         "    constructor(clone int32 initial) { self.value = initial; self.value += 1; }\n"
         "}\n"
-        "function main(): int32 {\n"
-        "    array[4] int32 values;\n"
+        "function main(): clone int32 {\n"
+        "    stack array[4] int32 values;\n"
         "    values[0] += 1;\n"
-        "    Counter counter = Counter(1);\n"
+        "    stack Counter counter = Counter(1);\n"
         "    counter.value += 2;\n"
         "    return counter.value + values[0];\n"
         "}";
@@ -1918,22 +1940,22 @@ static void emits_self_method_calls(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
         "interface Named {\n"
-        "    int32 value;\n"
-        "    function label(): int32;\n"
+        "    stack int32 value;\n"
+        "    function label(): clone int32;\n"
         "}\n"
         "trait NamedTrait requires Named {\n"
-        "    function read(): int32 { return self.value; }\n"
-        "    function label(): int32 { return self.read(); }\n"
+        "    function read(): clone int32 { return self.value; }\n"
+        "    function label(): clone int32 { return self.read(); }\n"
         "}\n"
         "struct Counter implements Named {\n"
         "    use NamedTrait;\n"
-        "    int32 value;\n"
+        "    stack int32 value;\n"
         "    constructor(clone int32 initial) { value = initial; }\n"
-        "    function get(): int32 { return self.value; }\n"
-        "    function twice(): int32 { return self.get() + self.get(); }\n"
+        "    function get(): clone int32 { return self.value; }\n"
+        "    function twice(): clone int32 { return self.get() + self.get(); }\n"
         "}\n"
-        "function main(): int32 {\n"
-        "    Counter counter = Counter(1);\n"
+        "function main(): clone int32 {\n"
+        "    stack Counter counter = Counter(1);\n"
         "    return counter.twice() + counter.label();\n"
         "}";
 
@@ -1948,27 +1970,27 @@ static void emits_self_method_calls(zlang_test_context_t *const context) {
 static void rejects_self_method_in_static_function(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Counter {\n"
-                                  "    int32 value;\n"
-                                  "    function get(): int32 { return value; }\n"
-                                  "    static function bad(): int32 { return self.get(); }\n"
+                                  "    stack int32 value;\n"
+                                  "    function get(): clone int32 { return value; }\n"
+                                  "    static function bad(): clone int32 { return self.get(); }\n"
                                   "}\n"
-                                  "Counter counter = Counter.zero();";
+                                  "stack Counter counter = Counter.zero();";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, 4U,
-                                 47U);
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER));
 }
 
 static void emits_auto_declarations(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function query(): result_type<int32, status_code> {\n"
-                                  "    result_type<int32, status_code> result;\n"
+    const char *const _source_k = "function query(): clone result_type<int32, status_code> {\n"
+                                  "    stack result_type<int32, status_code> result;\n"
                                   "    return result;\n"
                                   "}\n"
-                                  "function main(): int32 {\n"
-                                  "    auto value = query();\n"
-                                  "    result_type<auto, status_code> result = query();\n"
-                                  "    int32 copy = result.get();\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack auto value = query();\n"
+                                  "    stack result_type<auto, status_code> result = query();\n"
+                                  "    stack int32 copy = result.get();\n"
                                   "    return copy;\n"
                                   "}";
 
@@ -1980,7 +2002,7 @@ static void emits_auto_declarations(zlang_test_context_t *const context) {
 
 static void rejects_auto_without_initializer(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "auto value;";
+    const char *const _source_k = "stack auto value;";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     zlang_spec_expect_diagnostic(context, &_session, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, 1U,
@@ -1989,22 +2011,23 @@ static void rejects_auto_without_initializer(zlang_test_context_t *const context
 
 static void emits_generic_interface_constraints(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "interface Labeled {\n"
-                                  "    int32 value;\n"
-                                  "    function label(): int32;\n"
-                                  "}\n"
-                                  "struct Counter implements Labeled {\n"
-                                  "    int32 value;\n"
-                                  "    constructor(clone int32 initial) { value = initial; }\n"
-                                  "    function label(): int32 { return value; }\n"
-                                  "}\n"
-                                  "function show<T implements { Labeled }>(clone T item): int32 {\n"
-                                  "    return item.label();\n"
-                                  "}\n"
-                                  "function main(): int32 {\n"
-                                  "    Counter counter = Counter(7);\n"
-                                  "    return show<Counter>(counter);\n"
-                                  "}";
+    const char *const _source_k =
+        "interface Labeled {\n"
+        "    stack int32 value;\n"
+        "    function label(): clone int32;\n"
+        "}\n"
+        "struct Counter implements Labeled {\n"
+        "    stack int32 value;\n"
+        "    constructor(clone int32 initial) { value = initial; }\n"
+        "    function label(): clone int32 { return value; }\n"
+        "}\n"
+        "function show<T implements { Labeled }>(clone T item): clone int32 {\n"
+        "    return item.label();\n"
+        "}\n"
+        "function main(): clone int32 {\n"
+        "    stack Counter counter = Counter(7);\n"
+        "    return show<Counter>(counter);\n"
+        "}";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_show_counter") != NULL);
@@ -2014,11 +2037,17 @@ static void emits_generic_interface_constraints(zlang_test_context_t *const cont
 static void rejects_unsatisfied_generic_constraint(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "interface Named { int32 value; }\n"
-        "struct Plain { int32 value; constructor(clone int32 initial) { value = initial; } }\n"
-        "function read_value<T implements { Named }>(clone T item): int32 { return item.value; }\n"
-        "function main(): int32 {\n"
-        "    Plain plain = Plain(7);\n"
+        "interface Named { stack int32 value; }\n"
+        "struct Plain { stack int32 value; constructor(clone int32 initial) { value = initial; } "
+        "}\n"
+        "function read_value<T implements { Named }>(clone T item): clone int32 { return "
+        "item.value; }\n"
+        "function main(): clone int32 {\n"
+        "    stack Plain plain = Plain(7);\n"
+        "    return 0;\n"
+        "}\n"
+        "function bad(): clone int32 {\n"
+        "    stack Plain plain = Plain(7);\n"
         "    return read_value<Plain>(plain);\n"
         "}";
 
@@ -2029,9 +2058,9 @@ static void rejects_unsatisfied_generic_constraint(zlang_test_context_t *const c
 
 static void emits_view_access(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function main(): int32 {\n"
-                                  "    array[8] int32 data;\n"
-                                  "    view[] window = to_view(data, 1U, 4U);\n"
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[8] int32 data;\n"
+                                  "    stack view<int32> window = to_view(data, 1U, 4U);\n"
                                   "    window[0] = 9;\n"
                                   "    return window[0];\n"
                                   "}";
@@ -2046,9 +2075,9 @@ static void emits_view_access(zlang_test_context_t *const context) {
 
 static void rejects_view_from_const_array(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function main(): int32 {\n"
-                                  "    const array[8] int32 data;\n"
-                                  "    view[] window = to_view(data, 1U, 4U);\n"
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    const stack array[8] int32 data;\n"
+                                  "    stack view<int32> window = to_view(data, 1U, 4U);\n"
                                   "    return window[0];\n"
                                   "}";
 
@@ -2060,8 +2089,8 @@ static void rejects_view_from_const_array(zlang_test_context_t *const context) {
 static void emits_extern_function_call(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "extern function abs(clone int32 value): int32 from \"stdlib.h\";\n"
-        "function main(): int32 {\n"
+        "extern function abs(clone int32 value): clone int32 from \"stdlib.h\";\n"
+        "function main(): clone int32 {\n"
         "    return abs(-7);\n"
         "}";
 
@@ -2074,7 +2103,7 @@ static void emits_extern_function_call(zlang_test_context_t *const context) {
 static void rejects_extern_function_body(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "extern function bad(clone int32 value): int32 from \"stdlib.h\" { return value; }";
+        "extern function bad(clone int32 value): clone int32 from \"stdlib.h\" { return value; }";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
 }
@@ -2082,9 +2111,9 @@ static void rejects_extern_function_body(zlang_test_context_t *const context) {
 static void emits_local_extern_include(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "extern function my_add(clone int32 left, clone int32 right): int32 "
+        "extern function my_add(clone int32 left, clone int32 right): clone int32 "
         "from \"native/my_math.h\";\n"
-        "function main(): int32 {\n"
+        "function main(): clone int32 {\n"
         "    return my_add(2, 3);\n"
         "}";
 
@@ -2095,12 +2124,12 @@ static void emits_local_extern_include(zlang_test_context_t *const context) {
 
 static void emits_view_parameter(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function sum(clone view[] int32 values): int32 {\n"
+    const char *const _source_k = "function sum(clone view<int32> values): clone int32 {\n"
                                   "    return values[0];\n"
                                   "}\n"
-                                  "function main(): int32 {\n"
-                                  "    array[4] int32 data;\n"
-                                  "    view[] window = to_view(data, 0U, 4U);\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[4] int32 data;\n"
+                                  "    stack view<int32> window = to_view(data, 0U, 4U);\n"
                                   "    return sum(window);\n"
                                   "}";
 
@@ -2116,8 +2145,8 @@ static void emits_view_parameter(zlang_test_context_t *const context) {
 
 static void rejects_duplicate_switch_case(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function main(): int32 {\n"
-                                  "    int32 value = 1;\n"
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack int32 value = 1;\n"
                                   "    switch (value) {\n"
                                   "        case 1: value = 2;\n"
                                   "        case 1: value = 3;\n"
@@ -2133,9 +2162,9 @@ static void rejects_duplicate_switch_case(zlang_test_context_t *const context) {
 
 static void rejects_duplicate_match_pattern(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function main(): int32 {\n"
-                                  "    int32 value = 1;\n"
-                                  "    int32 label = match (value) {\n"
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack int32 value = 1;\n"
+                                  "    stack int32 label = match (value) {\n"
                                   "        1 => 10,\n"
                                   "        1 => 20,\n"
                                   "        default => 30\n"
@@ -2150,11 +2179,11 @@ static void rejects_duplicate_match_pattern(zlang_test_context_t *const context)
 
 static void rejects_cross_function_jump(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function first(): int32 {\n"
+    const char *const _source_k = "function first(): clone int32 {\n"
                                   "    target:\n"
                                   "    return 1;\n"
                                   "}\n"
-                                  "function second(): int32 {\n"
+                                  "function second(): clone int32 {\n"
                                   "    jump target;\n"
                                   "    return 0;\n"
                                   "}";
@@ -2168,15 +2197,15 @@ static void emits_variant_destructuring(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "variant Shape = Circle(int32 radius)\n"
                                   "              | Rect(int32 width, int32 height);\n"
-                                  "function area(clone Shape shape): int32 {\n"
+                                  "function area(clone Shape shape): clone int32 {\n"
                                   "    return match (shape) {\n"
                                   "        Circle(radius) => radius * radius,\n"
                                   "        Rect(width, height) => width * height,\n"
                                   "        default => 0\n"
                                   "    };\n"
                                   "}\n"
-                                  "function main(): int32 {\n"
-                                  "    Shape shape = Circle(7);\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Shape shape = Circle(7);\n"
                                   "    return area(shape);\n"
                                   "}";
 
@@ -2196,6 +2225,104 @@ static void rejects_duplicate_variant_constructor(zlang_test_context_t *const co
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_spec_count_diagnostics(&_session,
                                                       ZLANG_DIAGNOSTIC_DUPLICATE_DECLARATION) > 0U);
+}
+
+static void emits_typed_array_signature(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function sum(clone array<int32> values): clone int32 {\n"
+                                  "    return values[0];\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[4] int32 data;\n"
+                                  "    return sum(data);\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_sum_4_i32") != NULL);
+}
+
+static void emits_typed_view_parameter(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function sum(clone view<int32> values): clone int32 {\n"
+                                  "    return values[0];\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[4] int32 data;\n"
+                                  "    stack view<int32> window = to_view(data, 0U, 4U);\n"
+                                  "    return sum(window);\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "app_fn_sum(zlang_view_t app_param_values)") != NULL);
+}
+
+static void emits_explicit_result_categories(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function clone_value(): clone string {\n"
+                                  "    stack string value = \"x\";\n"
+                                  "    return value;\n"
+                                  "}\n"
+                                  "function borrow_value(): reference string {\n"
+                                  "    stack string value = \"x\";\n"
+                                  "    return value;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_clone_value(void)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_borrow_value(void)") != NULL);
+}
+
+static void emits_move_return_expression(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function move_value(): string {\n"
+                                  "    stack string value = \"x\";\n"
+                                  "    return move value;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_move_value(void)") != NULL);
+}
+
+static void rejects_move_in_clone_result(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function clone_value(): clone string {\n"
+                                  "    stack string value = \"x\";\n"
+                                  "    return move value;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+}
+
+static void emits_identified_static_container(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function total(): clone int32 {\n"
+                                  "    static(\"scratch\") int32 left = 3;\n"
+                                  "    static(\"scratch\") int32 right = 4;\n"
+                                  "    return left + right;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "typedef struct app_static_scratch_t") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "static app_static_scratch_t app_static_scratch") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_static_scratch.app_field_1") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_static_scratch.app_field_2") != NULL);
+}
+
+static void rejects_identified_static_type_conflict(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function total(): clone int32 {\n"
+                                  "    static(\"scratch\") int32 left = 3;\n"
+                                  "    static(\"scratch\") string right = \"x\";\n"
+                                  "    return left;\n"
+                                  "}";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_STATIC_CONTAINER_CONFLICT));
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

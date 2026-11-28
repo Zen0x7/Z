@@ -117,6 +117,20 @@ typedef struct zlang_ast_expression_t {
     bool is_proven_;
 } zlang_ast_expression_t;
 
+typedef enum zlang_storage_kind_t {
+    zlang_storage_kind_unspecified_,
+    zlang_storage_kind_stack_,
+    zlang_storage_kind_static_,
+    zlang_storage_kind_identified_,
+    zlang_storage_kind_heap_
+} zlang_storage_kind_t;
+
+typedef enum zlang_result_category_t {
+    zlang_result_category_value_,
+    zlang_result_category_clone_,
+    zlang_result_category_reference_
+} zlang_result_category_t;
+
 typedef enum zlang_statement_kind_t {
     zlang_statement_declaration_,
     zlang_statement_array_declaration_,
@@ -193,6 +207,11 @@ typedef struct zlang_ast_statement_t {
     bool is_extern_;
     bool use_canonical_type_;
     bool is_array_return_;
+    zlang_storage_kind_t storage_;
+    const char *storage_name_;
+    bool is_thread_local_;
+    zlang_result_category_t result_category_;
+    bool is_move_expression_;
     uint32_t return_extents_[ZLANG_ARRAY_MAX_RANK];
     uint32_t return_rank_;
     const char *foreach_names_[ZLANG_ARRAY_MAX_RANK];

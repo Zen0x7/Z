@@ -5,14 +5,14 @@
    parser consumes the source strings and the emitter is checked against the
    expected C strings, keeping the contract in one place. */
 
-#define ZLANG_SPEC_SCALAR_SOURCE "int32 var = 10;"
+#define ZLANG_SPEC_SCALAR_SOURCE "stack int32 var = 10;"
 #define ZLANG_SPEC_SCALAR_EXPECTED "int32_t app_local_var = 10;"
 
 #define ZLANG_SPEC_PRINT_SOURCE "write(\"Hello\");"
 #define ZLANG_SPEC_PRINT_EXPECTED "zlang_std_io_write_string(zlang_gen_literal_0);"
 
 #define ZLANG_SPEC_FOREACH_SOURCE                                                                  \
-    "array[4] int32 values;\n"                                                                     \
+    "stack array[4] int32 values;\n"                                                               \
     "foreach (item in values) {\n"                                                                 \
     "    write(\"Hello\");\n"                                                                      \
     "}"
@@ -25,16 +25,16 @@
     "int32_t app_local_item = app_local_values.data_[zlang_gen_foreach_1];"
 #define ZLANG_SPEC_FOREACH_CALLBACK "zlang_for_each"
 
-#define ZLANG_SPEC_UNBOUNDED_SOURCE "array[] int32 values;"
+#define ZLANG_SPEC_UNBOUNDED_SOURCE "stack array int32 values;"
 #define ZLANG_SPEC_UNBOUNDED_EXPECTED_CODE 3001U
 
-#define ZLANG_SPEC_STATIC_SEQUENCE_SOURCE "array[32] int32 values;"
+#define ZLANG_SPEC_STATIC_SEQUENCE_SOURCE "static array[32] int32 values;"
 #define ZLANG_SPEC_STATIC_SEQUENCE_EXPECTED "static app_array_values_t app_local_values ="
-#define ZLANG_SPEC_ADD_SOURCE "int32 total = 1 + 2;"
+#define ZLANG_SPEC_ADD_SOURCE "stack int32 total = 1 + 2;"
 #define ZLANG_SPEC_ADD_EXPECTED "int32_t app_local_total = zlang_add_i32(1, 2);"
 
 #define ZLANG_SPEC_IF_SOURCE                                                                       \
-    "boolean ready = true;\n"                                                                      \
+    "stack boolean ready = true;\n"                                                                \
     "if (ready) {\n"                                                                               \
     "    write(\"yes\");\n"                                                                        \
     "} else {\n"                                                                                   \
@@ -49,7 +49,7 @@
     "++zlang_gen_repeat_1) {"
 
 #define ZLANG_SPEC_FUNCTION_SOURCE                                                                 \
-    "function add(clone int32 left, clone int32 right): int32 {\n"                                 \
+    "function add(clone int32 left, clone int32 right): clone int32 {\n"                           \
     "    return left + right;\n"                                                                   \
     "}"
 #define ZLANG_SPEC_FUNCTION_EXPECTED                                                               \
@@ -57,20 +57,20 @@
 #define ZLANG_SPEC_FUNCTION_RETURN_EXPECTED "return zlang_add_i32(app_param_left, app_param_right);"
 
 #define ZLANG_SPEC_FUNCTION_USER_TYPES_SOURCE                                                      \
-    "struct Point { int32 x; int32 y; }\n"                                                         \
+    "struct Point { stack int32 x; int32 y; }\n"                                                   \
     "enum Color { RED, BLUE }\n"                                                                   \
-    "function make(): Point {\n"                                                                   \
-    "    Point result;\n"                                                                          \
+    "function make(): clone Point {\n"                                                             \
+    "    stack Point result;\n"                                                                    \
     "    result.x = 1;\n"                                                                          \
     "    return result;\n"                                                                         \
     "}\n"                                                                                          \
-    "function paint(clone Point value, clone Color color): Point {\n"                              \
+    "function paint(clone Point value, clone Color color): clone Point {\n"                        \
     "    value.x = 2;\n"                                                                           \
     "    return value;\n"                                                                          \
     "}\n"                                                                                          \
-    "Point made = make();\n"                                                                       \
-    "Color chosen = BLUE;\n"                                                                       \
-    "Point painted = paint(made, chosen);"
+    "stack Point made = make();\n"                                                                 \
+    "stack Color chosen = BLUE;\n"                                                                 \
+    "stack Point painted = paint(made, chosen);"
 #define ZLANG_SPEC_FUNCTION_USER_TYPE_RETURN_EXPECTED "app_struct_point_t app_fn_make(void) {"
 #define ZLANG_SPEC_FUNCTION_USER_TYPE_PARAMETERS_EXPECTED                                          \
     "app_struct_point_t app_fn_paint(app_struct_point_t app_param_value, app_enum_color_t "        \
@@ -79,25 +79,25 @@
     "app_struct_point_t app_local_painted = app_fn_paint(app_local_made, app_local_chosen);"
 
 #define ZLANG_SPEC_APPEND_INDEX_SOURCE                                                             \
-    "array[4] int32 values;\n"                                                                     \
-    "int32 first = values[0];"
+    "stack array[4] int32 values;\n"                                                               \
+    "stack int32 first = values[0];"
 #define ZLANG_SPEC_APPEND_EXPECTED "app_array_values_t app_local_values = "
 #define ZLANG_SPEC_INDEX_EXPECTED "zlang_array_get_i32(app_local_values.data_, 0"
 
 #define ZLANG_SPEC_CONFORMANCE_SOURCE                                                              \
-    "int32 first = 1;\n"                                                                           \
-    "uint32 count = 2U;\n"                                                                         \
-    "boolean ready = false;\n"                                                                     \
-    "string label = \"text\";\n"                                                                   \
-    "array[4] int32 values;\n"                                                                     \
-    "{ int32 scoped = 3; }\n"                                                                      \
+    "stack int32 first = 1;\n"                                                                     \
+    "stack uint32 count = 2U;\n"                                                                   \
+    "stack boolean ready = false;\n"                                                               \
+    "stack string label = \"text\";\n"                                                             \
+    "stack array[4] int32 values;\n"                                                               \
+    "{ stack int32 scoped = 3; }\n"                                                                \
     "if (ready) { write(\"yes\"); }\n"                                                             \
     "while (ready) { }\n"                                                                          \
     "foreach (item in values) { write(label); }\n"                                                 \
     "repeat (2U) { }\n"                                                                            \
     "function noop() { return; }\n"                                                                \
     "first = 4;\n"                                                                                 \
-    "boolean matched = first == 4;\n"
+    "stack boolean matched = first == 4;\n"
 
 #define ZLANG_SPEC_CONFORMANCE_INTEGER_EXPECTED "int32_t app_local_first = 1;"
 #define ZLANG_SPEC_CONFORMANCE_UNSIGNED_EXPECTED "uint32_t app_local_count = 2U;"
@@ -118,52 +118,52 @@
 #define ZLANG_SPEC_CONFORMANCE_EQUAL_EXPECTED "app_local_first == 4"
 #define ZLANG_SPEC_CONFORMANCE_IDENTIFIER_EXPECTED "zlang_std_io_write_string(app_local_label);"
 
-#define ZLANG_SPEC_INFERRED_INITIALIZER_SOURCE "array[] int32 values = {1, 2, 3};"
+#define ZLANG_SPEC_INFERRED_INITIALIZER_SOURCE "stack array[3] int32 values = {1, 2, 3};"
 #define ZLANG_SPEC_INFERRED_INITIALIZER_EXPECTED                                                   \
-    "zlang_gen_array_i32_3_t app_local_values = { { 1, 2, 3 } };"
+    "app_array_values_t app_local_values = { { 1, 2, 3 } };"
 
-#define ZLANG_SPEC_PARTIAL_INITIALIZER_SOURCE "array[5] int32 values = {1, 2, 3};"
+#define ZLANG_SPEC_PARTIAL_INITIALIZER_SOURCE "stack array[5] int32 values = {1, 2, 3};"
 #define ZLANG_SPEC_PARTIAL_INITIALIZER_EXPECTED                                                    \
     "app_array_values_t app_local_values = { { 1, 2, 3, 0, 0 } };"
 
 #define ZLANG_SPEC_INDEX_ASSIGNMENT_SOURCE                                                         \
-    "array[4] int32 values;\n"                                                                     \
+    "stack array[4] int32 values;\n"                                                               \
     "values[0] = 10;"
 #define ZLANG_SPEC_INDEX_ASSIGNMENT_EXPECTED "app_local_values.data_[zlang_gen_index_0] = 10;"
 #define ZLANG_SPEC_INDEX_ASSIGNMENT_TRAP "zlang_trap(ZLANG_TRAP_BOUNDS);"
 
-#define ZLANG_SPEC_LITERAL_CONCAT_SOURCE "string message = \"temp_\" + \"_01\";"
+#define ZLANG_SPEC_LITERAL_CONCAT_SOURCE "stack string message = \"temp_\" + \"_01\";"
 #define ZLANG_SPEC_LITERAL_CONCAT_EXPECTED "zlang_gen_literal_0;"
 
 #define ZLANG_SPEC_VARIABLE_CONCAT_SOURCE                                                          \
-    "string prefix = \"temp_\";\n"                                                                 \
-    "string[32] label = prefix + \"sensor\";"
+    "stack string prefix = \"temp_\";\n"                                                           \
+    "stack string[32] label = prefix + \"sensor\";"
 #define ZLANG_SPEC_VARIABLE_CONCAT_EXPECTED "ZLANG_LABEL_CAPACITY"
 
 #define ZLANG_SPEC_CALL_SOURCE                                                                     \
-    "function add(clone int32 left, clone int32 right): int32 {\n"                                 \
+    "function add(clone int32 left, clone int32 right): clone int32 {\n"                           \
     "    return left + right;\n"                                                                   \
     "}\n"                                                                                          \
-    "int32 total = add(2, 3);"
+    "stack int32 total = add(2, 3);"
 #define ZLANG_SPEC_CALL_EXPECTED "int32_t app_local_total = app_fn_add(2, 3);"
 
 #define ZLANG_SPEC_OPERATORS_SOURCE                                                                \
-    "int32 total = 4;\n"                                                                           \
-    "boolean smaller = total < 10;\n"                                                              \
-    "boolean bigger = total > 2;\n"                                                                \
-    "boolean lower_equal = total <= 4;\n"                                                          \
-    "boolean greater_equal = total >= 4;\n"                                                        \
-    "boolean different = total != 2;"
+    "stack int32 total = 4;\n"                                                                     \
+    "stack boolean smaller = total < 10;\n"                                                        \
+    "stack boolean bigger = total > 2;\n"                                                          \
+    "stack boolean lower_equal = total <= 4;\n"                                                    \
+    "stack boolean greater_equal = total >= 4;\n"                                                  \
+    "stack boolean different = total != 2;"
 #define ZLANG_SPEC_LESS_EXPECTED "bool app_local_smaller = app_local_total < 10;"
 #define ZLANG_SPEC_NOT_EQUAL_EXPECTED "bool app_local_different = app_local_total != 2;"
 
 #define ZLANG_SPEC_SIBLING_SCOPES_SOURCE                                                           \
-    "{ int32 item = 1; }\n"                                                                        \
-    "{ int32 item = 2; write(item); }"
+    "{ stack int32 item = 1; }\n"                                                                  \
+    "{ stack int32 item = 2; write(item); }"
 #define ZLANG_SPEC_SIBLING_SCOPES_EXPECTED "int32_t app_local_item_0 = 2;"
 
 #define ZLANG_SPEC_ELSE_IF_SOURCE                                                                  \
-    "int32 value = 2;\n"                                                                           \
+    "stack int32 value = 2;\n"                                                                     \
     "if (value == 1) { write(\"one\"); }\n"                                                        \
     "else if (value == 2) { write(\"two\"); }\n"                                                   \
     "else if (value == 3) { write(\"three\"); }\n"                                                 \
@@ -173,14 +173,14 @@
 #define ZLANG_SPEC_ELSE_IF_FINAL_EXPECTED "} else {"
 
 #define ZLANG_SPEC_LOGICAL_SOURCE                                                                  \
-    "boolean a = true;\n"                                                                          \
-    "boolean b = false;\n"                                                                         \
-    "boolean negated = !a;\n"                                                                      \
-    "boolean both = a && b;\n"                                                                     \
-    "boolean either = a || b;\n"                                                                   \
-    "boolean mixed = !(a && b) || a;\n"                                                            \
-    "int32 value = 2;\n"                                                                           \
-    "boolean compared = !(value > 10);"
+    "stack boolean a = true;\n"                                                                    \
+    "stack boolean b = false;\n"                                                                   \
+    "stack boolean negated = !a;\n"                                                                \
+    "stack boolean both = a && b;\n"                                                               \
+    "stack boolean either = a || b;\n"                                                             \
+    "stack boolean mixed = !(a && b) || a;\n"                                                      \
+    "stack int32 value = 2;\n"                                                                     \
+    "stack boolean compared = !(value > 10);"
 #define ZLANG_SPEC_LOGICAL_NOT_EXPECTED "bool app_local_negated = (!app_local_a);"
 #define ZLANG_SPEC_LOGICAL_AND_EXPECTED "bool app_local_both = (app_local_a && app_local_b);"
 #define ZLANG_SPEC_LOGICAL_OR_EXPECTED "bool app_local_either = (app_local_a || app_local_b);"
@@ -190,7 +190,7 @@
     "bool app_local_compared = (!(app_local_value > 10));"
 
 #define ZLANG_SPEC_LOOP_JUMPS_SOURCE                                                               \
-    "array[] int32 values = {1, 2, 3};\n"                                                          \
+    "stack array[3] int32 values = {1, 2, 3};\n"                                                   \
     "foreach (item in values) {\n"                                                                 \
     "    if (item == 2) { continue; }\n"                                                           \
     "    if (item == 3) { break; }\n"                                                              \
@@ -202,22 +202,22 @@
 #define ZLANG_SPEC_CONTINUE_EXPECTED "continue;"
 
 #define ZLANG_SPEC_SELF_CONCAT_SOURCE                                                              \
-    "string[16] label = \"a\";\n"                                                                  \
+    "stack string[16] label = \"a\";\n"                                                            \
     "label = label + \"b\";"
 #define ZLANG_SPEC_SELF_CONCAT_EXPECTED "(zlang_string_t[]){ app_local_label, "
 
 #define ZLANG_SPEC_NESTED_NO_DUPLICATES_SOURCE                                                     \
-    "array[] int32 values = {1};\n"                                                                \
+    "stack array[1] int32 values = {1};\n"                                                         \
     "foreach (item in values) {\n"                                                                 \
     "    if (item == 1) { write(\"once\"); }\n"                                                    \
     "}"
 
 #define ZLANG_SPEC_ARITHMETIC_SOURCE                                                               \
-    "int32 total = 10 - 2;\n"                                                                      \
-    "int32 product = total * 3;\n"                                                                 \
-    "int32 quotient = product / 2;\n"                                                              \
-    "int32 remainder = product % 5;\n"                                                             \
-    "int32 negative = -total;"
+    "stack int32 total = 10 - 2;\n"                                                                \
+    "stack int32 product = total * 3;\n"                                                           \
+    "stack int32 quotient = product / 2;\n"                                                        \
+    "stack int32 remainder = product % 5;\n"                                                       \
+    "stack int32 negative = -total;"
 #define ZLANG_SPEC_SUB_EXPECTED "int32_t app_local_total = zlang_sub_i32(10, 2);"
 #define ZLANG_SPEC_MUL_EXPECTED "zlang_mul_i32(app_local_total, 3)"
 #define ZLANG_SPEC_DIV_EXPECTED "zlang_div_i32(app_local_product, 2)"
@@ -225,7 +225,7 @@
 #define ZLANG_SPEC_NEGATIVE_EXPECTED "int32_t app_local_negative = zlang_neg_i32(app_local_total);"
 
 #define ZLANG_SPEC_COMPOUND_SOURCE                                                                 \
-    "int32 total = 1;\n"                                                                           \
+    "stack int32 total = 1;\n"                                                                     \
     "total += 2;\n"                                                                                \
     "total -= 1;\n"                                                                                \
     "total *= 3;\n"                                                                                \
@@ -235,8 +235,8 @@
 #define ZLANG_SPEC_COMPOUND_MOD_EXPECTED "app_local_total = zlang_mod_i32(app_local_total, 2);"
 
 #define ZLANG_SPEC_LENGTH_SOURCE                                                                   \
-    "array[4] int32 values = {1, 2};\n"                                                            \
-    "uint32 count = length(values);"
+    "stack array[4] int32 values = {1, 2};\n"                                                      \
+    "stack uint32 count = length(values);"
 #define ZLANG_SPEC_LENGTH_EXPECTED "uint32_t app_local_count = 4;"
 
 #define ZLANG_SPEC_SCALAR_PRINT_SOURCE                                                             \
@@ -248,7 +248,7 @@
 #define ZLANG_SPEC_PRINT_BOOL_EXPECTED "zlang_std_io_write_bool(true);"
 
 #define ZLANG_SPEC_STRING_SEQUENCE_SOURCE                                                          \
-    "array[2] string[8] names = {\"a\", \"b\"};\n"                                                 \
+    "stack array[2] string[8] names = {\"a\", \"b\"};\n"                                           \
     "names[0] = \"d\";"
 #define ZLANG_SPEC_STRING_SEQUENCE_TYPE_EXPECTED "typedef struct app_array_names_t"
 #define ZLANG_SPEC_STRING_SEQUENCE_APPEND_EXPECTED "_names.data_[0] = zlang_string_concat("
@@ -257,8 +257,8 @@
 #define ZLANG_SPEC_LEGACY_SEQUENCE_SOURCE "int32 values[4];"
 
 #define ZLANG_SPEC_FOR_SOURCE                                                                      \
-    "array[3] int32 values = {1, 2, 3};\n"                                                         \
-    "for (uint32 index = 0U; index < length(values); index += 1U) {\n"                             \
+    "stack array[3] int32 values = {1, 2, 3};\n"                                                   \
+    "for (stack uint32 index = 0U; index < length(values); index += 1U) {\n"                       \
     "    write(values[index]);\n"                                                                  \
     "}"
 #define ZLANG_SPEC_FOR_EXPECTED                                                                    \
@@ -266,9 +266,9 @@
     "zlang_add_u32(app_local_index, 1U))"
 
 #define ZLANG_SPEC_NESTED_LOOPS_SOURCE                                                             \
-    "array[2] int32 values = {1, 2};\n"                                                            \
-    "for (uint32 outer = 0U; outer < 2U; outer += 1U) {\n"                                         \
-    "    for (uint32 inner = 0U; inner < 2U; inner += 1U) {\n"                                     \
+    "stack array[2] int32 values = {1, 2};\n"                                                      \
+    "for (stack uint32 outer = 0U; outer < 2U; outer += 1U) {\n"                                   \
+    "    for (stack uint32 inner = 0U; inner < 2U; inner += 1U) {\n"                               \
     "        write(outer);\n"                                                                      \
     "    }\n"                                                                                      \
     "}\n"                                                                                          \
@@ -279,25 +279,25 @@
     "}"
 
 #define ZLANG_SPEC_INDEXED_FOREACH_SOURCE                                                          \
-    "array[2] int32 values = {1, 2};\n"                                                            \
+    "stack array[2] int32 values = {1, 2};\n"                                                      \
     "foreach (index, item in values) {\n"                                                          \
     "    write(index);\n"                                                                          \
     "    write(item);\n"                                                                           \
     "}"
 #define ZLANG_SPEC_INDEXED_FOREACH_EXPECTED "uint32_t app_local_index = zlang_gen_foreach_0;"
 
-#define ZLANG_SPEC_CONST_SOURCE "const int32 limit = 10;"
+#define ZLANG_SPEC_CONST_SOURCE "const stack int32 limit = 10;"
 #define ZLANG_SPEC_CONST_EXPECTED "const int32_t app_local_limit = 10;"
-#define ZLANG_SPEC_CONST_ASSIGN_SOURCE "const int32 limit = 10;\nlimit = 11;"
+#define ZLANG_SPEC_CONST_ASSIGN_SOURCE "const stack int32 limit = 10;\nlimit = 11;"
 
 #define ZLANG_SPEC_STRING_INDEX_SOURCE                                                             \
-    "string[8] text = \"abc\";\n"                                                                  \
-    "uint32 first = text[0];"
+    "stack string[8] text = \"abc\";\n"                                                            \
+    "stack uint32 first = text[0];"
 #define ZLANG_SPEC_STRING_INDEX_EXPECTED "zlang_string_byte(app_local_text, 0)"
 
 #define ZLANG_SPEC_SIBLING_SEQUENCE_TYPES_SOURCE                                                   \
-    "{ array[2] int32 values; }\n"                                                                 \
-    "{ array[3] int32 values; }"
+    "{ stack array[2] int32 values; }\n"                                                           \
+    "{ stack array[3] int32 values; }"
 #define ZLANG_SPEC_SIBLING_CAPACITY_FIRST "ZLANG_VALUES_CAPACITY 2U"
 #define ZLANG_SPEC_SIBLING_CAPACITY_SECOND "ZLANG_VALUES_0_CAPACITY 3U"
 #define ZLANG_SPEC_SIBLING_TYPE_SECOND "app_array_values_0_t"
@@ -306,20 +306,20 @@
 
 #define ZLANG_SPEC_RECORD_ENUM_SOURCE                                                              \
     "struct Point {\n"                                                                             \
-    "    int32 x;\n"                                                                               \
-    "    int32 y;\n"                                                                               \
+    "    stack int32 x;\n"                                                                         \
+    "    stack int32 y;\n"                                                                         \
     "}\n"                                                                                          \
     "enum Color {\n"                                                                               \
     "    RED,\n"                                                                                   \
     "    GREEN,\n"                                                                                 \
     "    BLUE\n"                                                                                   \
     "}\n"                                                                                          \
-    "Point point;\n"                                                                               \
+    "stack Point point;\n"                                                                         \
     "point.x = 1;\n"                                                                               \
-    "array[2] Point points;\n"                                                                     \
+    "stack array[2] Point points;\n"                                                               \
     "points[0].x = 2;\n"                                                                           \
     "write(points[0].y);\n"                                                                        \
-    "Color current = GREEN;\n"                                                                     \
+    "stack Color current = GREEN;\n"                                                               \
     "write(to_int32(current));"
 #define ZLANG_SPEC_RECORD_TYPE_EXPECTED "typedef struct app_struct_point_t"
 #define ZLANG_SPEC_ENUM_TYPE_EXPECTED "typedef enum app_enum_color_t"
@@ -328,15 +328,15 @@
 #define ZLANG_SPEC_SEQUENCE_FIELD_ASSIGN_EXPECTED "zlang_gen_field_ptr_"
 
 #define ZLANG_SPEC_CSE_SOURCE                                                                      \
-    "array[2] int32 values = {1, 2};\n"                                                            \
+    "stack array[2] int32 values = {1, 2};\n"                                                      \
     "if (values[0] > 1) { write(\"a\"); }\n"                                                       \
     "else if (values[0] == 2) { write(\"b\"); }"
 
 #define ZLANG_SPEC_READABLE_LAYOUT_SOURCE                                                          \
-    "const int32 base = 2;\n"                                                                      \
-    "array[3] int32 values = {1, 2, 3};\n"                                                         \
-    "string label = \"text\";\n"                                                                   \
-    "int32 first = values[0];\n"                                                                   \
+    "const stack int32 base = 2;\n"                                                                \
+    "stack array[3] int32 values = {1, 2, 3};\n"                                                   \
+    "stack string label = \"text\";\n"                                                             \
+    "stack int32 first = values[0];\n"                                                             \
     "write(label);"
 
 #define ZLANG_SPEC_TEST_STACK_LIMIT 64U
@@ -344,16 +344,16 @@
 #endif /* ZLANG_SPEC_FIXTURES_H */
 
 #define ZLANG_SPEC_FORWARD_CALL_SOURCE                                                             \
-    "function first(): int32 {\n"                                                                  \
+    "function first(): clone int32 {\n"                                                            \
     "    return second();\n"                                                                       \
     "}\n"                                                                                          \
-    "function second(): int32 {\n"                                                                 \
+    "function second(): clone int32 {\n"                                                           \
     "    return 7;\n"                                                                              \
     "}\n"                                                                                          \
     "write(first());"
 #define ZLANG_SPEC_FORWARD_PROTOTYPE_EXPECTED "int32_t app_fn_second(void);"
 
 #define ZLANG_SPEC_USED_HELPERS_SOURCE                                                             \
-    "array[2][2] int32 grid = {{1, 2}, {3, 4}};\n"                                                 \
-    "int32 value = grid[0][1];"
+    "stack array[2][2] int32 grid = {{1, 2}, {3, 4}};\n"                                           \
+    "stack int32 value = grid[0][1];"
 #define ZLANG_SPEC_UNUSED_HELPER "static inline void zlang_gen_array_set_2_i32"

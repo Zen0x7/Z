@@ -4,7 +4,7 @@ Passes an inferred array to a function, updates a cell and returns the whole arr
 
 This example exercises:
 
-- inferred `clone array` parameters;
+- inferred `clone array<T>` parameters;
 - inferred `array` return types;
 - a local inferred array result;
 - whole-array return by value;

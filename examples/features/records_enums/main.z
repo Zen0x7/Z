@@ -1,7 +1,7 @@
 import { write } from "@std/io";
 struct Point {
-    int32 x;
-    int32 y;
+    stack int32 x;
+    stack int32 y;
 }
 
 enum Color {
@@ -10,11 +10,11 @@ enum Color {
     BLUE
 }
 
-function main(): int32 {
-    Point point;
+function main(): clone int32 {
+    stack Point point;
     point.x = 3;
     point.y = 4;
-    Color color = BLUE;
+    stack Color color = BLUE;
 
     write(point.x);
     write(" ");

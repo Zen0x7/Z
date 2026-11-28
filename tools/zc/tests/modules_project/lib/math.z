@@ -1,10 +1,10 @@
 import { generate_int32 } from "@std/random";
 
-function add_one(clone int32 value): int32 {
+function add_one(clone int32 value): clone int32 {
     return value + 1;
 }
 
-function zero(): int32 {
-    result_type<int32, status_code> _value = generate_int32(0, 0);
+function zero(): clone int32 {
+    stack result_type<int32, status_code> _value = generate_int32(0, 0);
     return _value.get();
 }

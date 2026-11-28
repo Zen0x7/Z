@@ -1,1 +1,1 @@
-int32 retries = 3;
+stack int32 retries = 3;

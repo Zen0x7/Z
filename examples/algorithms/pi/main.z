@@ -1,12 +1,12 @@
 import { write } from "@std/io";
 
-function main(): int32 {
-    int32 scale = 100000;
-    int32 total = 0;
-    int32 denominator = 1;
-    boolean add_term = true;
+function main(): clone int32 {
+    stack int32 scale = 100000;
+    stack int32 total = 0;
+    stack int32 denominator = 1;
+    stack boolean add_term = true;
 
-    for (int32 index = 0; index < 200000; index += 1) {
+    for (stack int32 index = 0; index < 200000; index += 1) {
         if (add_term) {
             total += (4 * scale) / denominator;
         } else {

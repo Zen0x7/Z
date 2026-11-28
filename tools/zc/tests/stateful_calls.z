@@ -1,21 +1,21 @@
 import { write } from "@std/io";
 import { generate_int32 } from "@std/random";
 
-function pure_add(clone int32 left, clone int32 right): int32 {
+function pure_add(clone int32 left, clone int32 right): clone int32 {
     return left + right;
 }
 
-function rolls(): int32 {
-    result_type<int32, status_code> _roll = generate_int32(1, 6);
+function rolls(): clone int32 {
+    stack result_type<int32, status_code> _roll = generate_int32(1, 6);
     return _roll.get();
 }
 
-function rolls_twice(): int32 {
+function rolls_twice(): clone int32 {
     return rolls() + rolls();
 }
 
-int32 a = pure_add(1, 2);
-int32 b = rolls_twice();
+stack int32 a = pure_add(1, 2);
+stack int32 b = rolls_twice();
 write(a);
 write(" ");
 write(b);

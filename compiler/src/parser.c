@@ -289,20 +289,34 @@ static const char *zlang_conversion_target(const char *name) {
     return NULL;
 }
 
+static bool zlang_parser_parse_typed_array(zlang_parser_t *parser, const char **element_type);
+
+// NOLINTNEXTLINE(misc-no-recursion)
 static bool zlang_parser_parse_view_type(zlang_parser_t *parser, const char **type_name) {
-    if (!zlang_parser_expect(parser, zlang_token_view_, "expected 'view'") ||
-        !zlang_parser_expect(parser, zlang_token_left_bracket_, "expected '[' after view") ||
-        !zlang_parser_expect(parser, zlang_token_right_bracket_, "expected ']' after view")) {
+    if (!zlang_parser_expect(parser, zlang_token_view_, "expected 'view'")) {
         return false;
     }
+    if (zlang_parser_current(parser)->kind_ != zlang_token_less_) {
+        zlang_parser_unsupported(parser, "view requires an element type: view<T>");
+        return false;
+    }
+    zlang_parser_advance(parser);
     if (!zlang_parser_is_declaration_type(parser, zlang_parser_current(parser)) &&
-        !zlang_parser_is_active_generic_parameter(parser, zlang_parser_current(parser))) {
+        !zlang_parser_is_active_generic_parameter(parser, zlang_parser_current(parser)) &&
+        zlang_parser_current(parser)->kind_ != zlang_token_array_) {
         zlang_parser_unsupported(parser, "view parameter requires an element type");
         return false;
     }
     const char *_element_type_k = NULL;
-    if (!zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
+    if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
+        if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
+            return false;
+        }
+    } else if (!zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
         return false;
+    }
+    if (zlang_parser_current(parser)->kind_ == zlang_token_greater_) {
+        zlang_parser_advance(parser);
     }
     char _name_k[ZLANG_GENERIC_NAME_CAPACITY];
     if (!zlang_generic_build_name("view", &_element_type_k, 1U, _name_k, sizeof(_name_k))) {
@@ -319,6 +333,70 @@ static bool zlang_parser_parse_view_type(zlang_parser_t *parser, const char **ty
     parser->lexer_.scratch_length_ += _length_k;
     *type_name = _stored_k;
     return true;
+}
+
+static bool zlang_parser_parse_result_type(zlang_parser_t *parser,
+                                           zlang_ast_statement_t *statement) {
+    zlang_result_category_t _category_k = zlang_result_category_value_;
+    if (zlang_parser_current(parser)->kind_ == zlang_token_clone_) {
+        _category_k = zlang_result_category_clone_;
+        zlang_parser_advance(parser);
+    } else if (zlang_parser_current(parser)->kind_ == zlang_token_reference_) {
+        _category_k = zlang_result_category_reference_;
+        zlang_parser_advance(parser);
+    }
+    statement->result_category_ = _category_k;
+    if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
+        const char *_element_type_k = NULL;
+        if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
+            return false;
+        }
+        statement->type_name_ = _element_type_k;
+        statement->is_array_return_ = true;
+        return true;
+    }
+    if (zlang_parser_current(parser)->kind_ == zlang_token_view_) {
+        const char *_view_type_k = NULL;
+        if (!zlang_parser_parse_view_type(parser, &_view_type_k)) {
+            return false;
+        }
+        statement->type_name_ = _view_type_k;
+        return true;
+    }
+    const char *_return_type_k = NULL;
+    if (!zlang_parser_parse_type_reference(parser, &_return_type_k, false)) {
+        return false;
+    }
+    statement->type_name_ = _return_type_k;
+    return true;
+}
+
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_parser_parse_typed_array(zlang_parser_t *parser, const char **element_type) {
+    if (!zlang_parser_expect(parser, zlang_token_array_, "expected 'array'")) {
+        return false;
+    }
+    *element_type = NULL;
+    if (zlang_parser_current(parser)->kind_ != zlang_token_less_) {
+        zlang_parser_unsupported(parser, "array signatures require an element type: array<T>");
+        return false;
+    }
+    zlang_parser_advance(parser);
+    const char *_element_type_k = NULL;
+    if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
+        if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
+            return false;
+        }
+    } else if (zlang_parser_current(parser)->kind_ == zlang_token_view_) {
+        if (!zlang_parser_parse_view_type(parser, &_element_type_k)) {
+            return false;
+        }
+    } else if (!zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
+        return false;
+    }
+    *element_type = _element_type_k;
+    return zlang_parser_expect(parser, zlang_token_greater_,
+                               "expected '>' after array element type");
 }
 
 static bool zlang_parser_is_user_type(const zlang_parser_t *parser, const zlang_token_t *token) {
@@ -416,7 +494,9 @@ static bool zlang_parser_starts_label(const zlang_parser_t *parser) {
 
 static bool zlang_parser_starts_declaration(const zlang_parser_t *parser) {
     const zlang_token_t *const _token_k = zlang_parser_current(parser);
-    if (_token_k->kind_ == zlang_token_const_ || _token_k->kind_ == zlang_token_array_ ||
+    if (_token_k->kind_ == zlang_token_const_ || _token_k->kind_ == zlang_token_stack_ ||
+        _token_k->kind_ == zlang_token_heap_ || _token_k->kind_ == zlang_token_thread_ ||
+        _token_k->kind_ == zlang_token_static_ || _token_k->kind_ == zlang_token_array_ ||
         _token_k->kind_ == zlang_token_view_ || _token_k->kind_ == zlang_token_auto_ ||
         zlang_token_is_type(_token_k) || zlang_std_is_native_generic_base(_token_k->text_)) {
         return true;
@@ -1583,19 +1663,89 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
         _is_const_k = true;
         zlang_parser_advance(parser);
     }
+    zlang_storage_kind_t _storage_k = zlang_storage_kind_unspecified_;
+    const char *_storage_name_k = NULL;
+    bool _is_thread_local_k = false;
+    if (zlang_parser_current(parser)->kind_ == zlang_token_thread_) {
+        _is_thread_local_k = true;
+        zlang_parser_advance(parser);
+    }
+    if (zlang_parser_current(parser)->kind_ == zlang_token_stack_) {
+        _storage_k = zlang_storage_kind_stack_;
+        zlang_parser_advance(parser);
+    } else if (zlang_parser_current(parser)->kind_ == zlang_token_heap_) {
+        _storage_k = zlang_storage_kind_heap_;
+        zlang_parser_advance(parser);
+    } else if (zlang_parser_current(parser)->kind_ == zlang_token_static_) {
+        zlang_parser_advance(parser);
+        _storage_k = zlang_storage_kind_static_;
+        if (zlang_parser_current(parser)->kind_ == zlang_token_left_paren_) {
+            zlang_parser_advance(parser);
+            if (zlang_parser_current(parser)->kind_ != zlang_token_string_literal_) {
+                zlang_parser_unsupported(parser, "expected a static container name");
+                return false;
+            }
+            _storage_name_k = zlang_parser_current(parser)->text_;
+            _storage_k = zlang_storage_kind_identified_;
+            zlang_parser_advance(parser);
+            if (!zlang_parser_expect(parser, zlang_token_right_paren_,
+                                     "expected ')' after static container name")) {
+                return false;
+            }
+        }
+    }
     bool _is_array_k = false;
     bool _is_view_k = false;
+    bool _has_explicit_view_type_k = false;
+    bool _has_element_type_k = false;
+    const char *_element_type_k = NULL;
     uint32_t _extents_k[ZLANG_ARRAY_MAX_RANK];
     uint32_t _rank_k = 0U;
     bool _has_explicit_extents_k = true;
     if (zlang_parser_current(parser)->kind_ == zlang_token_view_) {
         zlang_parser_advance(parser);
         _is_view_k = true;
-        if (!zlang_parser_expect(parser, zlang_token_left_bracket_, "expected '[' after view")) {
-            return false;
-        }
-        if (!zlang_parser_expect(parser, zlang_token_right_bracket_, "expected ']' after view")) {
-            return false;
+        if (zlang_parser_current(parser)->kind_ == zlang_token_less_) {
+            zlang_parser_advance(parser);
+            const char *_view_element_k = NULL;
+            if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
+                if (!zlang_parser_parse_typed_array(parser, &_view_element_k)) {
+                    return false;
+                }
+            } else if (!zlang_parser_parse_type_reference(parser, &_view_element_k, false)) {
+                return false;
+            }
+            char _stored_view_k[ZLANG_GENERIC_NAME_CAPACITY];
+            if (!zlang_generic_build_name("view", &_view_element_k, 1U, _stored_view_k,
+                                          sizeof(_stored_view_k))) {
+                zlang_parser_unsupported(parser, "view type name is too long");
+                return false;
+            }
+            const size_t _view_length_k = strlen(_stored_view_k) + 1U;
+            if (_view_length_k >=
+                parser->lexer_.scratch_capacity_ - parser->lexer_.scratch_length_) {
+                zlang_parser_unsupported(parser, "scratch buffer too small");
+                return false;
+            }
+            memcpy(parser->lexer_.scratch_ + parser->lexer_.scratch_length_, _stored_view_k,
+                   _view_length_k);
+            _element_type_k = parser->lexer_.scratch_ + parser->lexer_.scratch_length_;
+            parser->lexer_.scratch_length_ += _view_length_k;
+            _has_element_type_k = true;
+            _has_explicit_view_type_k = true;
+            if (!zlang_parser_expect(parser, zlang_token_greater_,
+                                     "expected '>' after view element type")) {
+                return false;
+            }
+        } else {
+            if (!zlang_parser_expect(parser, zlang_token_left_bracket_,
+                                     "expected '[' after view")) {
+                return false;
+            }
+            if (!zlang_parser_expect(parser, zlang_token_right_bracket_,
+                                     "expected ']' after view")) {
+                return false;
+            }
         }
     }
     if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
@@ -1631,17 +1781,20 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     }
 
     const zlang_token_t *const _type_k = zlang_parser_current(parser);
-    bool _has_element_type_k = zlang_parser_is_declaration_type(parser, _type_k) ||
-                               zlang_parser_is_active_generic_parameter(parser, _type_k);
-    const char *_element_type_k = NULL;
+    if (!_has_element_type_k) {
+        _has_element_type_k = zlang_parser_is_declaration_type(parser, _type_k) ||
+                              zlang_parser_is_active_generic_parameter(parser, _type_k);
+    }
     char _view_type_k[ZLANG_GENERIC_NAME_CAPACITY];
     if (_is_view_k && !_has_element_type_k) {
         _has_element_type_k = true;
         _element_type_k = "auto";
     }
     if (_has_element_type_k && (_element_type_k == NULL || strcmp(_element_type_k, "auto") != 0) &&
-        !zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
-        return false;
+        !_is_view_k) {
+        if (!zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
+            return false;
+        }
     }
     if (!_has_element_type_k && !_is_array_k) {
         zlang_parser_unsupported(parser, "expected a declaration type");
@@ -1670,7 +1823,8 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
         }
     }
 
-    if (_is_view_k && _has_element_type_k && strcmp(_element_type_k, "auto") != 0) {
+    if (_is_view_k && !_has_explicit_view_type_k && _has_element_type_k &&
+        strcmp(_element_type_k, "auto") != 0) {
         if (!zlang_generic_build_name("view", &_element_type_k, 1U, _view_type_k,
                                       sizeof(_view_type_k))) {
             zlang_parser_unsupported(parser, "view type name is too long");
@@ -1714,6 +1868,9 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     _statement_ptr_k->kind_ =
         _is_array_k ? zlang_statement_array_declaration_ : zlang_statement_declaration_;
     _statement_ptr_k->is_const_ = _is_const_k;
+    _statement_ptr_k->storage_ = _storage_k;
+    _statement_ptr_k->storage_name_ = _storage_name_k;
+    _statement_ptr_k->is_thread_local_ = _is_thread_local_k;
     _statement_ptr_k->rank_ = _rank_k;
     for (uint32_t _index = 0U; _index < _rank_k; ++_index) {
         _statement_ptr_k->extents_[_index] = _extents_k[_index];
@@ -1741,6 +1898,20 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     if (zlang_parser_current(parser)->kind_ == zlang_token_left_paren_ ||
         zlang_parser_current(parser)->kind_ == zlang_token_colon_) {
         parser->statement_count_--;
+        return false;
+    }
+    if (_is_array_k && !_has_explicit_extents_k) {
+        zlang_parser_unsupported(parser, "local arrays require explicit extents");
+        return false;
+    }
+    if (!parser->parsing_struct_field_ && !parser->parsing_for_init_ &&
+        _storage_k == zlang_storage_kind_unspecified_) {
+        zlang_parser_unsupported(parser,
+                                 "declaration requires explicit stack, static or heap storage");
+        return false;
+    }
+    if (_storage_k == zlang_storage_kind_heap_) {
+        zlang_parser_unsupported(parser, "heap storage is not implemented");
         return false;
     }
     if (zlang_parser_current(parser)->kind_ == zlang_token_equal_) {
@@ -1940,7 +2111,12 @@ static bool zlang_parse_struct(zlang_parser_t *parser) {
         } else if (_kind_k == zlang_token_function_) {
             _member_ok_k = zlang_parse_function(parser, _name_k->text_, false, false);
         } else if (zlang_parser_starts_declaration(parser)) {
+            parser->parsing_struct_field_ = true;
             _member_ok_k = zlang_parse_declaration(parser);
+            parser->parsing_struct_field_ = false;
+            if (!_member_ok_k) {
+                return false;
+            }
         } else {
             zlang_parser_unsupported(parser, "expected a struct field or method");
             return false;
@@ -1991,7 +2167,9 @@ static bool zlang_parse_interface(zlang_parser_t *parser) {
         if (zlang_parser_current(parser)->kind_ == zlang_token_function_) {
             _member_ok_k = zlang_parse_function_signature(parser, _name_k->text_);
         } else if (zlang_parser_starts_declaration(parser)) {
+            parser->parsing_struct_field_ = true;
             _member_ok_k = zlang_parse_declaration(parser);
+            parser->parsing_struct_field_ = false;
         } else {
             zlang_parser_unsupported(parser, "expected an interface field or method signature");
             return false;
@@ -2446,7 +2624,9 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
         const bool _is_view_type_k = _type_k->kind_ == zlang_token_view_;
         const char *_parameter_type_k = NULL;
         if (_is_array_type_k) {
-            zlang_parser_advance(parser);
+            if (!zlang_parser_parse_typed_array(parser, &_parameter_type_k)) {
+                return false;
+            }
         } else if (_is_view_type_k) {
             if (!zlang_parser_parse_view_type(parser, &_parameter_type_k)) {
                 return false;
@@ -2498,11 +2678,9 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
     _statement_k_k->column_ = _name_k->column_;
     if (zlang_parser_current(parser)->kind_ == zlang_token_colon_) {
         zlang_parser_advance(parser);
-        const char *_return_type_k = NULL;
-        if (!zlang_parser_parse_type_reference(parser, &_return_type_k, false)) {
+        if (!zlang_parser_parse_result_type(parser, _statement_k_k)) {
             return false;
         }
-        _statement_k_k->type_name_ = _return_type_k;
     }
     return zlang_parser_expect(parser, zlang_token_semicolon_,
                                "expected ';' after method signature");
@@ -2573,9 +2751,11 @@ static bool zlang_parse_extern_function(zlang_parser_t *parser) {
     const char *_return_type_k = "void";
     if (zlang_parser_current(parser)->kind_ == zlang_token_colon_) {
         zlang_parser_advance(parser);
-        if (!zlang_parser_parse_type_reference(parser, &_return_type_k, false)) {
+        zlang_ast_statement_t _result_statement_k = {0};
+        if (!zlang_parser_parse_result_type(parser, &_result_statement_k)) {
             return false;
         }
+        _return_type_k = _result_statement_k.type_name_;
     }
     if (!zlang_parser_expect(parser, zlang_token_from_, "expected 'from' after extern signature")) {
         return false;
@@ -2708,7 +2888,9 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         const bool _is_view_type_k = _type_k->kind_ == zlang_token_view_;
         const char *_parameter_type_k = NULL;
         if (_is_array_type_k) {
-            zlang_parser_advance(parser);
+            if (!zlang_parser_parse_typed_array(parser, &_parameter_type_k)) {
+                return false;
+            }
         } else if (_is_view_type_k) {
             if (!zlang_parser_parse_view_type(parser, &_parameter_type_k)) {
                 return false;
@@ -2771,16 +2953,9 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
     _statement_ptr_k->column_ = _name_k->column_;
     if (zlang_parser_current(parser)->kind_ == zlang_token_colon_) {
         zlang_parser_advance(parser);
-        const zlang_token_t *const _return_k = zlang_parser_current(parser);
-        const bool _is_array_return_k = _return_k->kind_ == zlang_token_array_;
-        const char *_return_type_k = NULL;
-        if (_is_array_return_k) {
-            zlang_parser_advance(parser);
-        } else if (!zlang_parser_parse_type_reference(parser, &_return_type_k, false)) {
+        if (!zlang_parser_parse_result_type(parser, _statement_ptr_k)) {
             return false;
         }
-        _statement_ptr_k->type_name_ = _is_array_return_k ? NULL : _return_type_k;
-        _statement_ptr_k->is_array_return_ = _is_array_return_k;
     }
 
     const size_t _body_start_k = parser->statement_count_;
@@ -2807,6 +2982,10 @@ static bool zlang_parse_return(zlang_parser_t *parser) {
     parser->statements_[_statement_k].kind_ = zlang_statement_return_;
     parser->statements_[_statement_k].line_ = _keyword_k->line_;
     parser->statements_[_statement_k].column_ = _keyword_k->column_;
+    if (zlang_parser_current(parser)->kind_ == zlang_token_move_) {
+        parser->statements_[_statement_k].is_move_expression_ = true;
+        zlang_parser_advance(parser);
+    }
     if (zlang_parser_current(parser)->kind_ != zlang_token_semicolon_ &&
         !zlang_parse_expression(parser, &parser->statements_[_statement_k].expression_)) {
         return false;
@@ -2988,9 +3167,16 @@ zlang_parse_for(zlang_parser_t *parser) { // NOLINT(misc-no-recursion)
         zlang_parser_advance(parser);
     } else if (zlang_token_is_type(zlang_parser_current(parser)) ||
                zlang_parser_current(parser)->kind_ == zlang_token_array_ ||
-               zlang_parser_current(parser)->kind_ == zlang_token_const_) {
+               zlang_parser_current(parser)->kind_ == zlang_token_const_ ||
+               zlang_parser_current(parser)->kind_ == zlang_token_stack_ ||
+               zlang_parser_current(parser)->kind_ == zlang_token_static_ ||
+               zlang_parser_current(parser)->kind_ == zlang_token_heap_ ||
+               zlang_parser_current(parser)->kind_ == zlang_token_thread_) {
         _initializer_k = parser->statement_count_;
-        if (!zlang_parse_declaration(parser)) {
+        parser->parsing_for_init_ = true;
+        const bool _initializer_ok_k = zlang_parse_declaration(parser);
+        parser->parsing_for_init_ = false;
+        if (!_initializer_ok_k) {
             return false;
         }
     } else {
@@ -4002,6 +4188,8 @@ bool zlang_parse(zlang_parser_t *parser, const char *source, char *scratch, size
     parser->active_generic_parameter_count_ = 0U;
     parser->position_ = 0U;
     parser->switch_depth_ = 0U;
+    parser->parsing_for_init_ = false;
+    parser->parsing_struct_field_ = false;
     parser->failed_ = false;
 
     zlang_lexer_init(&parser->lexer_, source, scratch, scratch_capacity, parser->lexer_.comments_,

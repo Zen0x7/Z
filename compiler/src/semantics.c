@@ -2178,6 +2178,19 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             }
             break;
         }
+        const zlang_ast_statement_t *const _function_k = context->current_function_;
+        if (_function_k != NULL && statement->is_move_expression_ &&
+            _function_k->result_category_ != zlang_result_category_value_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                     "move is invalid in clone or reference results");
+            break;
+        }
+        if (_function_k != NULL && !statement->is_move_expression_ &&
+            _function_k->result_category_ == zlang_result_category_value_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                     "value result requires return move");
+            break;
+        }
         const char *const _actual_k =
             zlang_analyze_expression(context, statement->expression_, statement);
         if (strcmp(context->current_return_type_, "void") == 0) {

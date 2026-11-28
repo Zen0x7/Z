@@ -43,11 +43,14 @@ A name is visible from its declaration to the end of the enclosing block. Shadow
 
 ## Storage plan
 
-Decisions about storage happen before C is written.
+Every variable declaration states its storage explicitly. `auto` infers only the type.
 
-- Total size at or below `ZLANG_DEFAULT_STACK_LIMIT` (4096 bytes) is emitted as a local C aggregate.
-- Larger values are emitted as `static` storage with internal linkage.
-- The compiler must document any threshold that differs from the default.
+- `stack` emits automatic C storage. A value above `ZLANG_DEFAULT_STACK_LIMIT` is an error.
+- `static` emits program-lifetime storage with internal linkage.
+- `static("name")` emits a slot in a named, homogeneous static container shared across the final
+  program. Different exact types or extents need different container names.
+- `thread static` and `thread static("name")` emit per-thread storage where the target supports TLS.
+- `heap` is reserved for the explicit ownership feature and is not accepted yet.
 
 Arrays keep their extents in generated macros and use typed getters and setters for checked access. Only referenced helpers are emitted.
 

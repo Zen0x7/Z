@@ -315,8 +315,14 @@ bool zlang_plan_memory(const zlang_program_t *program, zlang_memory_plan_t *plan
             return false;
         }
         _entry_k->statement_ = _statement_k;
-        _entry_k->storage_ =
-            _entry_k->size_ > plan->stack_limit_ ? zlang_storage_static_ : zlang_storage_automatic_;
+        if (_statement_k->storage_ == zlang_storage_kind_static_ ||
+            _statement_k->storage_ == zlang_storage_kind_identified_ ||
+            (_statement_k->storage_ == zlang_storage_kind_unspecified_ &&
+             _entry_k->size_ > plan->stack_limit_)) {
+            _entry_k->storage_ = zlang_storage_static_;
+        } else {
+            _entry_k->storage_ = zlang_storage_automatic_;
+        }
         ++plan->count_;
     }
     return true;

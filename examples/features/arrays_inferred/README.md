@@ -5,7 +5,7 @@ their shapes.
 
 This example exercises:
 
-- `array[] T` inferred from a flat initializer;
+- `array[N] T` declared with a flat initializer;
 - `array T` inferred from a nested initializer;
 - `length` on both inferred arrays;
 - mixing rank-1 and rank-2 indexed reads in one expression;

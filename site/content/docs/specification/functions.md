@@ -29,6 +29,23 @@ A `reference` parameter of a small value type with no mutational purpose produce
 
 A function with no return type emits `void`. A function with no parameters emits `(void)` in C, and unused parameters receive `(void)` guards. User functions are declared before their definitions, so a function may call one defined later. Functions have no access to mutable globals, because Zlang has none.
 
+Parameter and return types spell their element type. Arrays use `array<T>` in signatures; local array declarations still state their extents. Views use `view<T>`.
+
+```zlang
+function sum(clone array<int32> values): clone int32 { ... }
+function first(clone view<int32> window): int32 { ... }
+```
+
+A result category is part of the function contract:
+
+```zlang
+function copy_value(): clone string { ... }        // plain return copies
+function borrow_value(): reference string { ... }   // plain return borrows
+function move_value(): string { ... }               // requires return move expr
+```
+
+`clone` and `reference` use a plain `return expr;`. A value result uses `return move expr;`.
+
 ## Methods
 
 ```zlang

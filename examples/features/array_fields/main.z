@@ -1,13 +1,13 @@
 import { write } from "@std/io";
 struct Matrix {
-    array[2][3] int32 cells;
+    stack array[2][3] int32 cells;
 }
 
-function main(): int32 {
-    Matrix matrix;
+function main(): clone int32 {
+    stack Matrix matrix;
 
     matrix.cells[1][2] = 7;
-    int32 value = matrix.cells[1][2];
+    stack int32 value = matrix.cells[1][2];
 
     write(value);
     write("\n");

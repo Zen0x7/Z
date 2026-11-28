@@ -46,7 +46,8 @@ signed minimum negation and zero-capacity failures trap. Floating arithmetic fol
 
 Strings are borrowed views. Variable concatenation requires `string[N]` storage and traps on
 capacity overflow. Arrays have fixed capacity, bounds-checked index access, no logical length and
-no append. Storage at or below `ZLANG_DEFAULT_STACK_LIMIT` is local; larger storage is `static`.
+no append. Variable declarations state storage explicitly: `stack`, `static`, `static("name")`,
+`thread static` or `thread static("name")`.
 
 Structs, enums, interfaces, traits and `use` are compile-time constructs. A struct implements named
 interfaces and uses traits. Inside a non-static method, `self` names the implicit receiver; fields are
@@ -170,9 +171,9 @@ Generic parameters may declare interface constraints with
 `function describe<T implements { Named, Other }>(clone T value): string`. The compiler checks the
 constraints when a generic application is specialized.
 
-A bounded borrowed array window uses `view[] T` and `to_view(source, offset, count)`. The view is a
+A bounded borrowed array window uses `view<T>` and `to_view(source, offset, count)`. The view is a
 small descriptor with a borrowed data pointer and a runtime length. It can be passed by `clone` to a
-function declaring a `view[] T` parameter. It cannot be stored in a struct or returned from a
+function declaring a `view<T>` parameter. It cannot be stored in a struct or returned from a
 function. Accesses are bounds-checked.
 
 `extern function` declares a C function with explicit Zlang parameter modes and a header:

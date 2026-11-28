@@ -1,5 +1,5 @@
 import { write } from "@std/io";
-function add(clone int32 left, clone int32 right): int32 {
+function add(clone int32 left, clone int32 right): clone int32 {
     return left + right;
 }
 
@@ -7,8 +7,8 @@ function bump(reference int32 value) {
     value += 1;
 }
 
-function main(): int32 {
-    int32 total = add(2, 3);
+function main(): clone int32 {
+    stack int32 total = add(2, 3);
     bump(total);
 
     write(total);

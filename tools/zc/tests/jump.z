@@ -1,5 +1,5 @@
-function main(int32 argc, arguments argv): int32 {
-    int32 value = 0;
+function main(int32 argc, arguments argv): clone int32 {
+    stack int32 value = 0;
     if (argc > 1) {
         jump done;
     }

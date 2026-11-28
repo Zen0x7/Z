@@ -1,14 +1,14 @@
 import { write } from "@std/io";
-function stamp(clone array source): array {
-    array result;
+function stamp(clone array<int32> source): clone array<int32> {
+    stack array result;
     result[0][1] = source[0][1] + 1;
     return result;
 }
 
-function main(): int32 {
-    array[2][3] int32 grid;
+function main(): clone int32 {
+    stack array[2][3] int32 grid;
     grid[0][1] = 5;
-    array[2][3] int32 stamped = stamp(grid);
+    stack array[2][3] int32 stamped = stamp(grid);
 
     write(stamped[0][1]);
     write("\n");

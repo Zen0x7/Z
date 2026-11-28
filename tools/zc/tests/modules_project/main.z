@@ -5,11 +5,11 @@ import { left_value } from "./lib/left";
 import { right_value } from "./lib/right";
 import { Point, Color } from "@lib/types";
 
-function main(int32 argc, arguments argv): int32 {
-    Point point;
+function main(int32 argc, arguments argv): clone int32 {
+    stack Point point;
     point.x = add_one(retries);
     point.y = 1;
-    Color color = BLUE;
+    stack Color color = BLUE;
     write(point.x);
     write(" ");
     write(to_int32(color));

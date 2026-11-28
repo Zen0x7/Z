@@ -1,11 +1,11 @@
 import { write } from "@std/io";
 
-function main(): int32 {
-    array[] int32 flat = {1, 2, 3};
-    array int32 grid = {{1, 2}, {3, 4}};
+function main(): clone int32 {
+    stack array[3] int32 flat = {1, 2, 3};
+    stack array int32 grid = {{1, 2}, {3, 4}};
 
-    uint32 flat_length = length(flat);
-    uint32 grid_length = length(grid);
+    stack uint32 flat_length = length(flat);
+    stack uint32 grid_length = length(grid);
 
     grid[1][1] = flat[2] + grid[0][1];
 

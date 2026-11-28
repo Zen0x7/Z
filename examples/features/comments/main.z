@@ -2,16 +2,16 @@ import { write } from "@std/io";
 // File-level traceability comment.
 struct Point {
     // Field comment.
-    int32 x;
+    stack int32 x;
 }
 
 // Function comment.
-function one(): int32 {
+function one(): clone int32 {
     // Body comment.
     return 1;
 }
 
-function main(): int32 {
+function main(): clone int32 {
     write(one());
     write("\n");
 

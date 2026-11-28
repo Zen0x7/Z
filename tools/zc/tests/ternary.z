@@ -1,2 +1,2 @@
-boolean ok = true;
-int32 value = ok ? 1 : 2;
+stack boolean ok = true;
+stack int32 value = ok ? 1 : 2;

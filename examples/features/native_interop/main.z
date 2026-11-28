@@ -1,8 +1,8 @@
 import { write } from "@std/io";
 
-extern function my_add(clone int32 left, clone int32 right): int32 from @native/my_math;
+extern function my_add(clone int32 left, clone int32 right): clone int32 from @native/my_math;
 
-function main(): int32 {
+function main(): clone int32 {
     write(my_add(2, 3));
     write("\n");
     return 0;

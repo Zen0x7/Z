@@ -108,6 +108,10 @@ void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
     memset(emitter->array_specializations_, 0, sizeof(emitter->array_specializations_));
     emitter->array_specialization_count_ = 0U;
     emitter->active_specialization_ = NULL;
+    memset(emitter->identified_containers_, 0, sizeof(emitter->identified_containers_));
+    emitter->identified_container_count_ = 0U;
+    memset(emitter->identified_fields_, 0, sizeof(emitter->identified_fields_));
+    emitter->identified_field_count_ = 0U;
     emitter->uses_stateful_std_ = false;
     emitter->activated_macro_count_ = 0U;
     emitter->in_function_ = false;
@@ -412,6 +416,9 @@ static const char *zlang_default_initializer(const char *type_name) {
 
 static bool zlang_is_static(const zlang_emitter_t *emitter,
                             const zlang_ast_statement_t *statement) {
+    if (statement != NULL && statement->storage_ == zlang_storage_kind_identified_) {
+        return false;
+    }
     if (statement != NULL && statement->name_ != NULL && strncmp(statement->name_, "m_", 2U) == 0 &&
         (statement->kind_ == zlang_statement_declaration_ ||
          statement->kind_ == zlang_statement_array_declaration_)) {
@@ -701,6 +708,10 @@ static bool zlang_emit_symbol_value(zlang_emitter_t *emitter, const char *source
 
 static bool zlang_emit_reference_argument(const zlang_program_t *program, size_t index,
                                           zlang_emitter_t *emitter);
+
+static bool zlang_bind_identified_symbol(zlang_emitter_t *emitter,
+                                         const zlang_ast_statement_t *statement, char *generated,
+                                         size_t generated_capacity);
 
 static const zlang_emitted_sequence_t *
 zlang_find_sequence_entry(const zlang_program_t *program, const zlang_emitter_t *emitter,
@@ -5747,6 +5758,9 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         if (_symbol_k == NULL) {
             return false;
         }
+        if (statement->storage_ == zlang_storage_kind_identified_) {
+            return zlang_bind_identified_symbol(emitter, statement, _name, sizeof(_name));
+        }
         if (_needs_storage_k) {
             return zlang_emit_string_storage(program, statement, _symbol_k, emitter, depth,
                                              zlang_is_static(emitter, statement));
@@ -5849,6 +5863,9 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             for (uint32_t _axis = 0U; _axis < statement->rank_; ++_axis) {
                 _array_symbol_k->array_extents_[_axis] = statement->extents_[_axis];
             }
+        }
+        if (statement->storage_ == zlang_storage_kind_identified_) {
+            return zlang_bind_identified_symbol(emitter, statement, _name, sizeof(_name));
         }
         if (zlang_is_static(emitter, statement) && !zlang_append_text(emitter, "static ")) {
             return false;
@@ -7521,6 +7538,316 @@ static bool zlang_emit_user_result_helpers(const zlang_program_t *program,
     return true;
 }
 
+static bool zlang_identified_name(const char *source, char *output, size_t capacity) {
+    if (source == NULL || output == NULL || capacity < 2U) {
+        return false;
+    }
+    size_t _start_k = 0U;
+    size_t _length_k = strlen(source);
+    if (_length_k >= 2U && source[0] == '"' && source[_length_k - 1U] == '"') {
+        _start_k = 1U;
+        _length_k -= 2U;
+    }
+    size_t _written_k = 0U;
+    for (size_t _index_k = 0U; _index_k < _length_k && _written_k + 2U < capacity; ++_index_k) {
+        const char _character_k = source[_start_k + _index_k];
+        const bool _valid_k = (_character_k >= 'a' && _character_k <= 'z') ||
+                              (_character_k >= 'A' && _character_k <= 'Z') ||
+                              (_character_k >= '0' && _character_k <= '9') || _character_k == '_';
+        if (_valid_k) {
+            output[_written_k++] = _character_k;
+        } else {
+            output[_written_k++] = '_';
+        }
+    }
+    output[_written_k] = '\0';
+    return _written_k > 0U;
+}
+
+static bool zlang_identified_signature(const zlang_ast_statement_t *statement, char *output,
+                                       size_t capacity) {
+    if (statement == NULL || statement->type_name_ == NULL) {
+        return false;
+    }
+    int _written_k = snprintf(output, capacity, "%s:%u:%u:%u", statement->type_name_,
+                              statement->rank_, statement->capacity_, statement->element_capacity_);
+    if (_written_k < 0 || (size_t)_written_k >= capacity) {
+        return false;
+    }
+    for (uint32_t _axis_k = 0U; _axis_k < statement->rank_; ++_axis_k) {
+        const size_t _used_k = strlen(output);
+        if (_used_k + 12U >= capacity) {
+            return false;
+        }
+        const int _axis_written_k = snprintf(output + _used_k, capacity - _used_k, ",%u",
+                                             (unsigned int)statement->extents_[_axis_k]);
+        if (_axis_written_k < 0 || (size_t)_axis_written_k >= capacity - _used_k) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool zlang_collect_identified_statics(const zlang_program_t *program,
+                                             zlang_emitter_t *emitter) {
+    for (size_t _index_k = 0U; _index_k < program->statement_count_; ++_index_k) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index_k];
+        if ((_statement_k->kind_ != zlang_statement_declaration_ &&
+             _statement_k->kind_ != zlang_statement_array_declaration_) ||
+            _statement_k->storage_ != zlang_storage_kind_identified_) {
+            continue;
+        }
+        char _name_k[ZLANG_EMITTED_NAME_CAPACITY];
+        char _signature_k[ZLANG_EMITTED_NAME_CAPACITY];
+        if (!zlang_identified_name(_statement_k->storage_name_, _name_k, sizeof(_name_k)) ||
+            !zlang_identified_signature(_statement_k, _signature_k, sizeof(_signature_k))) {
+            return false;
+        }
+        zlang_identified_container_t *_container_k = NULL;
+        for (size_t _container_index_k = 0U;
+             _container_index_k < emitter->identified_container_count_; ++_container_index_k) {
+            if (strcmp(emitter->identified_containers_[_container_index_k].source_name_,
+                       _statement_k->storage_name_) == 0) {
+                _container_k = &emitter->identified_containers_[_container_index_k];
+                break;
+            }
+        }
+        if (_container_k == NULL) {
+            if (emitter->identified_container_count_ >= ZLANG_MAX_IDENTIFIED_CONTAINERS) {
+                return false;
+            }
+            _container_k = &emitter->identified_containers_[emitter->identified_container_count_++];
+            memset(_container_k, 0, sizeof(*_container_k));
+            _container_k->source_name_ = _statement_k->storage_name_;
+            if (!zlang_assemble_name("app_static_", _name_k, "_t", _container_k->type_name_,
+                                     sizeof(_container_k->type_name_))) {
+                return false;
+            }
+            char _variable_k[ZLANG_EMITTED_NAME_CAPACITY];
+            if (!zlang_assemble_name("app_static_", _name_k, "", _variable_k,
+                                     sizeof(_variable_k)) ||
+                !zlang_copy_name(_variable_k, _container_k->variable_name_,
+                                 sizeof(_container_k->variable_name_)) ||
+                !zlang_copy_name(_signature_k, _container_k->signature_,
+                                 sizeof(_container_k->signature_))) {
+                return false;
+            }
+            _container_k->field_start_ = emitter->identified_field_count_;
+            _container_k->field_count_ = 0U;
+        } else if (strcmp(_container_k->signature_, _signature_k) != 0) {
+            (void)zlang_diagnostics_add(
+                emitter->diagnostics_, ZLANG_DIAGNOSTIC_STATIC_CONTAINER_CONFLICT,
+                _statement_k->line_, _statement_k->column_,
+                "identified static container reuses a different exact type");
+            return false;
+        }
+        if (emitter->identified_field_count_ >= ZLANG_MAX_IDENTIFIED_FIELDS) {
+            return false;
+        }
+        zlang_identified_field_t *const _field_k =
+            &emitter->identified_fields_[emitter->identified_field_count_++];
+        memset(_field_k, 0, sizeof(*_field_k));
+        _field_k->statement_ = _statement_k;
+        char _field_name_k[ZLANG_EMITTED_NAME_CAPACITY];
+        char _field_index_text_k[16];
+        const int _index_written_k = snprintf(_field_index_text_k, sizeof(_field_index_text_k),
+                                              "%u", (unsigned int)emitter->identified_field_count_);
+        if (_index_written_k < 0 || (size_t)_index_written_k >= sizeof(_field_index_text_k) ||
+            !zlang_assemble_name("app_field_", _field_index_text_k, "", _field_name_k,
+                                 sizeof(_field_name_k)) ||
+            !zlang_copy_name(_field_name_k, _field_k->name_, sizeof(_field_k->name_))) {
+            return false;
+        }
+        const char *_c_type_k = NULL;
+        if (_statement_k->kind_ == zlang_statement_array_declaration_) {
+            const zlang_emitted_sequence_t *const _sequence_k =
+                zlang_find_sequence_entry(program, emitter, _statement_k);
+            _c_type_k = _sequence_k != NULL ? _sequence_k->type_name_ : NULL;
+        } else {
+            _c_type_k = zlang_generated_type(program, emitter, _statement_k->type_name_);
+        }
+        if (_c_type_k == NULL ||
+            !zlang_copy_name(_c_type_k, _field_k->c_type_, sizeof(_field_k->c_type_))) {
+            return false;
+        }
+        _field_k->has_storage_ = _statement_k->kind_ == zlang_statement_declaration_ &&
+                                 strcmp(_statement_k->type_name_, "string") == 0 &&
+                                 _statement_k->has_explicit_capacity_;
+        if (_field_k->has_storage_) {
+            char _storage_k[ZLANG_EMITTED_NAME_CAPACITY];
+            if (!zlang_assemble_name(_field_k->name_, "_storage", "", _storage_k,
+                                     sizeof(_storage_k)) ||
+                !zlang_copy_name(_storage_k, _field_k->storage_name_,
+                                 sizeof(_field_k->storage_name_))) {
+                return false;
+            }
+        }
+        ++_container_k->field_count_;
+    }
+    return true;
+}
+
+static const zlang_identified_field_t *
+zlang_find_identified_field(const zlang_emitter_t *emitter,
+                            const zlang_ast_statement_t *statement) {
+    if (emitter == NULL || statement == NULL) {
+        return NULL;
+    }
+    for (size_t _index_k = 0U; _index_k < emitter->identified_field_count_; ++_index_k) {
+        if (emitter->identified_fields_[_index_k].statement_ == statement) {
+            return &emitter->identified_fields_[_index_k];
+        }
+    }
+    return NULL;
+}
+
+static const zlang_identified_container_t *
+zlang_find_identified_container(const zlang_emitter_t *emitter, const char *source_name) {
+    if (emitter == NULL || source_name == NULL) {
+        return NULL;
+    }
+    char _name_k[ZLANG_EMITTED_NAME_CAPACITY];
+    if (!zlang_identified_name(source_name, _name_k, sizeof(_name_k))) {
+        return NULL;
+    }
+    for (size_t _index_k = 0U; _index_k < emitter->identified_container_count_; ++_index_k) {
+        char _candidate_k[ZLANG_EMITTED_NAME_CAPACITY];
+        if (zlang_identified_name(emitter->identified_containers_[_index_k].source_name_,
+                                  _candidate_k, sizeof(_candidate_k)) &&
+            strcmp(_candidate_k, _name_k) == 0) {
+            return &emitter->identified_containers_[_index_k];
+        }
+    }
+    return NULL;
+}
+
+static bool zlang_bind_identified_symbol(zlang_emitter_t *emitter,
+                                         const zlang_ast_statement_t *statement, char *generated,
+                                         size_t generated_capacity) {
+    const zlang_identified_field_t *const _field_k =
+        zlang_find_identified_field(emitter, statement);
+    const zlang_identified_container_t *const _container_k =
+        _field_k != NULL ? zlang_find_identified_container(emitter, statement->storage_name_)
+                         : NULL;
+    if (_field_k == NULL || _container_k == NULL) {
+        return false;
+    }
+    char _path_k[ZLANG_EMITTED_NAME_CAPACITY];
+    if (!zlang_assemble_name(_container_k->variable_name_, ".", _field_k->name_, _path_k,
+                             sizeof(_path_k)) ||
+        !zlang_copy_name(_path_k, generated, generated_capacity)) {
+        return false;
+    }
+    zlang_emitted_symbol_t *const _symbol_k =
+        zlang_find_mutable_emitted_symbol(emitter, statement->name_);
+    if (_symbol_k == NULL ||
+        !zlang_copy_name(_path_k, _symbol_k->generated_name_, sizeof(_symbol_k->generated_name_))) {
+        return false;
+    }
+    if (_field_k->has_storage_) {
+        char _storage_path_k[ZLANG_EMITTED_NAME_CAPACITY];
+        if (!zlang_assemble_name(_container_k->variable_name_, ".", _field_k->storage_name_,
+                                 _storage_path_k, sizeof(_storage_path_k)) ||
+            !zlang_copy_name(_storage_path_k, _symbol_k->storage_name_,
+                             sizeof(_symbol_k->storage_name_))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool zlang_emit_identified_field_initializer(const zlang_program_t *program,
+                                                    const zlang_ast_statement_t *statement,
+                                                    zlang_emitter_t *emitter) {
+    if (statement->expression_ != ZLANG_NO_EXPRESSION) {
+        return zlang_emit_expression_as(program, statement->expression_, emitter,
+                                        statement->type_name_, false);
+    }
+    if (statement->kind_ == zlang_statement_array_declaration_) {
+        if (!zlang_append_text(emitter, "{ { ") ||
+            !zlang_emit_sequence_values(program, statement, emitter) ||
+            !zlang_append_text(emitter, " } }")) {
+            return false;
+        }
+        return true;
+    }
+    if (zlang_find_struct_statement(program, statement->type_name_) != NULL ||
+        zlang_find_user_result(emitter, statement->type_name_) != NULL ||
+        zlang_std_find_result(statement->type_name_) != NULL) {
+        return zlang_append_text(emitter, "{ ZLANG_ZERO }");
+    }
+    if (strcmp(statement->type_name_, "string") == 0) {
+        return zlang_append_text(emitter, "{ 0, 0U }");
+    }
+    return zlang_append_text(emitter, zlang_default_initializer(statement->type_name_));
+}
+
+static bool zlang_emit_identified_containers(const zlang_program_t *program,
+                                             zlang_emitter_t *emitter) {
+    if (!zlang_collect_identified_statics(program, emitter)) {
+        return false;
+    }
+    for (size_t _container_index_k = 0U; _container_index_k < emitter->identified_container_count_;
+         ++_container_index_k) {
+        const zlang_identified_container_t *const _container_k =
+            &emitter->identified_containers_[_container_index_k];
+        if (!zlang_append_text(emitter, "typedef struct ") ||
+            !zlang_append_text(emitter, _container_k->type_name_) ||
+            !zlang_append_text(emitter, " {\n")) {
+            return false;
+        }
+        for (size_t _field_index_k = 0U; _field_index_k < _container_k->field_count_;
+             ++_field_index_k) {
+            const zlang_identified_field_t *const _field_k =
+                &emitter->identified_fields_[_container_k->field_start_ + _field_index_k];
+            if (!zlang_append_text(emitter, "    ") ||
+                !zlang_append_text(emitter, _field_k->c_type_) ||
+                !zlang_append_text(emitter, " ") || !zlang_append_text(emitter, _field_k->name_) ||
+                !zlang_append_text(emitter, ";\n")) {
+                return false;
+            }
+            if (_field_k->has_storage_) {
+                const zlang_ast_statement_t *const _statement_k = _field_k->statement_;
+                if (!zlang_append_text(emitter, "    char ") ||
+                    !zlang_append_text(emitter, _field_k->storage_name_) ||
+                    !zlang_append_text(emitter, "[") ||
+                    !zlang_append_unsigned(emitter, _statement_k->capacity_ + 1U) ||
+                    !zlang_append_text(emitter, "];\n")) {
+                    return false;
+                }
+            }
+        }
+        if (!zlang_append_text(emitter, "} ") ||
+            !zlang_append_text(emitter, _container_k->type_name_) ||
+            !zlang_append_text(emitter, ";\nstatic ") ||
+            !zlang_append_text(emitter, _container_k->type_name_) ||
+            !zlang_append_text(emitter, " ") ||
+            !zlang_append_text(emitter, _container_k->variable_name_) ||
+            !zlang_append_text(emitter, " = {\n")) {
+            return false;
+        }
+        for (size_t _field_index_k = 0U; _field_index_k < _container_k->field_count_;
+             ++_field_index_k) {
+            const zlang_identified_field_t *const _field_k =
+                &emitter->identified_fields_[_container_k->field_start_ + _field_index_k];
+            if (!zlang_append_text(emitter, "    ") ||
+                !zlang_emit_identified_field_initializer(program, _field_k->statement_, emitter) ||
+                !zlang_append_text(emitter, ",\n")) {
+                return false;
+            }
+            if (_field_k->has_storage_) {
+                if (!zlang_append_text(emitter, "    { 0 },\n")) {
+                    return false;
+                }
+            }
+        }
+        if (!zlang_append_text(emitter, "};\n\n")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool zlang_emit_generated_declarations(const zlang_program_t *program,
                                               zlang_emitter_t *emitter) {
     return zlang_emit_capacity_macros(emitter) &&
@@ -7533,7 +7860,8 @@ static bool zlang_emit_generated_declarations(const zlang_program_t *program,
            zlang_emit_user_result_types(program, emitter) &&
            zlang_emit_vtable_definitions(program, emitter) &&
            zlang_emit_array_typedefs(emitter, program, false) &&
-           zlang_emit_literal_declarations(emitter, program);
+           zlang_emit_literal_declarations(emitter, program) &&
+           zlang_emit_identified_containers(program, emitter);
 }
 
 static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_emitter_t *emitter,

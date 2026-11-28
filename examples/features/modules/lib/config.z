@@ -1,1 +1,1 @@
-int32 base = 40;
+stack int32 base = 40;

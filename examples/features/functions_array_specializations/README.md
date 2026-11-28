@@ -4,7 +4,7 @@ Calls one inferred-array function with two different array shapes in the same pr
 
 This example exercises:
 
-- `clone array` parameters without explicit extents;
+- `clone array<T>` parameters without explicit extents;
 - inference of the parameter shape from each call argument;
 - one generated C function per shape;
 - a scalar return type on a function with an inferred array parameter;

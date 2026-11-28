@@ -1,17 +1,17 @@
 import { write } from "@std/io";
 
 interface Dumpable {
-    function dump(): string;
+    function dump(): clone string;
 }
 
 struct Point implements Dumpable {
-    int32 x;
+    stack int32 x;
 
     constructor(clone int32 initial) {
         x = initial;
     }
 
-    function dump(): string {
+    function dump(): clone string {
         if (x > 0) {
             return "point";
         }
@@ -19,9 +19,9 @@ struct Point implements Dumpable {
     }
 }
 
-function main(): int32 {
-    result_type<Point, status_code> value;
-    string text = value.dump();
+function main(): clone int32 {
+    stack result_type<Point, status_code> value;
+    stack string text = value.dump();
     write(text);
     return 0;
 }

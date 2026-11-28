@@ -1,14 +1,14 @@
 interface Named {
-    int32 value;
-    function label(): int32;
+    stack int32 value;
+    function label(): clone int32;
 }
 
 trait NamedTrait requires Named {
-    function read(): int32 {
+    function read(): clone int32 {
         return self.value;
     }
 
-    function label(): int32 {
+    function label(): clone int32 {
         return self.read();
     }
 }
@@ -16,34 +16,34 @@ trait NamedTrait requires Named {
 struct Counter implements Named {
     use NamedTrait;
 
-    int32 value;
+    stack int32 value;
 
     constructor(clone int32 initial) {
         self.value = initial;
         self.value += 1;
     }
 
-    function get(): int32 {
+    function get(): clone int32 {
         return self.value;
     }
 
-    function twice(): int32 {
+    function twice(): clone int32 {
         return self.get() + self.get();
     }
 
-    static function zero(): Counter {
+    static function zero(): clone Counter {
         return Counter(0);
     }
 }
 
-function main(): int32 {
-    array[2] int32 values;
+function main(): clone int32 {
+    stack array[2] int32 values;
     values[0] = 2;
     values[0] += 1;
 
-    Counter counter = Counter(1);
+    stack Counter counter = Counter(1);
     counter.value += 2;
-    Counter empty = Counter.zero();
+    stack Counter empty = Counter.zero();
 
     return counter.twice() + counter.label() + values[0] + empty.value;
 }

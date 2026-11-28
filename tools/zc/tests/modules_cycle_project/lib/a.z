@@ -1,5 +1,5 @@
 import { two } from "./b";
 
-function one(): int32 {
+function one(): clone int32 {
     return two();
 }

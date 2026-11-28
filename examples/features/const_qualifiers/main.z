@@ -1,18 +1,18 @@
 import { write } from "@std/io";
 struct Point {
-    int32 x;
+    stack int32 x;
 }
 
-function read(const reference Point point): int32 {
+function read(const reference Point point): clone int32 {
     return point.x;
 }
 
-function copy_value(const clone int32 value): int32 {
+function copy_value(const clone int32 value): clone int32 {
     return value;
 }
 
-function main(): int32 {
-    Point point;
+function main(): clone int32 {
+    stack Point point;
     point.x = 6;
 
     write(read(point));

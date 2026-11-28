@@ -1,10 +1,10 @@
 import { write } from "@std/io";
 struct Point {
-    int32 x;
+    stack int32 x;
 }
 
-function make(): Point {
-    Point result;
+function make(): clone Point {
+    stack Point result;
     result.x = 1;
     return result;
 }
@@ -13,8 +13,8 @@ function shift(reference Point point, clone int32 amount) {
     point.x = point.x + amount;
 }
 
-function main(): int32 {
-    Point point = make();
+function main(): clone int32 {
+    stack Point point = make();
     shift(point, 4);
 
     write(point.x);

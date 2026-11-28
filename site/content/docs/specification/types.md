@@ -29,11 +29,13 @@ The `arguments` type appears in `main` and in `@std/program_options` functions. 
 
 ## Arrays
 
-An array is a fixed-shape container written as `<type>[<capacity>]`. Capacity is part of the type, not a dynamic property.
+A local array declaration is written as `array[<capacity>] <type>`. Capacity is part of the type, not a dynamic property. Function signatures use `array<T>` and specialize from call sites.
 
 ```zlang
 array[4] int32 values;
 array[8] string[32] names;
+
+function sum(clone array<int32> values): clone int32 { ... }
 ```
 
 The capacity must be a positive int32 literal. A brace initializer may infer the capacity from its element count. An explicit capacity may be combined with a shorter initializer; the capacity stays unchanged and the remaining elements are zero-filled.
@@ -109,14 +111,14 @@ calls. `ZLANG_STD_RESULT_DUMP` adds bounded storage for `dump()`. Neither capabi
 ## Bounded views
 
 ```zlang
-view[] window = to_view(data, 1U, 4U);
+view<int32> window = to_view(data, 1U, 4U);
 ```
 
 `to_view(source, offset, count)` creates a bounded borrowed window over a rank-one mutable array.
 The source array and its storage remain owned by the caller. `offset` and `count` are `uint32`; the
 pair is trapped if it exceeds the source capacity. Reading and writing `window[index]` use the
 same bounds-checked element access as arrays. A view can be passed by `clone` to a function that
-declares `view[] T` parameter. A view cannot be stored in a struct or returned from a function, and
+declares a `view<T>` parameter. A view cannot be stored in a struct or returned from a function, and
 a const array cannot be the source of a mutable view.
 
 ## Tagged variants

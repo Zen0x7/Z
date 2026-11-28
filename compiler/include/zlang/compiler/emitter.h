@@ -20,6 +20,8 @@
 #define ZLANG_EMITTED_ENUM_ITEM_CAPACITY 128U
 #define ZLANG_EMITTED_COMMENT_CAPACITY 128U
 #define ZLANG_EMITTED_CSE_CAPACITY 16U
+#define ZLANG_MAX_IDENTIFIED_CONTAINERS 32U
+#define ZLANG_MAX_IDENTIFIED_FIELDS 128U
 #define ZLANG_MAX_ARRAY_SPECIALIZATIONS 16U
 #define ZLANG_EMITTED_ARRAY_HELPER_CAPACITY 64U
 #define ZLANG_EMITTED_NAME_CAPACITY 64U
@@ -97,6 +99,23 @@ typedef struct zlang_emitted_array_helper_t {
     bool is_set_;
 } zlang_emitted_array_helper_t;
 
+typedef struct zlang_identified_field_t {
+    const zlang_ast_statement_t *statement_;
+    char name_[ZLANG_EMITTED_NAME_CAPACITY];
+    char c_type_[ZLANG_EMITTED_NAME_CAPACITY];
+    char storage_name_[ZLANG_EMITTED_NAME_CAPACITY];
+    bool has_storage_;
+} zlang_identified_field_t;
+
+typedef struct zlang_identified_container_t {
+    const char *source_name_;
+    char type_name_[ZLANG_EMITTED_NAME_CAPACITY];
+    char variable_name_[ZLANG_EMITTED_NAME_CAPACITY];
+    char signature_[ZLANG_EMITTED_NAME_CAPACITY];
+    size_t field_start_;
+    size_t field_count_;
+} zlang_identified_container_t;
+
 typedef struct zlang_emitted_function_t {
     const zlang_ast_statement_t *statement_;
     const zlang_array_specialization_t *specialization_;
@@ -148,6 +167,10 @@ typedef struct zlang_emitter_t {
     zlang_array_specialization_t array_specializations_[ZLANG_MAX_ARRAY_SPECIALIZATIONS];
     size_t array_specialization_count_;
     const zlang_array_specialization_t *active_specialization_;
+    zlang_identified_container_t identified_containers_[ZLANG_MAX_IDENTIFIED_CONTAINERS];
+    size_t identified_container_count_;
+    zlang_identified_field_t identified_fields_[ZLANG_MAX_IDENTIFIED_FIELDS];
+    size_t identified_field_count_;
     bool uses_stateful_std_;
     bool in_function_;
     bool has_explicit_main_;

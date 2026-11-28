@@ -20,8 +20,7 @@ zlang input.zlang --dump                  # enable bounded result dump storage
 
 `init` creates `app/app.zlang`, `zlang.yaml`, `native/zlang/runtime.h`, `native/app/bootstrap.h`,
 `native/app/bootstrap.c`, and ignore files for `bin/` and `build/`. The bootstrap hooks are the
-replacement point for a custom allocator. The `zc` binary remains installed as a compatibility
-alias; new projects should use `zlang` and the `.zlang` extension.
+replacement point for a custom allocator. The driver is `zlang` and new projects use the `.zlang` extension.
 
 With `--emit-c`, `zlang` stops after the C emitter. Without it, the driver calls `$ZLANG_CC`, or `cc` on POSIX and `cl` on Windows.
 

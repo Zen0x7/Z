@@ -39,7 +39,7 @@ Canonical standard domains use `@std/<domain>`:
 import { generate_int32 } from "@std/random";
 ```
 
-User modules use relative paths or `z.yaml` aliases. They are a different mechanism. A domain such as `@std/io` always refers to the language library.
+User modules use relative paths or `zlang.yaml` aliases. They are a different mechanism. A domain such as `@std/io` always refers to the language library.
 
 ## Naming
 

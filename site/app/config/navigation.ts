@@ -10,6 +10,6 @@ export const docsNavigation = [
 ] as const
 
 export const projectLinks = [
-  { label: 'Doxygen API', href: 'https://z-doxygen.iantorres.cl', description: 'libzlang and zc reference' },
+  { label: 'Doxygen API', href: 'https://z-doxygen.iantorres.cl', description: 'libzlang and zlang reference' },
   { label: 'GitHub', href: 'https://github.com/Zen0x7/Z', description: 'Source repository' },
 ] as const

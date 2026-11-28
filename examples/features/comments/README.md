@@ -8,7 +8,7 @@ This example exercises:
 - emitter placement by source construct rather than emission order;
 - preservation of comments in the generated C golden.
 
-Run `zc main.z --disable-comments --emit-c` to see the output without them.
+Run `zlang main.zlang --disable-comments --emit-c` to see the output without them.
 
 ```sh
 ctest --test-dir build --output-on-failure -R zlang.examples.features.comments

@@ -51,7 +51,7 @@ function download() {
   <div class="playground-panel mx-auto w-full max-w-4xl">
     <div class="code-surface docs-code">
       <div class="code-toolbar">
-        <span class="font-mono text-xs text-slate-400">main.z</span>
+        <span class="font-mono text-xs text-slate-400">main.zlang</span>
         <div class="playground-actions">
           <button
             type="button"

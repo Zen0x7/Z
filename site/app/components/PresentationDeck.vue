@@ -79,9 +79,9 @@ onUnmounted(() => {
 const slideNames = ['Intro', 'Source', 'Build', 'Numbers']
 
 const metrics = [
-  { name: 'fibonacci.z', compile: '1.35 ms', run: '0.45 ms', compilerRam: '4.8 MB', runRam: '1.2 MB' },
-  { name: 'pi.z', compile: '1.34 ms', run: '1.17 ms', compilerRam: '4.8 MB', runRam: '1.1 MB' },
-  { name: 'bubble_sort.z', compile: '1.49 ms', run: '0.47 ms', compilerRam: '4.7 MB', runRam: '1.3 MB' },
+  { name: 'fibonacci.zlang', compile: '1.35 ms', run: '0.45 ms', compilerRam: '4.8 MB', runRam: '1.2 MB' },
+  { name: 'pi.zlang', compile: '1.34 ms', run: '1.17 ms', compilerRam: '4.8 MB', runRam: '1.1 MB' },
+  { name: 'bubble_sort.zlang', compile: '1.49 ms', run: '0.47 ms', compilerRam: '4.7 MB', runRam: '1.3 MB' },
 ]
 
 const nextLabels = [
@@ -190,7 +190,7 @@ onUnmounted(() => {
             <CodeBlock
               :code="presentationCode"
               lang="zlang"
-              filename="fibonacci.z"
+              filename="fibonacci.zlang"
             />
           </div>
           <p class="deck-reveal deck-caption" style="--delay: 760ms">
@@ -214,7 +214,7 @@ onUnmounted(() => {
                 <span>Creating a virtual environment...</span>
               </div>
               <div v-else-if="buildStage === 1" key="files" class="build-loading__row">
-                <span class="build-loading__icon"><FileTypeIcon extension=".z" tone="z" /></span>
+                <span class="build-loading__icon"><FileTypeIcon extension=".zlang" tone="z" /></span>
                 <span>Creating virtual folders and Zlang source files...</span>
               </div>
               <div v-else-if="buildStage === 2" key="compiling" class="build-loading__row build-loading__row--done">

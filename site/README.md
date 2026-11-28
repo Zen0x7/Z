@@ -17,7 +17,7 @@ The site runs at `http://localhost:3000`.
 - `app/pages/index.vue` — landing page with an interactive tour.
 - `app/pages/[...slug].vue` — Markdown guides rendered with Nuxt Content.
 - `content/docs/` — documentation source.
-- `shiki/zlang.ts` — TextMate grammar for `.z` / `.zlang` sources.
+- `shiki/zlang.ts` — TextMate grammar for `.zlang` / `.zlang` sources.
 - `shiki/zlang-theme.ts` — coloured Shiki theme tuned to the site palette.
 - `app/components/content/ProsePre.vue` — copy button for Markdown code blocks.
 

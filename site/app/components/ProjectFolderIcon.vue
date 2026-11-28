@@ -34,6 +34,6 @@
       font-size="7"
       font-weight="700"
       fill="#111111"
-    >.z</text>
+    >.zlang</text>
   </svg>
 </template>

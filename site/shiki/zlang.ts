@@ -1,7 +1,7 @@
 import type { LanguageRegistration } from 'shiki'
 
 /**
- * TextMate grammar for Zlang sources (`.z` / `.zlang`).
+ * TextMate grammar for Zlang sources (`.zlang` / `.zlang`).
  * Scope names use conventional TextMate scopes so Shiki themes can colour
  * keywords, types, variables, functions, strings and comments independently.
  */

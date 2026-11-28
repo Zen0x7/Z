@@ -11,7 +11,7 @@ The repository keeps worked programs under `examples/algorithms/` and `examples/
 
 Each directory contains:
 
-- `main.z` — the source program;
+- `main.zlang` — the source program;
 - `main.c` — the golden generated C;
 - `expected.txt` — exact stdout;
 - `README.md` — a short explanation.
@@ -36,4 +36,4 @@ Review the C diff before updating the test.
 
 ## See also
 
-- [Fibonacci on GitHub](https://github.com/Zen0x7/Z/blob/master/examples/algorithms/fibonacci/main.z)
+- [Fibonacci on GitHub](https://github.com/Zen0x7/Z/blob/master/examples/algorithms/fibonacci/main.zlang)

@@ -77,7 +77,7 @@ function resize() {
 
 function tick() {
   if (cluster && renderer && camera && scene) {
-    cluster.rotation.z += rotationStep
+    cluster.rotation.zlang += rotationStep
     renderer.render(scene, camera)
   }
   frame = requestAnimationFrame(tick)
@@ -101,7 +101,7 @@ onMounted(() => {
 
   scene = new THREE.Scene()
   camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 10)
-  camera.position.z = 2
+  camera.position.zlang = 2
 
   cluster = new THREE.Group()
 

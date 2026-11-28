@@ -1,13 +1,13 @@
 ---
 title: Grammar
-description: The complete surface grammar accepted by zc.
+description: The complete surface grammar accepted by zlang.
 navigation:
   title: Grammar
 ---
 
 # Grammar
 
-This grammar defines the source surface accepted by `zc`. Semantic rules add constraints that the grammar alone cannot express, such as exact operand types, array extents and generic capacity.
+This grammar defines the source surface accepted by `zlang`. Semantic rules add constraints that the grammar alone cannot express, such as exact operand types, array extents and generic capacity.
 
 ```text
 program        = statement* ;

@@ -76,7 +76,7 @@ import{base} from "@lib/config";
 
         Imports activate standard functions by name.Standard domains use canonical `@std /
         <domain>` specifiers.User modules use relative
-            paths or `@alias / ...` paths declared in `z.yaml`
+            paths or `@alias / ...` paths declared in `zlang.yaml`
                                    .Each imported function activates one macro in generated
                                        C.Legacy bare -
                          domain imports such as `"random"` are rejected,

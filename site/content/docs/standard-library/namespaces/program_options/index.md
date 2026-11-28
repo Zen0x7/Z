@@ -49,7 +49,7 @@ The compiler defines one macro for each imported name. The generated C includes 
 
 Each helper returns its canonical `zlang_std_result_*_status_t` struct, and emitted calls assign that struct to a local before reading its `value_` field for `write`.
 
-Generated C wraps the host arguments for `main`. This excerpt comes from `tools/zc/tests/program_options.z`:
+Generated C wraps the host arguments for `main`. This excerpt comes from `tools/zc/tests/program_options.zlang`:
 
 ```c
 int32_t app_fn_main(int32_t app_param_argc, zlang_arguments_t *app_param_argv);

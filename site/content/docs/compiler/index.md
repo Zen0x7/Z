@@ -1,6 +1,6 @@
 ---
 title: Compiler
-description: How zc plans storage and writes C.
+description: How zlang plans storage and writes C.
 navigation:
   title: Compiler
 ---

@@ -2,7 +2,7 @@
   <div class="transpile-flow" aria-hidden="true">
     <div class="transpile-stage">
       <ProjectFolderIcon />
-      <span class="transpile-stage__label">project .z</span>
+      <span class="transpile-stage__label">project .zlang</span>
     </div>
 
     <span class="transpile-arrow">

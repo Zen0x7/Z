@@ -132,7 +132,7 @@ extern function abs(clone int32 value): int32 from "stdlib.h";
 lowers directly to the named C symbol; no Zlang wrapper is emitted. A bare header name emits an
 angle-bracket include. A header containing a path separator emits a quoted include.
 
-Project headers and their C implementation are declared in `z.yaml`:
+Project headers and their C implementation are declared in `zlang.yaml`:
 
 ```yaml
 native:
@@ -148,7 +148,7 @@ native:
 extern function my_add(clone int32 left, clone int32 right): int32 from @native/my_math;
 ```
 
-`@native/<alias>` resolves through `z.yaml`. The header is emitted with quotes, include dirs are
+`@native/<alias>` resolves through `zlang.yaml`. The header is emitted with quotes, include dirs are
 passed to the C compiler, and configured sources are linked into the generated executable. Unused
 native entries are not linked.
 

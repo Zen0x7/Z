@@ -95,7 +95,7 @@ zlang_std_program_options_option_value(const zlang_arguments_t *arguments, zlang
 
 The options header calls `zlang_std_program_options_argument_count` from `zlang_std_program_options_option_value`, but defines that helper only under `ZLANG_STD_PROGRAM_OPTIONS_ARGUMENT_COUNT`. Importing `option_value` alone emits only `ZLANG_STD_PROGRAM_OPTIONS_OPTION_VALUE`, and the generated C does not compile.
 
-The generated function for source `main` names the `arguments` parameter `app_param_argv`. The emitter interns each distinct source string literal in first-use order; the current fixture makes `zlang_gen_literal_0` the generated view for `"--name"` in `tools/zc/tests/program_options.z`. This excerpt shows its declaration and the call:
+The generated function for source `main` names the `arguments` parameter `app_param_argv`. The emitter interns each distinct source string literal in first-use order; the current fixture makes `zlang_gen_literal_0` the generated view for `"--name"` in `tools/zc/tests/program_options.zlang`. This excerpt shows its declaration and the call:
 
 ```c
 #define ZLANG_LITERAL_0_LENGTH 6U

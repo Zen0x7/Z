@@ -16,7 +16,7 @@
 </p>
 
 Zlang is a small source-to-source language for bounded, deterministic programs. You write
-`.z` source, `zc` emits readable C99, and your normal C toolchain builds the
+`.zlang` source, `zlang` emits readable C99, and your normal C toolchain builds the
 executable. The runtime is header-only.
 
 There is no VM, bytecode, garbage collector or hidden runtime allocator. Types, capacities,

@@ -3,21 +3,21 @@ if(NOT ZLANG_COMPILE OR NOT SOURCE OR NOT EXPECTED OR NOT WORK_DIR OR NOT C_COMP
 endif()
 get_filename_component(_stem "${SOURCE}" NAME_WE)
 get_filename_component(_project_dir "${SOURCE}" DIRECTORY)
-set(_source "${WORK_DIR}/${_stem}.z")
+set(_source "${WORK_DIR}/${_stem}.zlang")
 set(_executable "${WORK_DIR}/${_stem}")
 file(MAKE_DIRECTORY "${WORK_DIR}")
 file(COPY "${_project_dir}/" DESTINATION "${WORK_DIR}")
 if(C_COMPILER_ID MATCHES "MSVC")
-    file(WRITE "${WORK_DIR}/z.yaml" "native:\n  my_math:\n    header: \"./native/my_math.h\"\n    include_dirs:\n      - \"./native\"\n    sources:\n      - \"./native/my_math.c\"\n")
+    file(WRITE "${WORK_DIR}/zlang.yaml" "native:\n  my_math:\n    header: \"./native/my_math.h\"\n    include_dirs:\n      - \"./native\"\n    sources:\n      - \"./native/my_math.c\"\n")
 else()
-    file(WRITE "${WORK_DIR}/z.yaml" "native:\n  my_math:\n    header: \"./native/my_math.h\"\n    include_dirs:\n      - \"./native\"\n    sources:\n      - \"./native/my_math.c\"\n    libraries:\n      - \"m\"\n    link_flags:\n      - \"-Wl,-z,now\"\n")
+    file(WRITE "${WORK_DIR}/zlang.yaml" "native:\n  my_math:\n    header: \"./native/my_math.h\"\n    include_dirs:\n      - \"./native\"\n    sources:\n      - \"./native/my_math.c\"\n    libraries:\n      - \"m\"\n    link_flags:\n      - \"-Wl,-z,now\"\n")
 endif()
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" "${_stem}.z"
+    COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" "${_stem}.zlang"
     WORKING_DIRECTORY "${WORK_DIR}"
     RESULT_VARIABLE _compile OUTPUT_VARIABLE _compile_output ERROR_VARIABLE _error)
 if(NOT _compile EQUAL 0)
-    message(FATAL_ERROR "zc failed: ${_error}${_compile_output}")
+    message(FATAL_ERROR "zlang failed: ${_error}${_compile_output}")
 endif()
 execute_process(COMMAND "${_executable}" WORKING_DIRECTORY "${WORK_DIR}"
                 RESULT_VARIABLE _run OUTPUT_VARIABLE _actual ERROR_VARIABLE _error)

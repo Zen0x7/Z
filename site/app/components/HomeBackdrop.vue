@@ -19,13 +19,13 @@
 
         <g class="home-backdrop__node" transform="translate(570 160)">
           <rect width="60" height="60" />
-          <text x="30" y="38" text-anchor="middle">.z</text>
+          <text x="30" y="38" text-anchor="middle">.zlang</text>
           <text class="home-backdrop__caption" x="30" y="80" text-anchor="middle">source</text>
         </g>
 
         <g class="home-backdrop__node" transform="translate(810 160)">
           <rect width="60" height="60" />
-          <text x="30" y="38" text-anchor="middle">zc</text>
+          <text x="30" y="38" text-anchor="middle">zlang</text>
           <text class="home-backdrop__caption" x="30" y="80" text-anchor="middle">compiler</text>
         </g>
 

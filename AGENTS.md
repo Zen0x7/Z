@@ -2,7 +2,7 @@
 
 ## Start here
 
-Z is a source-to-source language and a header-only C99 library. `zc` emits readable C99 that calls the
+Z is a source-to-source language and a header-only C99 library. `zlang` emits readable C99 that calls the
 `zlang_*` runtime; a native C toolchain produces the executable. The CMake target is `zlang::zlang`.
 There is no compiled library to install and no ABI to manage.
 
@@ -45,8 +45,8 @@ Universal driver:
 ```
 
 `init` scaffolds a project with `app/app.zlang`, `zlang.yaml` and replaceable allocator hooks.
-`--emit-c` writes `<stem>.c`; default mode also invokes `$ZLANG_CC` (`cc`, `cl` on Windows). The
-installed `zc` binary remains a compatibility alias.
+`--emit-c` writes `<stem>.c`; default mode also invokes `$ZLANG_CC` (`cc`, `cl` on Windows). There is
+no compatibility alias; the installed driver is `zlang`.
 
 Installed-package check:
 
@@ -120,7 +120,7 @@ The browser toolchain is built from upstream LLVM, Emscripten and wasi-sdk:
 
 ```sh
 ./tools/wasm/build-toolchain.sh
-./tools/wasm/build-zc-wasm.sh
+./tools/wasm/build-zlang-wasm.sh
 ```
 
 Artifacts are served from `site/public/compiler/`. Third-party notices live in

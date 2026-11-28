@@ -61,7 +61,7 @@ Conversions to signed integer types truncate floating-point input toward zero. T
 
 A struct type matches only the same user-defined name, including in parameters, returns and initializers. A struct declares fields, one constructor, instance methods and `static function` methods. It may declare `implements` interfaces and `use` traits inside its body. An interface declares fields and method signatures as a named contract. An enum declares named constants and emits named C constants.
 
-An `extern struct` declares a borrowed C layout. It contains plain scalar, enum or string fields and no methods, inheritance or traits. Its `from` clause names a header string or a `@native` alias from `z.yaml`. Generated C includes the header and refers to the user-owned typedef directly; Zlang emits no duplicate definition.
+An `extern struct` declares a borrowed C layout. It contains plain scalar, enum or string fields and no methods, inheritance or traits. Its `from` clause names a header string or a `@native` alias from `zlang.yaml`. Generated C includes the header and refers to the user-owned typedef directly; Zlang emits no duplicate definition.
 
 A derived struct may be used where its base struct or `reference Base` is expected. The reverse conversion is rejected. See [Functions, methods and traits](/docs/specification/functions) for method and inheritance rules.
 

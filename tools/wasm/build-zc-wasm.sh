@@ -38,4 +38,4 @@ emcc -std=c99 -O2 \
   "$SCRIPT_DIR/zc_wasm.c" "${CORE_SOURCES[@]}" \
   -o "$DIST/zc.js"
 
-echo "zc wasm ready in $DIST/zc.js and $DIST/zc.wasm"
+echo "zlang wasm ready in $DIST/zc.js and $DIST/zc.wasm"

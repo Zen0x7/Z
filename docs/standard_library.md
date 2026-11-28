@@ -3,7 +3,7 @@
 **Status:** implemented in Zlang 0.25; since Zlang 0.37 every registered standard function returns
 `result_type<T, status_code>`. The catalog below is the allowed namespace map; the registered
 functions live in `io`, `math`, `program_options`, `random` and `strings`.
-User modules are resolved through the same import syntax with relative paths and `z.yaml` aliases.
+User modules are resolved through the same import syntax with relative paths and `zlang.yaml` aliases.
 
 The following domains are **planned only** and are not registered or importable yet:
 `@std/algorithms`, `@std/encoding`, `@std/memory`, `@std/streams`, `@std/filesystem`,
@@ -325,7 +325,7 @@ tests/stdlib/random/generators/
   README.md
   test_cases.h
   generate_int32_tests.c
-  programs/basic/main.z
+  programs/basic/main.zlang
   programs/basic/main.c
   programs/basic/expected.txt
 ```
@@ -337,7 +337,7 @@ Rules:
 - labels are `module:stdlib`, `domain:<domain>` and `function:<function>`;
 - each function has at least one direct C case using the header-only test framework;
 - each function has at least one Zlang integration program using `import`;
-- integration programs use plain `.z`, committed golden `.c` and `expected.txt`;
+- integration programs use plain `.zlang`, committed golden `.c` and `expected.txt`;
 - the generated C is compiled with the strict warning set and then executed;
 - configure-time validation rejects a registered function without a matching test directory.
 

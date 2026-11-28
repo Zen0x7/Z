@@ -42,7 +42,7 @@ async function load() {
       fetchSysroot(`${BASE}sysroot.tar.gz`),
     ])
 
-    const zc = await zcModule.default({ wasmBinary: zcWasm })
+    const zlang = await zcModule.default({ wasmBinary: zcWasm })
     const toolchain = await zclang.createZlangToolchain({
       clangModule: clangModule.default,
       lldModule: lldModule.default,
@@ -52,12 +52,12 @@ async function load() {
       base: BASE,
     })
 
-    return { zc, toolchain }
+    return { zlang, toolchain }
   })()
   return loader
 }
 
-function emitC(zc, source) {
+function emitC(zlang, source) {
   const output = zc._malloc(OUTPUT_CAPACITY)
   const diagnostics = zc._malloc(DIAGNOSTIC_CAPACITY)
   const input = zc._malloc(source.length + 1)
@@ -78,8 +78,8 @@ export async function runZlangCore(source, onStage = () => {}) {
   const startedAt = Date.now()
   onStage('compiling')
 
-  const { zc, toolchain } = await load()
-  const { cSource, messages } = emitC(zc, source)
+  const { zlang, toolchain } = await load()
+  const { cSource, messages } = emitC(zlang, source)
   const wasm = await toolchain.compile(cSource)
 
   let output = ''

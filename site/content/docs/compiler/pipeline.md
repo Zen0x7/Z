@@ -8,7 +8,7 @@ navigation:
 # Pipeline
 
 ```console
-source.z
+source.zlang
   -> lexer          tokens and copied text
   -> parser         flat AST
   -> semantics      names, types and diagnostics

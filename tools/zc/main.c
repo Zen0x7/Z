@@ -392,6 +392,12 @@ static bool zlang_cli_file_exists(const char *path) {
     return true;
 }
 
+static void zlang_cli_remove_file(const char *path) {
+    if (zlang_cli_file_exists(path)) {
+        (void)remove(path);
+    }
+}
+
 static bool zlang_cli_write_file(const char *path, const char *content) {
     if (zlang_cli_file_exists(path)) {
         return true;
@@ -465,6 +471,10 @@ static bool zlang_cli_init(const char *root) {
             return false;
         }
     }
+    if (!zlang_cli_path_join(root, "z.yaml", _path_k, sizeof(_path_k))) {
+        return false;
+    }
+    zlang_cli_remove_file(_path_k);
     (void)printf("Project configured at %s\n", root);
     return true;
 }

@@ -47,4 +47,4 @@ function main(int32 argc, arguments argv): int32 {
 
 ## Visibility
 
-Zlang has no mutable globals. Functions receive state through parameters. Stateful standard functions receive a runtime context as an extra C argument; `zc` builds that argument in `main`. The Zlang signature does not include it.
+Zlang has no mutable globals. Functions receive state through parameters. Stateful standard functions receive a runtime context as an extra C argument; `zlang` builds that argument in `main`. The Zlang signature does not include it.

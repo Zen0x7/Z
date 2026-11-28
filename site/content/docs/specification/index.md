@@ -9,7 +9,7 @@ navigation:
 
 Current Version: v0.39
 
-This specification defines Zlang. It fixes source syntax, static meaning and the C that `zc` emits. It does not define compiler internals, command-line options or CI. `ROADMAP.md` records how the language reached this state.
+This specification defines Zlang. It fixes source syntax, static meaning and the C that `zlang` emits. It does not define compiler internals, command-line options or CI. `ROADMAP.md` records how the language reached this state.
 
 The rule behind the language:
 

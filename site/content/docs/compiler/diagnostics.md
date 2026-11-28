@@ -10,7 +10,7 @@ navigation:
 A diagnostic has a file, line, column, stable code and message:
 
 ```console
-main.z:3:9: error[ZLANG3001]: unbounded array 'values' requires an explicit capacity.
+main.zlang:3:9: error[ZLANG3001]: unbounded array 'values' requires an explicit capacity.
 ```
 
 Codes stay stable across releases. Scripts can match on them without parsing the message text.

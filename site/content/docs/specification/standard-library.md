@@ -15,7 +15,7 @@ import { write } from "@std/io";
 
 Imports are explicit and name-based. A standard import uses a canonical `@std/<domain>` specifier. The compiler activates only the runtime headers and functions that the imported names need. Each function activates one macro in the generated C.
 
-User modules use relative paths or `@alias/...` paths declared in `z.yaml`. Cyclic imports and paths that escape the module root are rejected. A legacy bare-domain import such as `"random"` is rejected.
+User modules use relative paths or `@alias/...` paths declared in `zlang.yaml`. Cyclic imports and paths that escape the module root are rejected. A legacy bare-domain import such as `"random"` is rejected.
 
 ## Domains
 

@@ -37,8 +37,8 @@ Abajo:
 La diapositiva muestra la transformación como una terminal guiada:
 
 ```console
-$ zc fibonacci.z
-  read fibonacci.z
+$ zlang fibonacci.zlang
+  read fibonacci.zlang
   checked ten slots
   wrote fibonacci.c
   built fibonacci
@@ -63,7 +63,7 @@ Un número ocupa la pantalla:
 
 Debajo:
 
-> steps in `pi.z`. Same fixed plan.
+> steps in `pi.zlang`. Same fixed plan.
 
 Y el resultado real:
 

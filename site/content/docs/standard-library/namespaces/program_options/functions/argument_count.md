@@ -42,7 +42,7 @@ Pass the `arguments` parameter of `main`. The `argc` parameter is not used by th
 
 ## Result
 
-`value`/`get()` holds the count. The count includes the program path at index `0` when the host supplies one. In the `zc` fixture, four arguments after the program path produce `5`. `code` is a `status_code` that is always `STATUS_SUCCESS` for this helper, and `what` is a bounded read-only view of the fixed status message. The C helper returns `zlang_std_result_u32_status_t`, not a bare `uint32_t`.
+`value`/`get()` holds the count. The count includes the program path at index `0` when the host supplies one. In the `zlang` fixture, four arguments after the program path produce `5`. `code` is a `status_code` that is always `STATUS_SUCCESS` for this helper, and `what` is a bounded read-only view of the fixed status message. The C helper returns `zlang_std_result_u32_status_t`, not a bare `uint32_t`.
 
 ## Bounds and ownership
 
@@ -79,7 +79,7 @@ zlang_std_program_options_argument_count(const zlang_arguments_t *arguments) {
 }
 ```
 
-The generated function for source `main` names the `arguments` parameter `app_param_argv` and passes it as `zlang_arguments_t *`. This excerpt comes from `tools/zc/tests/program_options.z`:
+The generated function for source `main` names the `arguments` parameter `app_param_argv` and passes it as `zlang_arguments_t *`. This excerpt comes from `tools/zc/tests/program_options.zlang`:
 
 ```c
 int32_t app_fn_main(int32_t app_param_argc, zlang_arguments_t *app_param_argv);

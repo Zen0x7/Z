@@ -16,7 +16,7 @@ cmake --build build -j
 
 Use `-DCMAKE_C_COMPILER=gcc` if you are testing GCC.
 
-The compiler driver is `build/tools/zc/zc`. The library is header-only; there is no compiled library to install.
+The compiler driver is `build/tools/zc/zlang`. The library is header-only; there is no compiled library to install.
 
 ## Tests
 

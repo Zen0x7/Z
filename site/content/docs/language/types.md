@@ -35,7 +35,7 @@ Conversions to signed integer types truncate floating-point input toward zero. T
 
 ## Strings and arrays
 
-A string is a non-owning view over bytes. It never allocates. A string built with `+` from a variable declares a capacity with `string[N]`; `zc` reserves caller-owned storage and copies into it.
+A string is a non-owning view over bytes. It never allocates. A string built with `+` from a variable declares a capacity with `string[N]`; `zlang` reserves caller-owned storage and copies into it.
 
 An array is fixed-shape. Its capacity is part of its type. Arrays with different extents are different types.
 

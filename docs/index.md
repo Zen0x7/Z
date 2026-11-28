@@ -3,17 +3,17 @@
 Z contains two related pieces:
 
 - `libzlang`, a header-only C99 runtime library used by generated programs.
-- `zc`, a source-to-source compiler that translates Zlang into portable C.
+- `zlang`, a source-to-source compiler that translates Zlang into portable C.
 
 The CMake targets are `zlang::zlang` for the runtime, `zlang::compiler_core` for the compiler
-library and `zc` for the command line driver.
+library and `zlang` for the command line driver.
 
 ## Start here
 
 - [Compiler architecture](architecture.md) describes the pipeline and ownership rules.
 - [Zlang grammar](grammar.md) lists the current syntax and diagnostics.
 - [Standard library design](standard_library.md) describes the domain catalog, import model and module aliases.
-- The sections below list the runtime headers, compiler headers and `zc` behavior.
+- The sections below list the runtime headers, compiler headers and `zlang` behavior.
 
 ## Public API
 
@@ -52,15 +52,15 @@ part of the product contract.
 ## CLI
 
 ```sh
-zc input.z --emit-c                       # write input.c
-zc input.z                                # write input.c and build a native executable
-zc input.z --emit-c --disable-comments    # omit source comments from input.c
+zlang input.zlang --emit-c                       # write input.c
+zlang input.zlang                                # write input.c and build a native executable
+zlang input.zlang --emit-c --disable-comments    # omit source comments from input.c
 ```
 
 Diagnostics use the canonical form:
 
 ```text
-input.z:12:5: error[ZLANG3001]: sequence 'names' has no declared capacity
+input.zlang:12:5: error[ZLANG3001]: sequence 'names' has no declared capacity
 ```
 
 ## Building

@@ -215,21 +215,11 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
     }
     char _candidate_k[ZLANG_MODULE_PATH_CAPACITY];
     char _config_k[ZLANG_MODULE_SOURCE_CAPACITY];
-    static const char *const config_names_k[] = {"zlang.yaml", "z.yaml"};
-    bool _found_k = false;
     for (;;) {
-        for (size_t _name = 0U; _name < sizeof(config_names_k) / sizeof(config_names_k[0]);
-             ++_name) {
-            if (!zlang_modules_join(_directory_k, config_names_k[_name], _candidate_k,
-                                    sizeof(_candidate_k))) {
-                return false;
-            }
-            if (zlang_modules_read_file(_candidate_k, _config_k, sizeof(_config_k))) {
-                _found_k = true;
-                break;
-            }
+        if (!zlang_modules_join(_directory_k, "zlang.yaml", _candidate_k, sizeof(_candidate_k))) {
+            return false;
         }
-        if (_found_k) {
+        if (zlang_modules_read_file(_candidate_k, _config_k, sizeof(_config_k))) {
             break;
         }
         if (strcmp(_directory_k, ".") == 0 || strcmp(_directory_k, "/") == 0) {
@@ -448,19 +438,13 @@ static bool zlang_modules_resolve(const zlang_modules_t *modules, const char *ba
         return false;
     }
     const size_t _length_k = strlen(_normalized_k);
-    const bool _has_extension_k = _length_k > 2U && _normalized_k[_length_k - 2U] == '.' &&
-                                  (_normalized_k[_length_k - 1U] == 'z');
+    const bool _has_extension_k =
+        _length_k > 6U && strcmp(_normalized_k + _length_k - 6U, ".zlang") == 0;
     if (_has_extension_k) {
         return zlang_modules_copy(output, capacity, _normalized_k);
     }
-    if (_length_k + 3U > capacity) {
-        return false;
-    }
-    memcpy(output, _normalized_k, _length_k);
-    output[_length_k] = '.';
-    output[_length_k + 1U] = 'z';
-    output[_length_k + 2U] = '\0';
-    return true;
+    return _length_k < capacity && zlang_modules_copy(output, capacity, _normalized_k) &&
+           zlang_modules_copy(output + _length_k, capacity - _length_k, ".zlang");
 }
 
 static bool zlang_modules_identifier_kind(zlang_token_kind_t kind) {

@@ -55,7 +55,7 @@ Legacy postfix array declarations and reserved identifiers use `ZLANG1004`. Inva
 Resource errors point at the declaration that needs a limit, not at a later use:
 
 ```text
-main.z:3:9: error[ZLANG3001]: unbounded array 'values' requires an explicit capacity.
+main.zlang:3:9: error[ZLANG3001]: unbounded array 'values' requires an explicit capacity.
 ```
 
 `ZLANG3002` is a warning and does not stop compilation. The compiler may emit more than one diagnostic, but it must not generate C for a program that has any error.

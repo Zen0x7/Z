@@ -5,7 +5,7 @@ Focus:
 - Every "Generated C" section or emitted-C snippet must be useful to a reader.
 - No compiler-generated symbol such as zlang_gen_literal_0, zlang_gen_read_3, app_local_*, zlang_gen_foreach_* may appear without explaining what source construct it comes from or showing the declaration that gives it meaning.
 - Do not mix @std/io write wrappers into another function's contract. If a snippet includes write_*, explain that it belongs to the example, not to the documented function.
-- Exact C snippets must match zc output or the committed golden C. If shortened, say it is an excerpt.
+- Exact C snippets must match zlang output or the committed golden C. If shortened, say it is an excerpt.
 - Registry signatures, C symbols and activation macros must match compiler/src/stdlib.c.
 - Do not invent APIs. Do not document WIP features.
 - Keep prose concrete and active. No marketing language.

@@ -8,7 +8,7 @@ it. When it disagrees with the site, the site wins until this file is updated.
 
 ## Contract summary
 
-Zlang is a source-to-source language. `zc` emits C99 that calls the header-only `zlang_*` runtime;
+Zlang is a source-to-source language. `zlang` emits C99 that calls the header-only `zlang_*` runtime;
 a native C toolchain produces the executable. There is no VM, bytecode, runtime type metadata,
 garbage collector or hidden heap allocator. Names, types, capacities and storage locations are
 resolved by the compiler.
@@ -186,7 +186,7 @@ extern function abs(clone int32 value): int32 from "stdlib.h";
 
 The call lowers directly to the named C function. A bare header name emits an angle-bracket
 include; a header containing a path separator emits a quoted include. Project headers and C
-sources are declared in `z.yaml` under `native:` and referenced with `@native/<alias>`; zc adds the
+sources are declared in `zlang.yaml` under `native:` and referenced with `@native/<alias>`; zlang adds the
 configured include dirs and links the sources of used aliases. Native entries may also declare
 libraries and link flags. Header and source paths must exist inside the module root, and repeated
 native flags are emitted once. Extern declarations have no Zlang body, no variadics, no function

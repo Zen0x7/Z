@@ -4,49 +4,42 @@ target_link_libraries(zlang_driver PRIVATE zlang::compiler_core)
 target_compile_definitions(
     zlang_driver PRIVATE ZLANG_RUNTIME_INCLUDE_DIR="${CMAKE_SOURCE_DIR}/include")
 
-# Compatibility alias: the public driver is `zlang`; `zc` remains installed for existing scripts.
-add_executable(zc main.c modules.c)
-set_target_properties(zc PROPERTIES OUTPUT_NAME zc)
-target_link_libraries(zc PRIVATE zlang::compiler_core)
-target_compile_definitions(
-    zc PRIVATE ZLANG_RUNTIME_INCLUDE_DIR="${CMAKE_SOURCE_DIR}/include")
-
-install(TARGETS zlang_driver zc RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS zlang_driver RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 if(ZLANG_BUILD_TESTS)
-    configure_file(tests/emit_c.z ${CMAKE_CURRENT_BINARY_DIR}/emit_c.z COPYONLY)
-    configure_file(tests/invalid_diagnostic.z
-                   ${CMAKE_CURRENT_BINARY_DIR}/invalid_diagnostic.z COPYONLY)
-    configure_file(tests/compiles.z ${CMAKE_CURRENT_BINARY_DIR}/compiles.z COPYONLY)
-    configure_file(tests/comments.z ${CMAKE_CURRENT_BINARY_DIR}/comments.z COPYONLY)
-    configure_file(tests/user_types.z ${CMAKE_CURRENT_BINARY_DIR}/user_types.z COPYONLY)
-    configure_file(tests/multidimensional.z ${CMAKE_CURRENT_BINARY_DIR}/multidimensional.z COPYONLY)
-    configure_file(tests/forward_calls.z ${CMAKE_CURRENT_BINARY_DIR}/forward_calls.z COPYONLY)
-    configure_file(tests/tto.z ${CMAKE_CURRENT_BINARY_DIR}/tto.z COPYONLY)
-    configure_file(tests/stateful_calls.z ${CMAKE_CURRENT_BINARY_DIR}/stateful_calls.z COPYONLY)
-    configure_file(tests/program_options.z ${CMAKE_CURRENT_BINARY_DIR}/program_options.z COPYONLY)
-    configure_file(tests/capabilities.z ${CMAKE_CURRENT_BINARY_DIR}/capabilities.z COPYONLY)
-    configure_file(tests/jump.z ${CMAKE_CURRENT_BINARY_DIR}/jump.z COPYONLY)
-    configure_file(tests/switch.z ${CMAKE_CURRENT_BINARY_DIR}/switch.z COPYONLY)
-    configure_file(tests/match.z ${CMAKE_CURRENT_BINARY_DIR}/match.z COPYONLY)
-    configure_file(tests/ternary.z ${CMAKE_CURRENT_BINARY_DIR}/ternary.z COPYONLY)
-    configure_file(tests/bitwise.z ${CMAKE_CURRENT_BINARY_DIR}/bitwise.z COPYONLY)
-    configure_file(tests/do_while.z ${CMAKE_CURRENT_BINARY_DIR}/do_while.z COPYONLY)
-    configure_file(tests/range.z ${CMAKE_CURRENT_BINARY_DIR}/range.z COPYONLY)
-    configure_file(tests/labeled_loops.z ${CMAKE_CURRENT_BINARY_DIR}/labeled_loops.z COPYONLY)
-    configure_file(tests/interfaces.z ${CMAKE_CURRENT_BINARY_DIR}/interfaces.z COPYONLY)
-    configure_file(tests/user_result.z ${CMAKE_CURRENT_BINARY_DIR}/user_result.z COPYONLY)
-    configure_file(tests/self_edges.z ${CMAKE_CURRENT_BINARY_DIR}/self_edges.z COPYONLY)
-    configure_file(tests/auto.z ${CMAKE_CURRENT_BINARY_DIR}/auto.z COPYONLY)
-    configure_file(tests/constraints.z ${CMAKE_CURRENT_BINARY_DIR}/constraints.z COPYONLY)
-    configure_file(tests/views.z ${CMAKE_CURRENT_BINARY_DIR}/views.z COPYONLY)
-    configure_file(tests/extern.z ${CMAKE_CURRENT_BINARY_DIR}/extern.z COPYONLY)
-    configure_file(tests/extern_struct.z ${CMAKE_CURRENT_BINARY_DIR}/extern_struct.z COPYONLY)
+    configure_file(tests/emit_c.zlang ${CMAKE_CURRENT_BINARY_DIR}/emit_c.zlang COPYONLY)
+    configure_file(tests/invalid_diagnostic.zlang
+                   ${CMAKE_CURRENT_BINARY_DIR}/invalid_diagnostic.zlang COPYONLY)
+    configure_file(tests/compiles.zlang ${CMAKE_CURRENT_BINARY_DIR}/compiles.zlang COPYONLY)
+    configure_file(tests/comments.zlang ${CMAKE_CURRENT_BINARY_DIR}/comments.zlang COPYONLY)
+    configure_file(tests/user_types.zlang ${CMAKE_CURRENT_BINARY_DIR}/user_types.zlang COPYONLY)
+    configure_file(tests/multidimensional.zlang ${CMAKE_CURRENT_BINARY_DIR}/multidimensional.zlang COPYONLY)
+    configure_file(tests/forward_calls.zlang ${CMAKE_CURRENT_BINARY_DIR}/forward_calls.zlang COPYONLY)
+    configure_file(tests/tto.zlang ${CMAKE_CURRENT_BINARY_DIR}/tto.zlang COPYONLY)
+    configure_file(tests/stateful_calls.zlang ${CMAKE_CURRENT_BINARY_DIR}/stateful_calls.zlang COPYONLY)
+    configure_file(tests/program_options.zlang ${CMAKE_CURRENT_BINARY_DIR}/program_options.zlang COPYONLY)
+    configure_file(tests/capabilities.zlang ${CMAKE_CURRENT_BINARY_DIR}/capabilities.zlang COPYONLY)
+    configure_file(tests/jump.zlang ${CMAKE_CURRENT_BINARY_DIR}/jump.zlang COPYONLY)
+    configure_file(tests/switch.zlang ${CMAKE_CURRENT_BINARY_DIR}/switch.zlang COPYONLY)
+    configure_file(tests/match.zlang ${CMAKE_CURRENT_BINARY_DIR}/match.zlang COPYONLY)
+    configure_file(tests/ternary.zlang ${CMAKE_CURRENT_BINARY_DIR}/ternary.zlang COPYONLY)
+    configure_file(tests/bitwise.zlang ${CMAKE_CURRENT_BINARY_DIR}/bitwise.zlang COPYONLY)
+    configure_file(tests/do_while.zlang ${CMAKE_CURRENT_BINARY_DIR}/do_while.zlang COPYONLY)
+    configure_file(tests/range.zlang ${CMAKE_CURRENT_BINARY_DIR}/range.zlang COPYONLY)
+    configure_file(tests/labeled_loops.zlang ${CMAKE_CURRENT_BINARY_DIR}/labeled_loops.zlang COPYONLY)
+    configure_file(tests/interfaces.zlang ${CMAKE_CURRENT_BINARY_DIR}/interfaces.zlang COPYONLY)
+    configure_file(tests/user_result.zlang ${CMAKE_CURRENT_BINARY_DIR}/user_result.zlang COPYONLY)
+    configure_file(tests/self_edges.zlang ${CMAKE_CURRENT_BINARY_DIR}/self_edges.zlang COPYONLY)
+    configure_file(tests/auto.zlang ${CMAKE_CURRENT_BINARY_DIR}/auto.zlang COPYONLY)
+    configure_file(tests/constraints.zlang ${CMAKE_CURRENT_BINARY_DIR}/constraints.zlang COPYONLY)
+    configure_file(tests/views.zlang ${CMAKE_CURRENT_BINARY_DIR}/views.zlang COPYONLY)
+    configure_file(tests/extern.zlang ${CMAKE_CURRENT_BINARY_DIR}/extern.zlang COPYONLY)
+    configure_file(tests/extern_struct.zlang ${CMAKE_CURRENT_BINARY_DIR}/extern_struct.zlang COPYONLY)
     configure_file(tests/extern_struct.h ${CMAKE_CURRENT_BINARY_DIR}/extern_struct.h COPYONLY)
-    configure_file(tests/variant_exhaustive.z ${CMAKE_CURRENT_BINARY_DIR}/variant_exhaustive.z COPYONLY)
+    configure_file(tests/variant_exhaustive.zlang ${CMAKE_CURRENT_BINARY_DIR}/variant_exhaustive.zlang COPYONLY)
 
     add_test(NAME zlang.cli.emit_c
-             COMMAND $<TARGET_FILE:zc> ${CMAKE_CURRENT_BINARY_DIR}/emit_c.z --emit-c)
+             COMMAND $<TARGET_FILE:zlang_driver> ${CMAKE_CURRENT_BINARY_DIR}/emit_c.zlang --emit-c)
     add_test(NAME zlang.cli.emit_c.output
              COMMAND ${CMAKE_COMMAND}
                      -DEXPECTED_FILE=${CMAKE_CURRENT_BINARY_DIR}/emit_c.c
@@ -81,13 +74,13 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.diagnostic_format
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/invalid_diagnostic.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/invalid_diagnostic.zlang
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_diagnostic_format.cmake)
     set_tests_properties(zlang.cli.diagnostic_format PROPERTIES LABELS module:cli)
 
     add_test(NAME zlang.cli.disable_comments
-             COMMAND $<TARGET_FILE:zc> ${CMAKE_CURRENT_BINARY_DIR}/comments.z
+             COMMAND $<TARGET_FILE:zlang_driver> ${CMAKE_CURRENT_BINARY_DIR}/comments.zlang
                      --emit-c --disable-comments)
     add_test(NAME zlang.cli.disable_comments.output
              COMMAND ${CMAKE_COMMAND}
@@ -99,8 +92,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_generated_c
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/compiles.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/compiles.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -111,8 +104,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_extern
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/extern.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/extern.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -123,8 +116,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_extern_struct
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/extern_struct.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/extern_struct.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -135,8 +128,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_variant_exhaustive
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/variant_exhaustive.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/variant_exhaustive.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -147,8 +140,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_views
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/views.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/views.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -159,8 +152,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_constraints
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/constraints.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/constraints.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -171,8 +164,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_auto
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/auto.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/auto.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -183,8 +176,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_self_edges
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/self_edges.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/self_edges.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -195,8 +188,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_user_result
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/user_result.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/user_result.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -207,8 +200,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_interfaces
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/interfaces.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/interfaces.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -219,8 +212,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_labeled_loops
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/labeled_loops.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/labeled_loops.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -231,8 +224,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_range
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/range.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/range.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -243,8 +236,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_do_while
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/do_while.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/do_while.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -255,8 +248,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_bitwise
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/bitwise.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/bitwise.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -267,8 +260,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_ternary
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/ternary.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/ternary.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -279,8 +272,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_match
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/match.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/match.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -291,8 +284,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_switch
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/switch.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/switch.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -303,8 +296,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_jump
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/jump.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/jump.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -315,8 +308,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_capabilities
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/capabilities.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/capabilities.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -328,8 +321,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_user_types
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/user_types.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/user_types.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -340,8 +333,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_multidimensional
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/multidimensional.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/multidimensional.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -352,8 +345,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_forward_calls
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/forward_calls.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/forward_calls.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -364,8 +357,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.tto
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/tto.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/tto.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -376,8 +369,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.compiles_stateful_calls
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/stateful_calls.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/stateful_calls.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
@@ -388,8 +381,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.native
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project/main.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project/main.zlang
                      -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project/expected.txt
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/native_project
                      -DC_COMPILER=${CMAKE_C_COMPILER}
@@ -400,8 +393,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.modules
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/modules_project/main.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/modules_project/main.zlang
                      -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/modules_project/expected.txt
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/modules_project
                      -DC_COMPILER=${CMAKE_C_COMPILER}
@@ -418,8 +411,8 @@ if(ZLANG_BUILD_TESTS)
         endif()
         add_test(NAME zlang.cli.${_case}
                  COMMAND ${CMAKE_COMMAND}
-                         -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/${_case}_project/main.z
+                         -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/${_case}_project/main.zlang
                          -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/${_case}_project
                          -DC_COMPILER=${CMAKE_C_COMPILER}
                          -DMESSAGE=${_message}
@@ -430,8 +423,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.io_read
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/io_read.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/io_read.zlang
                      -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/tests/io_read.input.txt
                      -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/io_read.expected.txt
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/io_read
@@ -442,8 +435,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.legacy_std_import
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/legacy_std_import.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/legacy_std_import.zlang
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/legacy_std_import
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DMESSAGE=cannot resolve module import
@@ -453,8 +446,8 @@ if(ZLANG_BUILD_TESTS)
 
     add_test(NAME zlang.cli.program_options
              COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zc>
-                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/program_options.z
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/program_options.zlang
                      -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/program_options.expected.txt
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/program_options
                      -DC_COMPILER=${CMAKE_C_COMPILER}

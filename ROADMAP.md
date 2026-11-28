@@ -74,7 +74,7 @@ implement interfaces and use traits.
 The playground builds Zlang entirely in the browser:
 
 ```text
-.z source → zc.wasm → C → clang.wasm → object → lld.wasm → .wasm → WASI host
+.zlang source → zc.wasm → C → clang.wasm → object → lld.wasm → .wasm → WASI host
 ```
 
 Build scripts in `tools/wasm/` produce artifacts from pinned upstream LLVM, Emscripten and wasi-sdk
@@ -127,7 +127,7 @@ a used trait, and that every trait requirement is satisfied by an implemented in
 - Generic interface constraints with `T implements { Interface, ... }` — delivered.
 - `view<T>` with `to_view(source, offset, count)` — delivered.
 - Duplicate `switch` cases, duplicate `match` patterns, function-scoped jump labels — delivered.
-- `extern function` with explicit modes, a header, quoted local includes and `z.yaml native`
+- `extern function` with explicit modes, a header, quoted local includes and `zlang.yaml native`
   include dirs, sources, libraries, link flags, path validation and flag deduplication — delivered.
 
 ## 0.41 tagged variants

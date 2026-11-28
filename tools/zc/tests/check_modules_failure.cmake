@@ -7,11 +7,11 @@ set(_executable "${WORK_DIR}/${_stem}${EXECUTABLE_SUFFIX}")
 file(MAKE_DIRECTORY "${WORK_DIR}")
 file(COPY "${_project_dir}/" DESTINATION "${WORK_DIR}")
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" "${_stem}.z"
+    COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" "${_stem}.zlang"
     WORKING_DIRECTORY "${WORK_DIR}"
     RESULT_VARIABLE _compile OUTPUT_VARIABLE _compile_output ERROR_VARIABLE _error)
 if(_compile EQUAL 0)
-    message(FATAL_ERROR "zc unexpectedly succeeded")
+    message(FATAL_ERROR "zlang unexpectedly succeeded")
 endif()
 string(FIND "${_error}${_compile_output}" "${MESSAGE}" _position)
 if(_position LESS 0)

@@ -176,6 +176,8 @@ typedef struct zlang_emitter_t {
     bool in_function_;
     bool in_move_declaration_;
     bool has_explicit_main_;
+    char heap_locals_[64][ZLANG_EMITTED_NAME_CAPACITY];
+    size_t heap_local_count_;
     const zlang_program_t *program_;
     const zlang_ast_statement_t *current_struct_;
     const char *current_return_type_;

@@ -63,7 +63,9 @@ Every variable declaration states its storage explicitly. `auto` infers only the
 - `static("name")` emits a slot in a named, homogeneous static container shared across the final
   program. Different exact types or extents need different container names.
 - `concurrent static` and `concurrent static("name")` emit per-thread storage where the target supports TLS.
-- `heap` is reserved for the explicit ownership feature and is not accepted yet.
+- `heap` emits a handle to runtime-owned storage. Scalar heap declarations are supported; arrays,
+  strings, structs and variants remain unsupported in this first pass. The compiler releases the
+  handle on every normal exit path unless ownership is explicitly transferred.
 
 Arrays keep their extents in generated macros and use typed getters and setters for checked access. Only referenced helpers are emitted.
 

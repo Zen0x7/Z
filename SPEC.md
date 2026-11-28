@@ -47,14 +47,15 @@ signed minimum negation and zero-capacity failures trap. Floating arithmetic fol
 Strings are borrowed views. Variable concatenation requires `string[N]` storage and traps on
 capacity overflow. Arrays have fixed capacity, bounds-checked index access, no logical length and
 no append. Variable declarations state storage explicitly: `stack`, `static`, `static("name")`,
-`thread static` or `thread static("name")`.
+`concurrent static` or `concurrent static("name")`.
 
 Structs, enums, interfaces, traits and `use` are compile-time constructs. A struct implements named
 interfaces and uses traits. Inside a non-static method, `self` names the implicit receiver; fields are
 also available without a receiver. Compound assignment accepts scalar identifiers, fields, `self.field`
 and one-dimensional array elements with the same checked arithmetic as plain variables. Single
-inheritance emits internal vtables and type tags; trait calls are direct calls. No dynamic allocation
-is introduced.
+inheritance emits internal vtables and type tags; trait calls are direct calls. Scalar `heap` declarations allocate through the project replaceable acquire hook and release
+through the matching hook on normal exit paths. Heap arrays, strings and aggregates are not
+yet accepted.
 
 ## Generics
 

@@ -12,7 +12,16 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifndef ZLANG_ALLOCATE
+#define ZLANG_ALLOCATE(size) malloc(size)
+#endif
+
+#ifndef ZLANG_RELEASE
+#define ZLANG_RELEASE(pointer) free(pointer)
+#endif
 
 #define ZLANG_STRING_ASSIGN(base, field, value, capacity)                                          \
     ((base).field##_ = zlang_string_clone((value), (base).field##_storage_, (capacity)))
@@ -40,6 +49,22 @@
  * Generated code never formats an error string at runtime. Errors are reported as fixed numeric
  * trap codes declared in SPEC.md.
  */
+/** @brief Allocate heap storage through the replaceable project hook. */
+ZLANG_STATIC_INLINE void *zlang_heap_allocate(const size_t size) {
+    void *const _pointer_k = ZLANG_ALLOCATE(size);
+    if (_pointer_k == NULL) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+    }
+    return _pointer_k;
+}
+
+/** @brief Release heap storage through the replaceable project hook. */
+ZLANG_STATIC_INLINE void zlang_heap_release(void *const pointer) {
+    if (pointer != NULL) {
+        ZLANG_RELEASE(pointer);
+    }
+}
+
 /**
  * @brief Write the exact declared byte count of a string to a stream.
  * @param stream Destination stream.

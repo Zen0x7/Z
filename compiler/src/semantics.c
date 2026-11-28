@@ -2251,6 +2251,20 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         break;
     }
     case zlang_statement_declaration_: {
+        if (statement->storage_ == zlang_storage_kind_heap_) {
+            if (context->current_function_ == NULL) {
+                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                         "heap storage is valid only inside a function");
+                break;
+            }
+            if (strcmp(statement->type_name_, "string") == 0 ||
+                zlang_find_struct(context->program_, statement->type_name_) != NULL ||
+                zlang_find_variant(context->program_, statement->type_name_) != NULL) {
+                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                         "heap aggregates are not implemented");
+                break;
+            }
+        }
         if (statement->is_move_expression_) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
                                      "move requires heap storage or a value return");
@@ -2320,6 +2334,11 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         break;
     }
     case zlang_statement_array_declaration_: {
+        if (statement->storage_ == zlang_storage_kind_heap_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                     "heap arrays are not implemented");
+            break;
+        }
         if (statement->is_move_expression_) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
                                      "move requires heap storage or a value return");

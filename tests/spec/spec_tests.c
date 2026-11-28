@@ -2755,6 +2755,46 @@ static void keeps_value_return_move_for_stack(zlang_test_context_t *const contex
                 strstr(_session.output_, "(*app_return) = app_fn_box_construct(7)") != NULL);
 }
 
+static void emits_heap_scalar_allocation_and_release(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function sum(): clone int32 {\n"
+                                  "    heap int32 a = 7;\n"
+                                  "    a = 9;\n"
+                                  "    return a;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "int32_t *app_local_a") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_allocate(sizeof(int32_t))") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_local_a) = 7") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_local_a) = 9") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_release(app_local_a)") != NULL);
+}
+
+static void rejects_heap_array(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function f(): clone int32 {\n"
+                                  "    heap array[2] int32 values;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+}
+
+static void rejects_heap_string(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function f(): clone int32 {\n"
+                                  "    heap string[8] value = \"abc\";\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

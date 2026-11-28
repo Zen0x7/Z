@@ -1911,8 +1911,8 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
                                  "declaration requires explicit stack, static or heap storage");
         return false;
     }
-    if (_storage_k == zlang_storage_kind_heap_) {
-        zlang_parser_unsupported(parser, "heap storage is not implemented");
+    if (_storage_k == zlang_storage_kind_heap_ && parser->parsing_struct_field_) {
+        zlang_parser_unsupported(parser, "heap fields are not implemented");
         return false;
     }
     if (zlang_parser_current(parser)->kind_ == zlang_token_equal_) {

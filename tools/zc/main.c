@@ -50,6 +50,8 @@
 #define ZLANG_EXECUTABLE_SUFFIX ""
 #endif
 
+static bool zlang_cli_path_join(const char *root, const char *name, char *output, size_t capacity);
+
 static void zlang_cli_usage(void) {
     (void)fprintf(stderr, "usage: zlang <source.zlang> [--emit-c] [--disable-comments] [--tto] "
                           "[--timing] [--dump]\n"
@@ -316,6 +318,13 @@ static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
     size_t _command_length_k = 0U;
     _command[0] = '\0';
     const bool _msvc_k = zlang_cli_compiler_uses_msvc_style(_compiler_k);
+    char _native_include_k[ZLANG_CLI_PATH_CAPACITY];
+    char _native_quoted_k[ZLANG_CLI_PATH_CAPACITY + 2U];
+    if (!zlang_cli_path_join(modules->root_, "native", _native_include_k,
+                             sizeof(_native_include_k)) ||
+        !zlang_cli_quote(_native_include_k, _native_quoted_k, sizeof(_native_quoted_k))) {
+        return false;
+    }
     bool _built_k = zlang_cli_append(_command, sizeof(_command), &_command_length_k, _compiler_arg);
     if (_msvc_k) {
         _built_k =
@@ -323,7 +332,9 @@ static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, " /nologo /I \"") &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k,
                              ZLANG_RUNTIME_INCLUDE_DIR) &&
-            zlang_cli_append(_command, sizeof(_command), &_command_length_k, "\" /Fe") &&
+            zlang_cli_append(_command, sizeof(_command), &_command_length_k, "\" /I ") &&
+            zlang_cli_append(_command, sizeof(_command), &_command_length_k, _native_quoted_k) &&
+            zlang_cli_append(_command, sizeof(_command), &_command_length_k, " /Fe") &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, _executable_arg) &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, " ") &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, _c_arg);
@@ -334,7 +345,9 @@ static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
                              " -std=c99 -O2 -I \"") &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k,
                              ZLANG_RUNTIME_INCLUDE_DIR) &&
-            zlang_cli_append(_command, sizeof(_command), &_command_length_k, "\" ") &&
+            zlang_cli_append(_command, sizeof(_command), &_command_length_k, "\" -I ") &&
+            zlang_cli_append(_command, sizeof(_command), &_command_length_k, _native_quoted_k) &&
+            zlang_cli_append(_command, sizeof(_command), &_command_length_k, " ") &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, _c_arg) &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, " -o ") &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, _executable_arg);
@@ -420,7 +433,10 @@ static bool zlang_cli_init(const char *root) {
     static const char runtime_k[] =
         "#ifndef ZLANG_PROJECT_NATIVE_ZLANG_RUNTIME_H\n"
         "#define ZLANG_PROJECT_NATIVE_ZLANG_RUNTIME_H\n\n"
-        "/* Project-local alias for the runtime shipped with the Zlang toolchain. */\n"
+        "/* Project-local allocator wiring for the Zlang runtime. */\n"
+        "#include \"../app/bootstrap.h\"\n\n"
+        "#define ZLANG_ALLOCATE(size) zlang_project_acquire(size)\n"
+        "#define ZLANG_RELEASE(pointer) zlang_project_release(pointer)\n\n"
         "#include <zlang/runtime/runtime.h>\n\n"
         "#endif\n";
     static const char bootstrap_header_k[] = "#ifndef ZLANG_PROJECT_BOOTSTRAP_H\n"

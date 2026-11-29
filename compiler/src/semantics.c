@@ -3431,6 +3431,67 @@ static bool zlang_validate_jumps(const zlang_program_t *program, zlang_diagnosti
     return _result_k;
 }
 
+static const zlang_ast_statement_t *zlang_enclosing_loop(const zlang_program_t *program,
+                                                         size_t index) {
+    for (size_t _candidate = 0U; _candidate < program->statement_count_; ++_candidate) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_candidate];
+        const bool _is_loop_k = _statement_k->kind_ == zlang_statement_while_ ||
+                                _statement_k->kind_ == zlang_statement_do_while_ ||
+                                _statement_k->kind_ == zlang_statement_for_ ||
+                                _statement_k->kind_ == zlang_statement_foreach_ ||
+                                _statement_k->kind_ == zlang_statement_repeat_;
+        if (!_is_loop_k || index <= _candidate ||
+            index >= _statement_k->body_start_ + _statement_k->body_count_) {
+            continue;
+        }
+        return _statement_k;
+    }
+    return NULL;
+}
+
+static bool zlang_validate_heap_control_flow(const zlang_program_t *program,
+                                             zlang_diagnostics_t *diagnostics) {
+    bool _result_k = true;
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        size_t _target_k = ZLANG_NO_STATEMENT;
+        if (_statement_k->kind_ == zlang_statement_jump_ ||
+            ((_statement_k->kind_ == zlang_statement_break_ ||
+              _statement_k->kind_ == zlang_statement_continue_) &&
+             _statement_k->name_ != NULL)) {
+            const zlang_ast_statement_t *const _label_k =
+                zlang_find_label(program, _statement_k->name_);
+            if (_label_k != NULL) {
+                _target_k = (size_t)(_label_k - program->statements_);
+            }
+        } else if (_statement_k->kind_ == zlang_statement_continue_ &&
+                   _statement_k->name_ == NULL) {
+            const zlang_ast_statement_t *const _loop_k = zlang_enclosing_loop(program, _index);
+            if (_loop_k != NULL) {
+                _target_k = _loop_k->body_start_;
+            }
+        }
+        if (_target_k == ZLANG_NO_STATEMENT || _target_k >= _index) {
+            continue;
+        }
+        for (size_t _owner = _target_k; _owner < _index; ++_owner) {
+            const zlang_ast_statement_t *const _owner_k = &program->statements_[_owner];
+            const bool _is_heap_k = (_owner_k->kind_ == zlang_statement_declaration_ ||
+                                     _owner_k->kind_ == zlang_statement_array_declaration_) &&
+                                    _owner_k->storage_ == zlang_storage_kind_heap_;
+            if (!_is_heap_k) {
+                continue;
+            }
+            (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW,
+                                        _statement_k->line_, _statement_k->column_,
+                                        "control flow re-enters heap storage lifetime");
+            _result_k = false;
+            break;
+        }
+    }
+    return _result_k;
+}
+
 static bool zlang_function_uses_shared_static(const zlang_program_t *program,
                                               const zlang_ast_statement_t *function) {
     if (function == NULL || program == NULL) {
@@ -3529,6 +3590,7 @@ bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *c
     context->program_ = program;
     if (!zlang_register_imports(program, context) ||
         !zlang_validate_jumps(program, context->diagnostics_) ||
+        !zlang_validate_heap_control_flow(program, context->diagnostics_) ||
         !zlang_validate_generic_applications(context) ||
         !zlang_validate_inferred_shapes(program, context->diagnostics_)) {
         return false;

@@ -49,6 +49,7 @@ file:line:column: error[ZLANGxxxx]: message
 | `ZLANG3008` | view escape |
 | `ZLANG3009` | shared static nesting warning |
 | `ZLANG3010` | illegal move |
+| `ZLANG3011` | heap control-flow lifetime violation |
 
 Legacy postfix array declarations and reserved identifiers use `ZLANG1004`. Invalid generic applications, duplicate type parameters and exhausted generic capacity are reported through the syntax, type and resource classes.
 

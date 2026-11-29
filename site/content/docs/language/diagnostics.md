@@ -51,6 +51,7 @@ Each line gives a file, line, column and code. `zlang` can print more than one d
 | `ZLANG3008` | View escape |
 | `ZLANG3009` | Shared static nesting (warning) |
 | `ZLANG3010` | Illegal move |
+| `ZLANG3011` | Heap control-flow lifetime violation |
 
 Warnings use the `warning` prefix and do not stop compilation.
 

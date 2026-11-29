@@ -2999,6 +2999,19 @@ static void rejects_double_move_argument(zlang_test_context_t *const context) {
                 zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE));
 }
 
+static void rejects_jump_reentering_heap_lifetime(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function loop(): clone int32 {\n"
+                                  "start:\n"
+                                  "    heap int32 x = 1;\n"
+                                  "    jump start;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

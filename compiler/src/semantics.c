@@ -429,7 +429,8 @@ static bool zlang_is_builtin_type(const char *name) {
                             strcmp(name, "int64") == 0 || strcmp(name, "uint64") == 0 ||
                             strcmp(name, "float") == 0 || strcmp(name, "double") == 0 ||
                             strcmp(name, "boolean") == 0 || strcmp(name, "string") == 0 ||
-                            strcmp(name, "arguments") == 0 || zlang_std_is_native_type(name));
+                            strcmp(name, "arguments") == 0 || zlang_std_is_native_type(name) ||
+                            strcmp(name, "mutex") == 0 || strncmp(name, "atomic_", 7U) == 0);
 }
 
 static bool zlang_is_numeric_type(const char *name);
@@ -1702,6 +1703,36 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             _struct_name_k = _expression_k->base_name_;
             _static_k = true;
         }
+        if (_struct_name_k != NULL && strncmp(_struct_name_k, "atomic_", 7U) == 0) {
+            const bool _load_k = strcmp(_expression_k->name_, "load") == 0;
+            const bool _exchange_k = strcmp(_expression_k->name_, "exchange") == 0;
+            const bool _store_k = strcmp(_expression_k->name_, "store") == 0;
+            const bool _compare_k = strcmp(_expression_k->name_, "compare_exchange") == 0;
+            size_t _expected_k = 0U;
+            if (_compare_k) {
+                _expected_k = 3U;
+            } else if (_load_k) {
+                _expected_k = 1U;
+            } else if (_store_k || _exchange_k) {
+                _expected_k = 2U;
+            }
+            if (_expected_k == 0U || _expression_k->argument_count_ != _expected_k) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
+                                              statement, "atomic method is not declared");
+                return NULL;
+            }
+            size_t _value_count_k = 0U;
+            if (_compare_k) {
+                _value_count_k = 2U;
+            } else if (_store_k || _exchange_k) {
+                _value_count_k = 1U;
+            }
+            for (size_t _argument = 0U; _argument < _value_count_k; ++_argument) {
+                (void)zlang_analyze_expression(context, _expression_k->argument_indices_[_argument],
+                                               statement);
+            }
+            return _load_k || _exchange_k ? &_struct_name_k[7U] : "boolean";
+        }
         const zlang_std_result_t *const _native_result_k =
             _struct_name_k != NULL ? zlang_std_find_result(_struct_name_k) : NULL;
         const char *const _generic_payload_k =
@@ -1973,6 +2004,26 @@ static bool zlang_statement_in_method(const zlang_program_t *program,
 }
 
 static bool zlang_analyze_body(zlang_semantic_context_t *context, size_t start, size_t count);
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_body_has_escape(const zlang_program_t *program, size_t start, size_t count,
+                                  uint32_t depth) {
+    if (program == NULL || depth > 8U) {
+        return false;
+    }
+    const size_t _end_k = start + count;
+    for (size_t _index = start; _index < _end_k && _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->kind_ == zlang_statement_return_ ||
+            _statement_k->kind_ == zlang_statement_jump_ ||
+            zlang_body_has_escape(program, _statement_k->body_start_, _statement_k->body_count_,
+                                  depth + 1U) ||
+            zlang_body_has_escape(program, _statement_k->else_start_, _statement_k->else_count_,
+                                  depth + 1U)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 static bool
 // NOLINTNEXTLINE(misc-no-recursion)
@@ -2693,6 +2744,26 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         _result_k = zlang_analyze_body(context, statement->body_start_, statement->body_count_) &&
                     _result_k;
         --context->loop_depth_;
+        break;
+    }
+    case zlang_statement_synchronized_: {
+        const char *const _mutex_k =
+            zlang_analyze_expression(context, statement->expression_, statement);
+        if (!zlang_type_matches("mutex", _mutex_k)) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, statement,
+                                     "synchronized requires a mutex");
+        }
+        if (zlang_body_has_escape(context->program_, statement->body_start_, statement->body_count_,
+                                  0U)) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                     "return and jump are not allowed inside synchronized");
+        }
+        const size_t _scope_start_k = context->symbol_count_;
+        ++context->scope_depth_;
+        _result_k = zlang_analyze_body(context, statement->body_start_, statement->body_count_) &&
+                    _result_k;
+        context->symbol_count_ = _scope_start_k;
+        --context->scope_depth_;
         break;
     }
     case zlang_statement_do_while_: {

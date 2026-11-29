@@ -38,7 +38,7 @@ Imports add their activation macros before these includes.
 | `array[N] T` | generated typedef with a `ZLANG_*_CAPACITY` macro |
 | `struct S` | generated C struct typedef |
 | `enum E` | generated named constants |
-| generic application | one concrete C99 type or function per application |
+| generic application | one concrete C11 type or function per application |
 | `result_type<T, status_code>` with user `T` | generated `app_result_<T>_status_t` typedef |
 
 ## Construct mapping

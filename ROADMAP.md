@@ -1,6 +1,6 @@
 # Zlang roadmap
 
-Current version: **0.39**
+Current version: **0.43**
 
 This file is a compact record of delivered language levels, locked decisions and remaining work. The
 published specification at <https://z.iantorres.cl/docs/specification> is normative. Detailed design
@@ -140,7 +140,7 @@ a used trait, and that every trait requirement is satisfied by an implemented in
 
 ## Remaining work
 
-Four follow-ups remain after 0.39:
+Historical follow-ups after 0.39:
 
 1. ~~**User payload dumps.** Extend `dump()` to user-defined `T` only when `T` implements
    `function dump(): string`. Native payloads keep their current bounded canonical representation.~~
@@ -149,8 +149,7 @@ Four follow-ups remain after 0.39:
    pages fully in line with 0.39 syntax, interfaces and result capabilities.~~ Delivered.
 3. ~~**0.39 hardening.** Validate switch case types against the selector, finish match arm rules,
    check jump/label scope, and verify that labeled break/continue target an enclosing loop.~~ Delivered.
-4. **Publish the local history.** Push the pending 0.38/0.39/0.40 commits only when the user
-   authorizes it.
+4. **Publish the local history.** Push only when the user authorizes it.
 
 Standing constraints:
 
@@ -181,3 +180,11 @@ removed after their decisions landed or were superseded by the site specificatio
 - Path-safe release ordering, moved-source nulling and heap control-flow diagnostics.
 - Golden example `examples/features/heap`.
 
+
+## 0.43 bridge, concurrency and owning slots
+
+- Quoted `from` clauses and the `libraries` bridge in `zlang.yaml`; no `extern` or `bridge` keyword. — delivered.
+- `thread_local` storage replaces `concurrent`; heap in thread-local storage is rejected. — delivered.
+- C11 baseline with `atomic_int32`, `atomic_uint32`, `atomic_int64`, `atomic_uint64`,
+  explicit memory orders and `synchronized(mutex)`. — delivered.
+- Nested ranks for owning array slots with row-major flattening and recursive release. — delivered.

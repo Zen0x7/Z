@@ -253,7 +253,7 @@ export const zlangLanguage: LanguageRegistration = {
         },
         {
           name: 'keyword.control.zlang',
-          match: String.raw`\b(auto|interface|implements|use|uses|requires|variant)\b`,
+          match: String.raw`\b(auto|interface|implements|use|uses|requires|variant|synchronized)\b`,
         },
       ],
     },
@@ -261,7 +261,7 @@ export const zlangLanguage: LanguageRegistration = {
       patterns: [
         {
           name: 'storage.modifier.zlang',
-          match: String.raw`\b(const|clone|reference|static|stack|heap|thread|move)\b`,
+          match: String.raw`\b(const|clone|reference|static|stack|heap|thread_local|move)\b`,
         },
       ],
     },

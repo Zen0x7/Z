@@ -1003,6 +1003,21 @@ const char *zlang_std_native_c_type(const char *name) {
     if (name != NULL && strcmp(name, "stream") == 0) {
         return "zlang_stream_t";
     }
+    if (name != NULL && strcmp(name, "mutex") == 0) {
+        return "zlang_mutex_t";
+    }
+    if (name != NULL && strcmp(name, "atomic_int32") == 0) {
+        return "zlang_atomic_int32_t";
+    }
+    if (name != NULL && strcmp(name, "atomic_uint32") == 0) {
+        return "zlang_atomic_uint32_t";
+    }
+    if (name != NULL && strcmp(name, "atomic_int64") == 0) {
+        return "zlang_atomic_int64_t";
+    }
+    if (name != NULL && strcmp(name, "atomic_uint64") == 0) {
+        return "zlang_atomic_uint64_t";
+    }
     return NULL;
 }
 

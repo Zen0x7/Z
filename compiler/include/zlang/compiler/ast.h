@@ -164,7 +164,8 @@ typedef enum zlang_statement_kind_t {
     zlang_statement_default_,
     zlang_statement_do_while_,
     zlang_statement_variant_,
-    zlang_statement_variant_constructor_
+    zlang_statement_variant_constructor_,
+    zlang_statement_synchronized_
 } zlang_statement_kind_t;
 
 typedef struct zlang_parameter_t {

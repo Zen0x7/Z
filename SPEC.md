@@ -47,7 +47,8 @@ signed minimum negation and zero-capacity failures trap. Floating arithmetic fol
 Strings are borrowed views. Variable concatenation requires `string[N]` storage and traps on
 capacity overflow. Arrays have fixed capacity, bounds-checked index access, no logical length and
 no append. Variable declarations state storage explicitly: `stack`, `static`, `static("name")`,
-`thread_local` or `thread_local("name")`.
+`thread_local` or `thread_local("name")`. Thread-local storage cannot combine with `static`,
+`static("name")` or `heap`, and heap elements are prohibited inside it.
 
 Structs, enums, interfaces, traits and `use` are compile-time constructs. A struct implements named
 interfaces and uses traits. Inside a non-static method, `self` names the implicit receiver; fields are
@@ -181,19 +182,19 @@ small descriptor with a borrowed data pointer and a runtime length. It can be pa
 function declaring a `view<T>` parameter. It cannot be stored in a struct or returned from a
 function. Accesses are bounds-checked.
 
-`extern function` declares a C function with explicit Zlang parameter modes and a header:
+A bodiless function declaration is a native bridge export. It has a quoted `from` header and no body:
 
 ```zlang
-extern function abs(clone int32 value): int32 from "stdlib.h";
+function abs(clone int32 value): int32 from "stdlib.h";
 ```
 
 The call lowers directly to the named C function. A bare header name emits an angle-bracket
 include; a header containing a path separator emits a quoted include. Project headers and C
-sources are declared in `zlang.yaml` under `native:` and referenced with `@native/<alias>`; zlang adds the
-configured include dirs and links the sources of used aliases. Native entries may also declare
-libraries and link flags. Header and source paths must exist inside the module root, and repeated
-native flags are emitted once. Extern declarations have no Zlang body, no variadics, no function
-pointers and no implicit conversion to `status_code`.
+sources are declared in `zlang.yaml` under `libraries.<alias>` and referenced with
+`"@native/<alias>"`. Zlang adds the configured include dirs, native sources, generated bridge
+source, libraries and link flags for used aliases. Paths must exist inside the module root, and
+repeated native flags are emitted once. Bridge declarations have no Zlang body, no variadics, no
+function pointers and no implicit conversion to `status_code`.
 
 ## 0.41 tagged variants
 
@@ -221,8 +222,8 @@ runtime type lookup is emitted. Duplicate constructors and duplicate match patte
 A variant match is exhaustive when every constructor has an arm; missing constructors are
 `ZLANG2007`, and `default` that hides an uncovered constructor is `ZLANG2008`.
 
-`extern struct` declares a borrowed C layout with plain fields and a header clause. Generated C
-includes the header and uses the user-owned type name directly; Zlang emits no duplicate typedef.
+Native structures are implemented in C and exposed through the generated bridge; Zlang source has
+no C struct declarations.
 `move` is valid only for a `: T` return (destination-passing) or between heap handles. Inline stack
 bindings cannot be moved between each other: `stack T b = move a;` and `b = move a;` are
 `ZLANG3010`. Copying inline bytes is `clone`; aliasing the stack slot prevents independent reuse of
@@ -240,3 +241,26 @@ a generated ownership-mask variant; returning a moved handle into a heap binding
 handle-return variant. Struct fields can own heap handles, heap arrays allocate one block with inline
 elements, and releases are path-safe, scope-aware and null-safe after transfer.
 
+
+## Native bridge
+
+`zlang.yaml` describes project libraries with `libraries`. A library can declare `base_path`, a
+`bridge` header and output, `src` Zlang sources, native `include_dirs`, `sources`, `libraries` and
+`link_flags`. `from` always takes a quoted string. `@app/...` is built in; `@foo/...` resolves
+through `libraries.foo.base_path`, and `@native/foo` resolves to that library's bridge header.
+Bodiless Zlang functions are bridge exports. `zlang` generates C declarations into `bridge.header`
+and a bridge source into `bridge.output`; native `.c` files implement those declarations.
+
+## Concurrency and atomics
+
+`thread_local` is explicit storage. `synchronized(mutex) { ... }` is the only lock construct. Atomic
+scalars use `atomic_int32`, `atomic_uint32`, `atomic_int64` and `atomic_uint64`, with methods
+`load(order)`, `store(value, order)`, `exchange(value, order)` and
+`compare_exchange(expected, desired, order)`. Memory orders are `relaxed`, `consume`, `acquire`,
+`release`, `acq_rel` and `seq_cst`. Generated C targets C11 atomics.
+
+## Owning array slots
+
+`array[N] heap T` gives each slot an owning heap handle. Outer storage may be `stack` or `heap`;
+`static` and `thread_local` owning slots are rejected because they have no deterministic release
+point. Nested ranks flatten indexes in row-major order and release slots before the array block.

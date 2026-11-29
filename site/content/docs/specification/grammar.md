@@ -32,7 +32,6 @@ statement      = importDeclaration
                | foreachStatement
                | repeatStatement
                | functionDeclaration
-               | externDeclaration
                | returnStatement
                | block ;
 
@@ -81,12 +80,7 @@ traitDeclaration = "trait" identifier "requires" identifier ( "," identifier )*
 functionSignature = "function" identifier "(" parameters ")" ( ":" type )? ";" ;
 
 functionDeclaration = "function" identifier typeParameters? "(" parameters ")"
-                      ( ":" type )? block ;
-externDeclaration = "extern" functionSignature "from"
-                    ( stringLiteral | nativeSpecifier ) ";"
-                  | "extern" "struct" identifier "{" fieldDeclaration* "}" "from"
-                    ( stringLiteral | nativeSpecifier ) ";" ;
-nativeSpecifier  = "@native/" identifier ;
+                      ( ":" type )? ( block | "from" stringLiteral ";" ) ;
 parameterMode  = "clone" | "reference" ;
 parameter      = "const"? parameterMode ( "array" | viewModifier | type ) identifier ;
 parameters     = ( parameter ( "," parameter )* )? ;

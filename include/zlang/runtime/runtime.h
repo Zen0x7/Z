@@ -15,6 +15,33 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <stdatomic.h>
+
+typedef _Atomic int32_t zlang_atomic_int32_t;
+typedef _Atomic uint32_t zlang_atomic_uint32_t;
+typedef _Atomic int64_t zlang_atomic_int64_t;
+typedef _Atomic uint64_t zlang_atomic_uint64_t;
+
+typedef struct zlang_mutex_t {
+    atomic_flag flag_;
+} zlang_mutex_t;
+
+#define ZLANG_MUTEX_INIT {ATOMIC_FLAG_INIT}
+
+ZLANG_STATIC_INLINE void zlang_mutex_init(zlang_mutex_t *mutex) {
+    atomic_flag_clear(&mutex->flag_);
+}
+
+ZLANG_STATIC_INLINE void zlang_mutex_lock(zlang_mutex_t *mutex) {
+    while (atomic_flag_test_and_set_explicit(&mutex->flag_, memory_order_acquire)) {
+        /* spin */
+    }
+}
+
+ZLANG_STATIC_INLINE void zlang_mutex_unlock(zlang_mutex_t *mutex) {
+    atomic_flag_clear_explicit(&mutex->flag_, memory_order_release);
+}
+
 #ifndef ZLANG_ALLOCATE
 #define ZLANG_ALLOCATE(size) malloc(size)
 #endif

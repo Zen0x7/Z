@@ -64,7 +64,13 @@ static const zlang_keyword_t keywords_k[] = {{"boolean", zlang_token_boolean_},
                                              {"move", zlang_token_move_},
                                              {"stack", zlang_token_stack_},
                                              {"heap", zlang_token_heap_},
-                                             {"thread_local", zlang_token_thread_local_}};
+                                             {"thread_local", zlang_token_thread_local_},
+                                             {"atomic_int32", zlang_token_atomic_int32_},
+                                             {"atomic_uint32", zlang_token_atomic_uint32_},
+                                             {"atomic_int64", zlang_token_atomic_int64_},
+                                             {"atomic_uint64", zlang_token_atomic_uint64_},
+                                             {"mutex", zlang_token_mutex_},
+                                             {"synchronized", zlang_token_synchronized_}};
 
 static void zlang_lexer_advance(zlang_lexer_t *lexer) {
     const char _character_k = lexer->source_[lexer->position_];

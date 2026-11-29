@@ -3125,6 +3125,94 @@ static void rejects_heap_elements_in_thread_local_array(zlang_test_context_t *co
                                                     ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW));
 }
 
+static void emits_nested_owning_array_slots(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[2][3] heap int32 slots;\n"
+                                  "    slots[1][2] = 7;\n"
+                                  "    return slots[1][2];\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "data_[(1 * 3 + 2)]") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "data_[5]") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "for (uint32_t zlang_gen_heap_index_") != NULL);
+}
+
+static void emits_atomic_operations(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    static atomic_int32 counter;\n"
+                                  "    counter.store(1, relaxed);\n"
+                                  "    counter.exchange(2, seq_cst);\n"
+                                  "    return counter.load(acquire);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_atomic_int32_t") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "atomic_store_explicit(") != NULL &&
+                             strstr(_session.output_, "memory_order_relaxed") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "atomic_exchange_explicit(") != NULL &&
+                             strstr(_session.output_, "memory_order_seq_cst") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "atomic_load_explicit(") != NULL &&
+                             strstr(_session.output_, "memory_order_acquire") != NULL);
+}
+
+static void emits_synchronized_block(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    static mutex gate;\n"
+                                  "    static int32 value = 0;\n"
+                                  "    synchronized(gate) {\n"
+                                  "        value = 1;\n"
+                                  "    }\n"
+                                  "    return value;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_mutex_t") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_mutex_lock(&app_local_gate)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_mutex_unlock(&app_local_gate)") != NULL);
+}
+
+static void rejects_mixed_thread_local_storage(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    thread_local static int32 value;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+}
+
+static void emits_atomic_compare_exchange(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    static atomic_uint32 value;\n"
+                                  "    stack uint32 expected = 0U;\n"
+                                  "    if (value.compare_exchange(expected, 1U, acq_rel)) {\n"
+                                  "        return 1;\n"
+                                  "    }\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "atomic_compare_exchange_strong_explicit(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "memory_order_acq_rel") != NULL);
+}
+
+static void rejects_unquoted_from(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "function abs(clone int32 value): clone int32 from @native/math;\n"
+        "function main(): clone int32 {\n"
+        "    return abs(-1);\n"
+        "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

@@ -133,53 +133,39 @@ An interface declares a named contract of fields and method signatures. A trait 
 
 A top-level function may declare type parameters and be applied to concrete type arguments. Generic functions must have flat bodies. See [Generics](/docs/specification/generics) for the full contract.
 
-## C interop
+## Native bridge
+
+A bodiless function declaration is a native bridge export:
 
 ```zlang
-extern function abs(clone int32 value): int32 from "stdlib.h";
+function abs(clone int32 value): int32 from "stdlib.h";
 ```
 
-`extern function` declares a C function with explicit Zlang parameter modes and a header. The call
-lowers directly to the named C symbol; no Zlang wrapper is emitted. A bare header name emits an
-angle-bracket include. A header containing a path separator emits a quoted include.
+`from` always takes a quoted string. The call lowers directly to the named C symbol; no Zlang wrapper is emitted. A bare header name emits an angle-bracket include; a header containing a path separator emits a quoted include.
 
-Project headers and their C implementation are declared in `zlang.yaml`:
+A project declares native libraries in `zlang.yaml`:
 
 ```yaml
-native:
+libraries:
   my_math:
-    header: "./native/my_math.h"
+    base_path: "./math"
+    bridge:
+      header: "./native/my_math.h"
+      output: "./native/my_math_bridge.c"
+    src:
+      - api.zlang
     include_dirs:
       - "./native"
-    sources:
-      - "./native/my_math.c"
-```
-
-```zlang
-extern function my_add(clone int32 left, clone int32 right): int32 from @native/my_math;
-```
-
-`@native/<alias>` resolves through `zlang.yaml`. The header is emitted with quotes, include dirs are
-passed to the C compiler, and configured sources are linked into the generated executable. Unused
-native entries are not linked.
-
-A native entry may also list `libraries` and `link_flags`:
-
-```yaml
-native:
-  my_math:
-    header: "./native/my_math.h"
     sources:
       - "./native/my_math.c"
     libraries:
       - "m"
     link_flags:
-      - "-Wl,-z,now"
+      - "-pthread"
 ```
 
-Library names are prefixed with `-l` for GCC/Clang and appended literally for MSVC-style
-compilers. Link flags are passed after the generated C source. Header and source paths must exist
-and stay inside the module root. Repeated include dirs, sources, libraries and link flags are
-emitted once. Extern declarations are top-level signatures without a body. Variadics, function
-pointers, `void *`, automatic `errno` handling and implicit conversion to `status_code` are outside
-the contract.
+```zlang
+function my_add(clone int32 left, clone int32 right): int32 from "@native/my_math";
+```
+
+`@app/...` is built in. `@foo/...` resolves through `libraries.foo.base_path`, and `@native/foo` resolves to that library's bridge header. Zlang generates prototypes in `bridge.header` and the bridge source in `bridge.output`. Native sources implement those prototypes. Include dirs, sources, libraries and link flags are used only for libraries reached by a quoted alias. Bridge declarations are top-level signatures without a body. Variadics, function pointers, `void *`, automatic `errno` handling and implicit conversion to `status_code` are outside the contract.

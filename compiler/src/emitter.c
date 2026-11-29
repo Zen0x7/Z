@@ -5769,6 +5769,59 @@ static bool zlang_emit_field_assignment(const zlang_program_t *program,
            zlang_append_text(emitter, ";\n");
 }
 
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_emit_move_source_nulls(const zlang_program_t *program, size_t index,
+                                         zlang_emitter_t *emitter,
+                                         uint32_t depth) { // NOLINT(misc-no-recursion)
+    if (index == ZLANG_NO_EXPRESSION || index >= program->expression_count_) {
+        return true;
+    }
+    const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];
+    if (_expression_k->kind_ == zlang_expression_call_) {
+        for (size_t _argument = 0U;
+             _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+             ++_argument) {
+            if (!_expression_k->argument_is_move_[_argument]) {
+                continue;
+            }
+            const char *const _name_k =
+                _expression_k->argument_indices_[_argument] < program->expression_count_
+                    ? program->expressions_[_expression_k->argument_indices_[_argument]].name_
+                    : NULL;
+            const zlang_emitted_symbol_t *const _symbol_k =
+                zlang_find_active_symbol(emitter, _name_k);
+            if (_symbol_k == NULL || !zlang_append_indent(emitter, depth) ||
+                !zlang_append_text(emitter, _symbol_k->generated_name_) ||
+                !zlang_append_text(emitter, " = (void *)0;\n")) {
+                return false;
+            }
+        }
+    } else if (_expression_k->kind_ == zlang_expression_field_assignment_ &&
+               _expression_k->is_move_assignment_ &&
+               _expression_k->right_ < program->expression_count_) {
+        const char *const _name_k = program->expressions_[_expression_k->right_].name_;
+        const zlang_emitted_symbol_t *const _symbol_k = zlang_find_active_symbol(emitter, _name_k);
+        if (_symbol_k != NULL && (!zlang_append_indent(emitter, depth) ||
+                                  !zlang_append_text(emitter, _symbol_k->generated_name_) ||
+                                  !zlang_append_text(emitter, " = (void *)0;\n"))) {
+            return false;
+        }
+    }
+    if (!zlang_emit_move_source_nulls(program, _expression_k->left_, emitter, depth) ||
+        !zlang_emit_move_source_nulls(program, _expression_k->right_, emitter, depth)) {
+        return false;
+    }
+    for (size_t _argument = 0U;
+         _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+         ++_argument) {
+        if (!zlang_emit_move_source_nulls(program, _expression_k->argument_indices_[_argument],
+                                          emitter, depth)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool zlang_emit_body(const zlang_program_t *program, size_t start, size_t count,
                             zlang_emitter_t *emitter, uint32_t depth);
 
@@ -5873,7 +5926,10 @@ static bool zlang_emit_body(const zlang_program_t *program, size_t start, size_t
             _result_k = false;
             break;
         }
-        if (!zlang_emit_statement(program, _statement_k, emitter, depth)) {
+        if (!zlang_emit_statement(program, _statement_k, emitter, depth) ||
+            !zlang_emit_move_source_nulls(program, _statement_k->expression_, emitter, depth) ||
+            !zlang_emit_move_source_nulls(program, _statement_k->update_expression_, emitter,
+                                          depth)) {
             _result_k = false;
             break;
         }

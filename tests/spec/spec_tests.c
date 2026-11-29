@@ -2878,7 +2878,7 @@ static void specializes_function_for_call_move(zlang_test_context_t *const conte
                                 "void app_fn_consume_m1(int32_t *app_param_value)") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_consume_m1(app_local_x)") != NULL);
     ZLANG_CHECK(context,
-                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 2U);
 }
 
 static void specializes_multiple_parameter_masks(zlang_test_context_t *const context) {
@@ -2926,7 +2926,7 @@ static void returns_moved_handle_to_heap_destination(zlang_test_context_t *const
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_example_m1_h(app_local_my_value, "
                                                   "&app_local_the_same)") != NULL);
     ZLANG_CHECK(context,
-                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 2U);
 }
 
 static void moves_heap_handle_into_struct_field(zlang_test_context_t *const context) {
@@ -2947,7 +2947,7 @@ static void moves_heap_handle_into_struct_field(zlang_test_context_t *const cont
     ZLANG_CHECK(context,
                 strstr(_session.output_, "zlang_heap_release(app_local_node.payload_)") != NULL);
     ZLANG_CHECK(context,
-                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 2U);
 }
 
 static void emits_heap_array_block(zlang_test_context_t *const context) {
@@ -3010,6 +3010,24 @@ static void rejects_jump_reentering_heap_lifetime(zlang_test_context_t *const co
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW));
+}
+
+static void nulls_moved_source_for_path_safe_release(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function consume(clone int32 value) { return; }\n"
+                                  "function maybe(clone boolean flag) {\n"
+                                  "    heap int32 x = 1;\n"
+                                  "    if (flag) {\n"
+                                  "        consume(move x);\n"
+                                  "        return;\n"
+                                  "    }\n"
+                                  "    return;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_x = (void *)0") != NULL);
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_,
+                                                      "zlang_heap_release(app_local_x)") == 2U);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

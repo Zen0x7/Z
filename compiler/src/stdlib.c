@@ -1009,6 +1009,15 @@ const char *zlang_std_native_c_type(const char *name) {
     if (name != NULL && strcmp(name, "thread_handle") == 0) {
         return "zlang_thread_t";
     }
+    if (name != NULL && strcmp(name, "executor") == 0) {
+        return "zlang_executor_t *";
+    }
+    if (name != NULL && strcmp(name, "strand") == 0) {
+        return "zlang_strand_t *";
+    }
+    if (name != NULL && strcmp(name, "timer") == 0) {
+        return "zlang_timer_t *";
+    }
     if (name != NULL && strcmp(name, "shared_mutex") == 0) {
         return "zlang_shared_mutex_t";
     }

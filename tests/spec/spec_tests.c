@@ -132,7 +132,8 @@ static bool zlang_spec_transpile(zlang_spec_session_t *session, const char *sour
     }
 
     zlang_lifetime_plan_init(&session->lifetime_);
-    if (!zlang_plan_lifetime(&session->result_.program_, &session->lifetime_)) {
+    if (!zlang_plan_lifetime(&session->result_.program_, &session->lifetime_,
+                             &session->diagnostics_)) {
         return false;
     }
     zlang_memory_plan_init(&session->plan_, session->plan_entries_,
@@ -3258,6 +3259,101 @@ static void rejects_unjoined_thread(zlang_test_context_t *const context) {
     const char *const _source_k = "function work() { return; }\n"
                                   "function main(): clone int32 {\n"
                                   "    stack thread_handle worker = spawn work();\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNJOINED_THREAD));
+}
+
+static void rejects_moved_native_bridge_argument(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function native_take(clone int32 value);\n"
+                                  "function main(): clone int32 {\n"
+                                  "    heap int32 value = 7;\n"
+                                  "    native_take(move value);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_INVALID_NATIVE_MOVE));
+}
+
+static void rejects_invalid_lock_order(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    static mutex first;\n"
+                                  "    static mutex second;\n"
+                                  "    synchronized(first) { synchronized(second) { } }\n"
+                                  "    synchronized(second) { synchronized(first) { } }\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER));
+}
+
+static void rejects_spawned_function_static_storage(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function work() { static int32 shared; return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack thread_handle worker = spawn work();\n"
+                                  "    join worker;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_OWNERSHIP_ESCAPE));
+}
+
+static void emits_storage_specific_function_body(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function fill(clone array<int32> values) { return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[4] int32 inline_values;\n"
+                                  "    stack array[4] heap int32 owned_values;\n"
+                                  "    fill(inline_values);\n"
+                                  "    fill(owned_values);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "_eh") != NULL);
+}
+
+static void emits_executor_strand_and_timer(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function work(clone int32 value) { return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack int32 value = 7;\n"
+                                  "    stack executor pool = executor(2U);\n"
+                                  "    stack strand ordered = strand(pool);\n"
+                                  "    submit(pool, work, value);\n"
+                                  "    submit(ordered, work, value);\n"
+                                  "    stack timer alarm = after(10U, work, value);\n"
+                                  "    join(pool);\n"
+                                  "    join(ordered);\n"
+                                  "    join(alarm);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_create(2U)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_strand_create(app_local_pool)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_submit(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "return zlang_timer_create(app_delay") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_join(app_local_pool)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_timer_join(app_local_alarm)") != NULL);
+}
+
+static void rejects_unjoined_executor(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack executor pool = executor(2U);\n"
                                   "    return 0;\n"
                                   "}\n";
 

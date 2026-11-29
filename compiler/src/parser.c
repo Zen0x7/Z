@@ -882,6 +882,47 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
         parser->expressions_[_expression_k].column_ = _token_k->column_;
         break;
     }
+    case zlang_token_executor_:
+    case zlang_token_strand_:
+    case zlang_token_timer_:
+    case zlang_token_submit_:
+    case zlang_token_after_: {
+        const size_t _line_k = _token_k->line_;
+        const size_t _column_k = _token_k->column_;
+        zlang_parser_advance(parser);
+        size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+        bool _moves_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+        size_t _argument_count_k = 0U;
+        if (!zlang_parse_call_arguments_with_moves(
+                parser, _arguments_k, _moves_k, &_argument_count_k, ZLANG_CALL_ARGUMENT_CAPACITY)) {
+            return false;
+        }
+        _expression_k = zlang_parser_add_expression(parser);
+        if (_expression_k == ZLANG_NO_EXPRESSION) {
+            return false;
+        }
+        zlang_expression_kind_t _kind_k = zlang_expression_call_;
+        if (_token_k->kind_ == zlang_token_executor_) {
+            _kind_k = zlang_expression_executor_;
+        } else if (_token_k->kind_ == zlang_token_strand_) {
+            _kind_k = zlang_expression_strand_;
+        } else if (_token_k->kind_ == zlang_token_timer_ || _token_k->kind_ == zlang_token_after_) {
+            _kind_k = zlang_expression_timer_;
+        } else {
+            _kind_k = zlang_expression_submit_;
+        }
+        parser->expressions_[_expression_k].kind_ = _kind_k;
+        parser->expressions_[_expression_k].name_ = _token_k->text_;
+        for (size_t _argument = 0U; _argument < _argument_count_k; ++_argument) {
+            parser->expressions_[_expression_k].argument_indices_[_argument] =
+                _arguments_k[_argument];
+            parser->expressions_[_expression_k].argument_is_move_[_argument] = _moves_k[_argument];
+        }
+        parser->expressions_[_expression_k].argument_count_ = _argument_count_k;
+        parser->expressions_[_expression_k].line_ = (uint32_t)_line_k;
+        parser->expressions_[_expression_k].column_ = (uint32_t)_column_k;
+        break;
+    }
     case zlang_token_spawn_: {
         zlang_parser_advance(parser);
         const zlang_token_t *const _name_k = zlang_parser_current(parser);

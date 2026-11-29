@@ -56,7 +56,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *const data, size_t size) {
     }
 
     zlang_lifetime_plan_init(&_lifetime_k);
-    if (!zlang_plan_lifetime(&_result_k.program_, &_lifetime_k)) {
+    if (!zlang_plan_lifetime(&_result_k.program_, &_lifetime_k, &_diagnostic_sink_k)) {
         return 0;
     }
     zlang_memory_plan_init(&_plan_k, _plan_entries_k, ZLANG_FUZZ_PLAN_CAPACITY,

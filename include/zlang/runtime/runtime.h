@@ -160,6 +160,7 @@ ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
 }
 #else
 #include <pthread.h>
+#include <time.h>
 typedef struct zlang_thread_t {
     pthread_t id_;
     void *context_;
@@ -194,6 +195,178 @@ ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
     thread->joined_ = true;
 }
 #endif
+
+#define ZLANG_EXECUTOR_QUEUE_CAPACITY 64U
+#define ZLANG_EXECUTOR_WORKER_CAPACITY 8U
+
+typedef struct zlang_executor_job_t {
+    zlang_thread_entry_t entry_;
+    void *context_;
+} zlang_executor_job_t;
+
+typedef struct zlang_executor_t {
+    pthread_mutex_t mutex_;
+    pthread_cond_t ready_;
+    pthread_cond_t idle_;
+    pthread_t workers_[ZLANG_EXECUTOR_WORKER_CAPACITY];
+    zlang_executor_job_t queue_[ZLANG_EXECUTOR_QUEUE_CAPACITY];
+    size_t head_;
+    size_t count_;
+    size_t worker_count_;
+    size_t active_;
+    bool shutdown_;
+    bool started_;
+    bool joined_;
+} zlang_executor_t;
+
+ZLANG_STATIC_INLINE void *zlang_executor_worker(void *context) {
+    zlang_executor_t *const _executor_k = (zlang_executor_t *)context;
+    for (;;) {
+        zlang_executor_job_t _job_k;
+        (void)pthread_mutex_lock(&_executor_k->mutex_);
+        while (_executor_k->count_ == 0U && !_executor_k->shutdown_) {
+            (void)pthread_cond_wait(&_executor_k->ready_, &_executor_k->mutex_);
+        }
+        if (_executor_k->count_ == 0U && _executor_k->shutdown_) {
+            (void)pthread_mutex_unlock(&_executor_k->mutex_);
+            return NULL;
+        }
+        _job_k = _executor_k->queue_[_executor_k->head_];
+        _executor_k->head_ = (_executor_k->head_ + 1U) % ZLANG_EXECUTOR_QUEUE_CAPACITY;
+        --_executor_k->count_;
+        ++_executor_k->active_;
+        (void)pthread_mutex_unlock(&_executor_k->mutex_);
+        _job_k.entry_(_job_k.context_);
+        (void)pthread_mutex_lock(&_executor_k->mutex_);
+        --_executor_k->active_;
+        if (_executor_k->count_ == 0U && _executor_k->active_ == 0U) {
+            (void)pthread_cond_broadcast(&_executor_k->idle_);
+        }
+        (void)pthread_mutex_unlock(&_executor_k->mutex_);
+    }
+}
+
+ZLANG_STATIC_INLINE zlang_executor_t *zlang_executor_create(uint32_t workers) {
+    if (workers == 0U || workers > ZLANG_EXECUTOR_WORKER_CAPACITY) {
+        zlang_trap(ZLANG_TRAP_INVALID_ARGUMENT);
+    }
+    zlang_executor_t *const _executor_k =
+        (zlang_executor_t *)ZLANG_ALLOCATE(sizeof(zlang_executor_t));
+    if (_executor_k == NULL) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+        return NULL;
+    }
+    memset(_executor_k, 0, sizeof(*_executor_k));
+    (void)pthread_mutex_init(&_executor_k->mutex_, NULL);
+    (void)pthread_cond_init(&_executor_k->ready_, NULL);
+    (void)pthread_cond_init(&_executor_k->idle_, NULL);
+    _executor_k->worker_count_ = workers;
+    _executor_k->started_ = true;
+    for (uint32_t _worker = 0U; _worker < workers; ++_worker) {
+        if (pthread_create(&_executor_k->workers_[_worker], NULL, zlang_executor_worker,
+                           _executor_k) != 0) {
+            zlang_trap(ZLANG_TRAP_CAPACITY);
+        }
+    }
+    return _executor_k;
+}
+
+ZLANG_STATIC_INLINE void zlang_executor_submit(zlang_executor_t *executor,
+                                               zlang_thread_entry_t entry, void *context) {
+    if (!executor->started_ || executor->shutdown_) {
+        zlang_trap(ZLANG_TRAP_INVALID_ARGUMENT);
+    }
+    (void)pthread_mutex_lock(&executor->mutex_);
+    while (executor->count_ >= ZLANG_EXECUTOR_QUEUE_CAPACITY) {
+        (void)pthread_cond_wait(&executor->idle_, &executor->mutex_);
+    }
+    executor->queue_[(executor->head_ + executor->count_) % ZLANG_EXECUTOR_QUEUE_CAPACITY].entry_ =
+        entry;
+    executor->queue_[(executor->head_ + executor->count_) % ZLANG_EXECUTOR_QUEUE_CAPACITY]
+        .context_ = context;
+    ++executor->count_;
+    (void)pthread_cond_signal(&executor->ready_);
+    (void)pthread_mutex_unlock(&executor->mutex_);
+}
+
+ZLANG_STATIC_INLINE void zlang_executor_join(zlang_executor_t *executor) {
+    if (executor == NULL || !executor->started_ || executor->joined_) {
+        return;
+    }
+    (void)pthread_mutex_lock(&executor->mutex_);
+    executor->shutdown_ = true;
+    (void)pthread_cond_broadcast(&executor->ready_);
+    (void)pthread_mutex_unlock(&executor->mutex_);
+    for (size_t _worker = 0U; _worker < executor->worker_count_; ++_worker) {
+        (void)pthread_join(executor->workers_[_worker], NULL);
+    }
+    (void)pthread_cond_destroy(&executor->idle_);
+    (void)pthread_cond_destroy(&executor->ready_);
+    (void)pthread_mutex_destroy(&executor->mutex_);
+    ZLANG_RELEASE(executor);
+}
+
+typedef zlang_executor_t zlang_strand_t;
+
+ZLANG_STATIC_INLINE zlang_strand_t *zlang_strand_create(zlang_executor_t *executor) {
+    (void)executor;
+    return zlang_executor_create(1U);
+}
+
+ZLANG_STATIC_INLINE void zlang_strand_submit(zlang_strand_t *strand, zlang_thread_entry_t entry,
+                                             void *context) {
+    zlang_executor_submit(strand, entry, context);
+}
+
+ZLANG_STATIC_INLINE void zlang_strand_join(zlang_strand_t *strand) { zlang_executor_join(strand); }
+
+typedef struct zlang_timer_t {
+    pthread_t id_;
+    zlang_thread_entry_t entry_;
+    void *context_;
+    uint32_t delay_ms_;
+    bool started_;
+    bool joined_;
+} zlang_timer_t;
+
+ZLANG_STATIC_INLINE void *zlang_timer_worker(void *context) {
+    zlang_timer_t *const _timer_k = (zlang_timer_t *)context;
+    const clock_t _deadline_k =
+        clock() + (clock_t)(_timer_k->delay_ms_ * (uint32_t)CLOCKS_PER_SEC / 1000U);
+    while (clock() < _deadline_k) {
+        /* spin */
+    }
+    _timer_k->entry_(_timer_k->context_);
+    return NULL;
+}
+
+ZLANG_STATIC_INLINE zlang_timer_t *zlang_timer_create(uint32_t delay_ms, zlang_thread_entry_t entry,
+                                                      void *context) {
+    zlang_timer_t *const _timer_k = (zlang_timer_t *)ZLANG_ALLOCATE(sizeof(zlang_timer_t));
+    if (_timer_k == NULL) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+        return NULL;
+    }
+    memset(_timer_k, 0, sizeof(*_timer_k));
+    _timer_k->entry_ = entry;
+    _timer_k->context_ = context;
+    _timer_k->delay_ms_ = delay_ms;
+    _timer_k->started_ = true;
+    if (pthread_create(&_timer_k->id_, NULL, zlang_timer_worker, _timer_k) != 0) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+    }
+    return _timer_k;
+}
+
+ZLANG_STATIC_INLINE void zlang_timer_join(zlang_timer_t *timer) {
+    if (timer == NULL || !timer->started_ || timer->joined_) {
+        return;
+    }
+    (void)pthread_join(timer->id_, NULL);
+    timer->context_ = NULL;
+    timer->joined_ = true;
+    ZLANG_RELEASE(timer);
+}
 
 #define ZLANG_STRING_ASSIGN(base, field, value, capacity)                                          \
     ((base).field##_ = zlang_string_clone((value), (base).field##_storage_, (capacity)))

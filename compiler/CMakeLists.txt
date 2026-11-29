@@ -5,6 +5,7 @@ add_library(zlang_compiler_core STATIC
     src/lexer.c
     src/lifetime.c
     src/optimizer.c
+    src/ownership.c
     src/parser.c
     src/planner.c
     src/semantics.c

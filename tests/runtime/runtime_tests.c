@@ -296,6 +296,27 @@ static void traps_terminate_with_the_declared_code(zlang_test_context_t *const c
 #endif
 }
 
+static void *zlang_test_async_entry(void *context) {
+    int *const _value_k = (int *)context;
+    ++*_value_k;
+    return NULL;
+}
+
+static void executor_strand_and_timer_run_tasks(zlang_test_context_t *const context) {
+    int _value_k = 0;
+    zlang_executor_t *const _pool_k = zlang_executor_create(2U);
+    zlang_strand_t *const _strand_k = zlang_strand_create(_pool_k);
+    zlang_timer_t *const _timer_k = zlang_timer_create(1U, zlang_test_async_entry, &_value_k);
+
+    zlang_executor_submit(_pool_k, zlang_test_async_entry, &_value_k);
+    zlang_strand_submit(_strand_k, zlang_test_async_entry, &_value_k);
+    zlang_executor_join(_pool_k);
+    zlang_strand_join(_strand_k);
+    zlang_timer_join(_timer_k);
+
+    ZLANG_CHECK(context, _value_k == 3);
+}
+
 static void shared_mutex_orders_readers_and_writers(zlang_test_context_t *const context) {
     zlang_shared_mutex_t _gate_k = ZLANG_SHARED_MUTEX_INIT;
 

@@ -1,6 +1,6 @@
 # Zlang working specification notes
 
-Current version: **0.45**
+Current version: **0.47**
 
 The normative specification is published at <https://z.iantorres.cl/docs/specification>. This file is
 a compact working note for agents: it records the current contract and the decisions that produced
@@ -300,3 +300,17 @@ starts a declared function on a new thread. `join worker;` waits and releases th
 context. Every handle must be joined in the same function (`ZLANG3012`). Spawn arguments are owned
 scalar values; references, arrays, views, strings and structs are unsupported (`ZLANG3013`). There
 are no detached threads in this contract.
+
+## 0.46 — Robust ownership
+
+A CFG-based ownership pass tracks stable owner IDs, thread domains, transfers and releases.
+Interprocedural summaries describe consumed, returned and borrowed owners. Every accepted program
+has a planned release or transfer on every CFG exit. Unsupported ownership paths are diagnostics.
+`--dump-lifetime=json` exposes owners, releases, summaries and CFG counts.
+
+## 0.47 — Executors, strands and timers
+
+`executor`, `strand` and `timer` are opaque handles. `submit` enqueues a declared function with
+copied or moved scalar arguments. `after` schedules a one-shot task with an explicit millisecond
+delay. Every handle must be joined in the declaring function. The generated C packs arguments into
+a call-site context and releases it after completion.

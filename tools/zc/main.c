@@ -827,6 +827,7 @@ int main(int argc, char **argv) {
     bool _timing_k = false;
     bool _dump_k = false;
     bool _dump_lifetime_k = false;
+    bool _dump_lifetime_json_k = false;
     for (int _argument = 2; _argument < argc; ++_argument) {
         if (strcmp(argv[_argument], "--emit-c") == 0) {
             _emit_only_k = true;
@@ -840,6 +841,9 @@ int main(int argc, char **argv) {
             _dump_k = true;
         } else if (strcmp(argv[_argument], "--dump-lifetime") == 0) {
             _dump_lifetime_k = true;
+        } else if (strcmp(argv[_argument], "--dump-lifetime=json") == 0) {
+            _dump_lifetime_k = true;
+            _dump_lifetime_json_k = true;
         } else {
             zlang_cli_usage();
             return 1;
@@ -890,11 +894,15 @@ int main(int argc, char **argv) {
     zlang_memory_plan_init(&_plan, _plan_entries, sizeof(_plan_entries) / sizeof(_plan_entries[0]),
                            ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
     zlang_lifetime_plan_init(&_lifetime);
-    if (!zlang_plan_lifetime(&_result.program_, &_lifetime)) {
+    if (!zlang_plan_lifetime(&_result.program_, &_lifetime, &_diagnostic_state)) {
         return 2;
     }
     if (_dump_lifetime_k) {
-        zlang_lifetime_dump(&_lifetime, stdout);
+        if (_dump_lifetime_json_k) {
+            zlang_lifetime_dump_json(&_lifetime, stdout);
+        } else {
+            zlang_lifetime_dump(&_lifetime, stdout);
+        }
         return 0;
     }
     if (!zlang_plan_memory(&_result.program_, &_plan)) {

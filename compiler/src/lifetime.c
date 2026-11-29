@@ -1,5 +1,7 @@
 #include "zlang/compiler/lifetime.h"
 
+#include "zlang/compiler/ownership.h"
+
 #include <string.h>
 
 void zlang_lifetime_plan_init(zlang_lifetime_plan_t *plan) {
@@ -15,18 +17,6 @@ static const char *zlang_lifetime_identifier(const zlang_program_t *program, siz
         return NULL;
     }
     return program->expressions_[index].name_;
-}
-
-static uint32_t zlang_lifetime_call_mask(const zlang_ast_expression_t *expression) {
-    uint32_t _mask_k = 0U;
-    for (size_t _argument = 0U;
-         _argument < expression->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
-         ++_argument) {
-        if (expression->argument_is_move_[_argument]) {
-            _mask_k |= (uint32_t)1U << (uint32_t)_argument;
-        }
-    }
-    return _mask_k;
 }
 
 static void zlang_lifetime_scope_range(const zlang_program_t *program, size_t index,
@@ -151,8 +141,14 @@ static void zlang_lifetime_mark_transfers(const zlang_program_t *program,
         }
     }
     if (_expression_k->kind_ == zlang_expression_call_ ||
-        _expression_k->kind_ == zlang_expression_spawn_) {
-        for (size_t _argument = 0U;
+        _expression_k->kind_ == zlang_expression_spawn_ ||
+        _expression_k->kind_ == zlang_expression_submit_ ||
+        _expression_k->kind_ == zlang_expression_timer_) {
+        const size_t _argument_start_k = (_expression_k->kind_ == zlang_expression_submit_ ||
+                                          _expression_k->kind_ == zlang_expression_timer_)
+                                             ? 2U
+                                             : 0U;
+        for (size_t _argument = _argument_start_k;
              _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
              ++_argument) {
             if (!_expression_k->argument_is_move_[_argument]) {
@@ -185,13 +181,37 @@ static size_t zlang_lifetime_collect_masks(const zlang_program_t *program,
     }
     for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
         const zlang_ast_expression_t *const _expression_k = &program->expressions_[_index];
+        const bool _async_call_k = _expression_k->kind_ == zlang_expression_submit_ ||
+                                   _expression_k->kind_ == zlang_expression_timer_;
+        const char *_target_name_k = _expression_k->name_;
+        size_t _argument_start_k = 0U;
+        if (_async_call_k) {
+            if (_expression_k->argument_count_ < 2U ||
+                _expression_k->argument_indices_[1] >= program->expression_count_) {
+                continue;
+            }
+            const zlang_ast_expression_t *const _task_k =
+                &program->expressions_[_expression_k->argument_indices_[1]];
+            if (_task_k->kind_ != zlang_expression_identifier_) {
+                continue;
+            }
+            _target_name_k = _task_k->name_;
+            _argument_start_k = 2U;
+        }
         if ((_expression_k->kind_ != zlang_expression_call_ &&
-             _expression_k->kind_ != zlang_expression_spawn_) ||
-            function->name_ == NULL || _expression_k->name_ == NULL ||
-            strcmp(_expression_k->name_, function->name_) != 0 || _count_k >= capacity) {
+             _expression_k->kind_ != zlang_expression_spawn_ && !_async_call_k) ||
+            function->name_ == NULL || _target_name_k == NULL ||
+            strcmp(_target_name_k, function->name_) != 0 || _count_k >= capacity) {
             continue;
         }
-        const uint32_t _mask_k = zlang_lifetime_call_mask(_expression_k);
+        uint32_t _mask_k = 0U;
+        for (size_t _argument = _argument_start_k;
+             _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+             ++_argument) {
+            if (_expression_k->argument_is_move_[_argument]) {
+                _mask_k |= (uint32_t)1U << (uint32_t)(_argument - _argument_start_k);
+            }
+        }
         bool _seen_k = false;
         for (size_t _seen = 0U; _seen < _count_k; ++_seen) {
             if (masks[_seen] == _mask_k) {
@@ -229,7 +249,7 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
          _index < _parameter_end_k && _index < program->parameter_count_; ++_index) {
         if (mask & ((uint32_t)1U << (uint32_t)_index)) {
             if (!zlang_lifetime_add_owner(plan, program->parameters_[_index].name_, function,
-                                          function, _index, function->body_start_,
+                                          function, function->body_start_, function->body_start_,
                                           function->body_start_ + function->body_count_, mask)) {
                 return false;
             }
@@ -335,7 +355,8 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
     return true;
 }
 
-bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *plan) {
+bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *plan,
+                         zlang_diagnostics_t *diagnostics) {
     if (program == NULL || plan == NULL) {
         return false;
     }
@@ -354,7 +375,8 @@ bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *
             }
         }
     }
-    return true;
+    zlang_ownership_result_t _ownership_k;
+    return zlang_analyze_ownership(program, plan, &_ownership_k, diagnostics);
 }
 
 size_t zlang_lifetime_release_count(const zlang_lifetime_plan_t *plan,
@@ -464,4 +486,52 @@ void zlang_lifetime_dump(const zlang_lifetime_plan_t *plan, FILE *stream) {
                       _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
                       (int)_release_k->is_fallthrough_, _release_k->mask_);
     }
+}
+
+void zlang_lifetime_dump_json(const zlang_lifetime_plan_t *plan, FILE *stream) {
+    if (plan == NULL || stream == NULL) {
+        return;
+    }
+    (void)fprintf(stream, "{\n  \"owners\": [\n");
+    for (size_t _index = 0U; _index < plan->owner_count_; ++_index) {
+        const zlang_lifetime_owner_t *const _owner_k = &plan->owners_[_index];
+        (void)fprintf(stream,
+                      "    {\"id\": %u, \"name\": \"%s\", \"field\": \"%s\", \"function\": \"%s\", "
+                      "\"scope\": [%zu, %zu], \"mask\": %u, \"transferred\": %d, "
+                      "\"element_heap\": %d, \"domain\": %d}%s\n",
+                      _owner_k->id_, _owner_k->name_,
+                      _owner_k->field_name_ != NULL ? _owner_k->field_name_ : "",
+                      _owner_k->function_ != NULL && _owner_k->function_->name_ != NULL
+                          ? _owner_k->function_->name_
+                          : "",
+                      _owner_k->scope_start_, _owner_k->scope_end_, _owner_k->mask_,
+                      (int)_owner_k->transferred_, (int)_owner_k->is_element_heap_,
+                      (int)_owner_k->domain_, _index + 1U < plan->owner_count_ ? "," : "");
+    }
+    (void)fprintf(stream, "  ], \"releases\": [\n");
+    for (size_t _index = 0U; _index < plan->release_count_; ++_index) {
+        const zlang_lifetime_release_t *const _release_k = &plan->releases_[_index];
+        (void)fprintf(stream,
+                      "    {\"owner\": %zu, \"line\": %u, \"fallthrough\": %d, \"mask\": %u}%s\n",
+                      _release_k->owner_index_,
+                      _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
+                      (int)_release_k->is_fallthrough_, _release_k->mask_,
+                      _index + 1U < plan->release_count_ ? "," : "");
+    }
+    (void)fprintf(stream, "  ], \"summaries\": [\n");
+    for (size_t _index = 0U; _index < plan->summary_count_; ++_index) {
+        const zlang_lifetime_summary_t *const _summary_k = &plan->summaries_[_index];
+        (void)fprintf(stream,
+                      "    {\"function\": \"%s\", \"mask\": %u, \"consumed\": %u, "
+                      "\"returned\": %u, \"borrowed\": %u, \"native_escape\": %d, "
+                      "\"valid\": %d}%s\n",
+                      _summary_k->function_ != NULL && _summary_k->function_->name_ != NULL
+                          ? _summary_k->function_->name_
+                          : "",
+                      _summary_k->mask_, _summary_k->consumed_, _summary_k->returned_,
+                      _summary_k->borrowed_, (int)_summary_k->escapes_native_,
+                      (int)_summary_k->valid_, _index + 1U < plan->summary_count_ ? "," : "");
+    }
+    (void)fprintf(stream, "  ], \"cfg\": {\"nodes\": %zu, \"edges\": %zu}\n}\n",
+                  plan->cfg_node_count_, plan->cfg_edge_count_);
 }

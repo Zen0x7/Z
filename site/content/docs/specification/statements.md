@@ -120,3 +120,24 @@ copied into a generated context or moved from heap handles. `join` waits for the
 releases the context. Every `thread_handle` must be joined in the same function; an unjoined handle
 is `ZLANG3012`. Detached threads are not part of this contract. `parallel` may later be defined as
 sugar over explicit `spawn`/`join`, not as a separate model.
+
+## Executors, strands and timers
+
+```zlang
+stack executor pool = executor(2U);
+stack strand ordered = strand(pool);
+submit(pool, task, move payload);
+submit(ordered, task, move payload);
+stack timer alarm = after(100U, task, move payload);
+
+join(pool);
+join(ordered);
+join(alarm);
+```
+
+`executor` creates a fixed worker pool. `strand` is a serialized executor. `submit` enqueues a
+declared function with copied or moved scalar arguments. `after` creates a one-shot timer that
+submits the task after a `uint32` millisecond delay. The generated C packs arguments into a
+call-site context and releases it after the task completes. Every executor, strand and timer must
+be joined in the declaring function; an unjoined handle is `ZLANG3012`. Timers use a monotonic
+delay and provide no real-time guarantee.

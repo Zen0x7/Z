@@ -17,6 +17,7 @@ zlang input.zlang --emit-c --disable-comments # omit source comments from input.
 zlang input.zlang --timing                # instrument registered stdlib calls
 zlang input.zlang --dump                  # enable bounded result dump storage
 zlang input.zlang --dump-lifetime          # print the static lifetime plan
+zlang input.zlang --dump-lifetime=json  # machine-readable lifetime plan
 ```
 
 `init` creates `app/app.zlang`, `zlang.yaml`, `native/zlang/runtime.h`, `native/app/bootstrap.h`,

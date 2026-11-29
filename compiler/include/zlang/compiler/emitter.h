@@ -93,6 +93,8 @@ typedef struct zlang_array_specialization_t {
     const char *type_name_;
     uint32_t rank_;
     uint32_t extents_[ZLANG_ARRAY_MAX_RANK];
+    bool is_element_heap_;
+    bool is_outer_heap_;
 } zlang_array_specialization_t;
 
 typedef struct zlang_emitted_array_helper_t {

@@ -1,6 +1,6 @@
 # Zlang roadmap
 
-Current version: **0.45**
+Current version: **0.47**
 
 This file is a compact record of delivered language levels, locked decisions and remaining work. The
 published specification at <https://z.iantorres.cl/docs/specification> is normative. Detailed design
@@ -205,3 +205,9 @@ removed after their decisions landed or were superseded by the site specificatio
   delivered.
 - `--dump-lifetime` prints the static lifetime plan. — delivered.
 - Fixed capacities raised for medium projects. — delivered.
+
+## 0.46–0.47 robustness and scheduling
+
+- CFG ownership analysis, stable owner IDs, interprocedural summaries and lifetime JSON. — delivered.
+- Storage-shape specialization bodies derived from call sites. — delivered.
+- Explicit `spawn`/`join`, `executor`, `strand`, `submit`, `after` and `timer`. — delivered.

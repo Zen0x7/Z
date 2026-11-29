@@ -84,7 +84,11 @@ typedef enum zlang_expression_kind_t {
     zlang_expression_view_,
     zlang_expression_variant_construct_,
     zlang_expression_variant_pattern_,
-    zlang_expression_spawn_
+    zlang_expression_spawn_,
+    zlang_expression_executor_,
+    zlang_expression_strand_,
+    zlang_expression_timer_,
+    zlang_expression_submit_
 } zlang_expression_kind_t;
 
 typedef enum zlang_storage_kind_t {

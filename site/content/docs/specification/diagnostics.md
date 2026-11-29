@@ -51,7 +51,13 @@ file:line:column: error[ZLANGxxxx]: message
 | `ZLANG3010` | illegal move |
 | `ZLANG3011` | heap control-flow lifetime violation |
 | `ZLANG3012` | unjoined thread handle |
-| `ZLANG3013` | unsupported spawn argument |
+| `ZLANG3013` | unsupported spawn or async argument |
+| `ZLANG3014` | ownership leak on a CFG exit |
+| `ZLANG3015` | ownership double release |
+| `ZLANG3016` | ownership escape or invalid thread domain |
+| `ZLANG3017` | move into native bridge |
+| `ZLANG3018` | invalid nested lock order |
+| `ZLANG3019` | specialization capacity exceeded |
 
 Legacy postfix array declarations and reserved identifiers use `ZLANG1004`. Invalid generic applications, duplicate type parameters and exhausted generic capacity are reported through the syntax, type and resource classes.
 

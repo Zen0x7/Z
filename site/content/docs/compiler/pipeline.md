@@ -13,7 +13,7 @@ source.zlang
   -> parser         flat AST
   -> semantics      names, types and diagnostics
   -> planner        storage for each declaration
-  -> emitter        C99 source
+  -> emitter        C11 source
   -> C compiler     native executable
 ```
 

@@ -47,7 +47,7 @@ Generic structs cannot inherit, use traits or declare constructors or static met
 
 ## Monomorphization
 
-The compiler monomorphizes each used application into a concrete C99 type or function with substituted type names. There is no runtime generic value, no runtime type lookup and no reflection.
+The compiler monomorphizes each used application into a concrete C11 type or function with substituted type names. There is no runtime generic value, no runtime type lookup and no reflection.
 
 For the example above, the emitted C contains one concrete struct and one concrete function:
 

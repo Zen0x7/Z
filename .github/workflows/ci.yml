@@ -112,7 +112,7 @@ jobs:
         run: >-
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
-          -DCMAKE_C_STANDARD=99
+          -DCMAKE_C_STANDARD=11
           -DCMAKE_C_STANDARD_REQUIRED=ON
           -DCMAKE_C_EXTENSIONS=OFF
           -DZLANG_SANITIZER=hwaddress
@@ -167,7 +167,7 @@ jobs:
         run: >-
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
-          -DCMAKE_C_STANDARD=99
+          -DCMAKE_C_STANDARD=11
           -DCMAKE_C_STANDARD_REQUIRED=ON
           -DCMAKE_C_EXTENSIONS=OFF
           -DZLANG_SANITIZER=${{ matrix.sanitizer }}
@@ -239,7 +239,7 @@ jobs:
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja \
             -DCMAKE_C_COMPILER=gcc \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF
           cmake --build build
@@ -266,7 +266,7 @@ jobs:
                 cmake ninja-build gcc libc6-dev
               cmake -Wdev --warn-uninitialized -S . -B build -G Ninja \
                 -DCMAKE_BUILD_TYPE=Debug \
-                -DCMAKE_C_STANDARD=99 \
+                -DCMAKE_C_STANDARD=11 \
                 -DCMAKE_C_STANDARD_REQUIRED=ON \
                 -DCMAKE_C_EXTENSIONS=OFF
               cmake --build build
@@ -291,7 +291,7 @@ jobs:
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_C_FLAGS=-m32 \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF
           cmake --build build
@@ -314,7 +314,7 @@ jobs:
         run: |
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF
           cmake --build build
@@ -343,7 +343,7 @@ jobs:
         run: >-
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
-          -DCMAKE_C_STANDARD=99
+          -DCMAKE_C_STANDARD=11
           -DCMAKE_C_STANDARD_REQUIRED=ON
           -DCMAKE_C_EXTENSIONS=OFF
           -DZLANG_COVERAGE=ON
@@ -384,13 +384,13 @@ jobs:
           cppcheck --enable=warning,style,performance,portability
           --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem
           --suppress=normalCheckLevelMaxBranches
-          --std=c99 -Iinclude -Icompiler/include include compiler tests fuzz tools
+          --std=c11 -Iinclude -Icompiler/include include compiler tests fuzz tools
       - name: clang-tidy
         run: |
           cmake -Wdev --warn-uninitialized -S . -B build-tidy -G Ninja \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_C_CLANG_TIDY=clang-tidy \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF
           cmake --build build-tidy
@@ -411,7 +411,7 @@ jobs:
           cmake -Wdev --warn-uninitialized -Werror=dev -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_C_COMPILER=clang
-          -DCMAKE_C_STANDARD=99
+          -DCMAKE_C_STANDARD=11
           -DCMAKE_C_STANDARD_REQUIRED=ON
           -DCMAKE_C_EXTENSIONS=OFF
       - name: Build and test
@@ -436,7 +436,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_C_COMPILER=gcc \
             -DCMAKE_C_FLAGS=-fanalyzer \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF
           cmake --build build
@@ -458,7 +458,7 @@ jobs:
         run: ./scripts/configure_generated_files.sh
       - name: Analyze all translation units
         run: >-
-          clang --analyze -std=c99 -DZLANG_SOURCE_DIR='"${{ github.workspace }}"'
+          clang --analyze -std=c11 -DZLANG_SOURCE_DIR='"${{ github.workspace }}"'
           -Iinclude -Ibuild/generated/include -Wall -Wextra -Werror
           -Xanalyzer -analyzer-output=text
           tests/version/version_tests.c
@@ -496,7 +496,7 @@ jobs:
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF \
             -DZLANG_BUILD_TESTS=OFF
@@ -504,7 +504,7 @@ jobs:
           cmake --install build --prefix "$PWD/install"
           cmake -Wdev --warn-uninitialized -S tests/consumer -B build-consumer -G Ninja \
             -DCMAKE_C_COMPILER=gcc \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF \
             -DCMAKE_PREFIX_PATH="$PWD/install"
@@ -527,7 +527,7 @@ jobs:
           cmake -Wdev --warn-uninitialized -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_C_COMPILER=clang \
-            -DCMAKE_C_STANDARD=99 \
+            -DCMAKE_C_STANDARD=11 \
             -DCMAKE_C_STANDARD_REQUIRED=ON \
             -DCMAKE_C_EXTENSIONS=OFF \
             -DZLANG_BUILD_TESTS=OFF \

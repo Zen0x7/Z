@@ -1,5 +1,5 @@
 /** @file
- * @brief C99 source emitter API.
+ * @brief C11 source emitter API.
  */
 
 #ifndef ZLANG_COMPILER_EMITTER_H

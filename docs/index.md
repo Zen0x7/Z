@@ -2,7 +2,7 @@
 
 Z contains two related pieces:
 
-- `libzlang`, a header-only C99 runtime library used by generated programs.
+- `libzlang`, a header-only C11 runtime library used by generated programs.
 - `zlang`, a source-to-source compiler that translates Zlang into portable C.
 
 The CMake targets are `zlang::zlang` for the runtime, `zlang::compiler_core` for the compiler
@@ -47,7 +47,7 @@ part of the product contract.
 | `zlang/compiler/diagnostics.h` | Stable diagnostic codes and source locations |
 | `zlang/compiler/semantics.h` | Type and binding checks |
 | `zlang/compiler/planner.h` | Compile-time storage placement |
-| `zlang/compiler/emitter.h` | C99 emitter |
+| `zlang/compiler/emitter.h` | C11 emitter |
 
 ## CLI
 
@@ -72,5 +72,5 @@ ctest --test-dir build --output-on-failure
 cmake --build build --target zlang_coverage
 ```
 
-The canonical language level is C99. CI also compiles C11, C17 and C23, with sanitizers and on
+The canonical language level is C11. CI also compiles C17 and C23, with sanitizers and on
 multiple architectures.

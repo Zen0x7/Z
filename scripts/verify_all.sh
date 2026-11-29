@@ -59,7 +59,7 @@ clang-format --dry-run --Werror \
 step 'cppcheck'
 cppcheck --enable=warning,style,performance,portability --error-exitcode=1 \
     --inline-suppr --suppress=missingIncludeSystem \
-    --suppress=normalCheckLevelMaxBranches --suppress=toomanyconfigs --std=c99 \
+    --suppress=normalCheckLevelMaxBranches --suppress=toomanyconfigs --std=c11 \
     -Iinclude -Icompiler/include include compiler tests fuzz tools
 
 step 'clang-tidy'
@@ -67,14 +67,14 @@ configure_and_build "${verify_root}/tidy" \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_C_COMPILER=clang \
     -DCMAKE_C_CLANG_TIDY=clang-tidy \
-    -DCMAKE_C_STANDARD=99 \
+    -DCMAKE_C_STANDARD=11 \
     -DCMAKE_C_STANDARD_REQUIRED=ON \
     -DCMAKE_C_EXTENSIONS=OFF
 
 step 'clang --analyze'
 generated_include="${verify_root}/generated/include"
 "${root}/scripts/configure_generated_files.sh" "${generated_include}"
-clang --analyze -std=c99 -DZLANG_SOURCE_DIR="\"${root}\"" \
+clang --analyze -std=c11 -DZLANG_SOURCE_DIR="\"${root}\"" \
     -Iinclude -Icompiler/include -I"${generated_include}" \
     -Wall -Wextra -Werror -Xanalyzer -analyzer-output=text \
     tests/version/version_tests.c \
@@ -87,7 +87,7 @@ step 'normal build and tests'
 configure_and_build "${verify_root}/normal" \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_C_COMPILER=clang \
-    -DCMAKE_C_STANDARD=99 \
+    -DCMAKE_C_STANDARD=11 \
     -DCMAKE_C_STANDARD_REQUIRED=ON \
     -DCMAKE_C_EXTENSIONS=OFF
 run_ctest "${verify_root}/normal"
@@ -108,7 +108,7 @@ for sanitizer in address undefined integer; do
     configure_and_build "${verify_root}/sanitizer-${sanitizer}" \
         -DCMAKE_BUILD_TYPE=Debug \
         -DCMAKE_C_COMPILER=clang \
-        -DCMAKE_C_STANDARD=99 \
+        -DCMAKE_C_STANDARD=11 \
         -DCMAKE_C_STANDARD_REQUIRED=ON \
         -DCMAKE_C_EXTENSIONS=OFF \
         -DZLANG_SANITIZER="${sanitizer}"
@@ -119,7 +119,7 @@ step 'valgrind memcheck'
 configure_and_build "${verify_root}/valgrind" \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_C_COMPILER=gcc \
-    -DCMAKE_C_STANDARD=99 \
+    -DCMAKE_C_STANDARD=11 \
     -DCMAKE_C_STANDARD_REQUIRED=ON \
     -DCMAKE_C_EXTENSIONS=OFF
 shopt -s nullglob
@@ -138,7 +138,7 @@ step 'coverage'
 cmake -Wdev --warn-uninitialized -S "${root}" -B "${verify_root}/coverage" -G Ninja \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_C_COMPILER=gcc \
-    -DCMAKE_C_STANDARD=99 \
+    -DCMAKE_C_STANDARD=11 \
     -DCMAKE_C_STANDARD_REQUIRED=ON \
     -DCMAKE_C_EXTENSIONS=OFF \
     -DZLANG_COVERAGE=ON
@@ -152,14 +152,14 @@ install_dir="${verify_root}/install"
 configure_and_build "${verify_root}/package" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER=gcc \
-    -DCMAKE_C_STANDARD=99 \
+    -DCMAKE_C_STANDARD=11 \
     -DCMAKE_C_STANDARD_REQUIRED=ON \
     -DCMAKE_C_EXTENSIONS=OFF \
     -DZLANG_BUILD_TESTS=OFF
 cmake --install "${verify_root}/package" --prefix "${install_dir}"
 cmake -Wdev --warn-uninitialized -S "${root}/tests/consumer" -B "${verify_root}/consumer" -G Ninja \
     -DCMAKE_C_COMPILER=gcc \
-    -DCMAKE_C_STANDARD=99 \
+    -DCMAKE_C_STANDARD=11 \
     -DCMAKE_C_STANDARD_REQUIRED=ON \
     -DCMAKE_C_EXTENSIONS=OFF \
     -DCMAKE_PREFIX_PATH="${install_dir}"
@@ -170,7 +170,7 @@ step 'libFuzzer smoke'
 configure_and_build "${verify_root}/fuzz" \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_C_COMPILER=clang \
-    -DCMAKE_C_STANDARD=99 \
+    -DCMAKE_C_STANDARD=11 \
     -DCMAKE_C_STANDARD_REQUIRED=ON \
     -DCMAKE_C_EXTENSIONS=OFF \
     -DZLANG_BUILD_TESTS=OFF \

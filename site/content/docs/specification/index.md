@@ -17,7 +17,7 @@ The rule behind the language:
 
 ## Scope
 
-Zlang is source-to-source. It compiles to C99. Generated C calls the `zlang_*` runtime, and a native toolchain produces the executable.
+Zlang is source-to-source. It compiles to C11. Generated C calls the `zlang_*` runtime, and a native toolchain produces the executable.
 
 Zlang has no virtual machine, no intermediate bytecode, no runtime type metadata, no runtime names and no garbage collector. Names, types, capacities, parameter modes and storage locations exist only in the compiler.
 
@@ -36,7 +36,7 @@ A conforming program satisfies every static rule in this specification.
 
 ## Normative references
 
-- ISO/IEC 9899:1999 (C99), the target output language.
+- ISO/IEC 9899:1999 (C11), the target output language.
 - `include/zlang/**`, the public C API that generated code may call.
 - The [grammar](/docs/specification/grammar) and [diagnostics](/docs/specification/diagnostics) clauses of this specification.
 

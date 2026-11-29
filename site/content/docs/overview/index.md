@@ -7,7 +7,7 @@ navigation:
 
 # Overview
 
-Zlang is a small source-to-source language. You write `.zlang` programs, and `zlang` writes C99. Your normal C compiler builds the executable.
+Zlang is a small source-to-source language. You write `.zlang` programs, and `zlang` writes C11. Your normal C compiler builds the executable.
 
 The language is for programs whose sizes are known before they run. An array has a fixed capacity. A string has a fixed capacity. Arithmetic and indexes are checked.
 
@@ -15,7 +15,7 @@ The language is for programs whose sizes are known before they run. An array has
 
 - `zlang`, the compiler.
 - `libzlang`, a header-only runtime.
-- C99 output you can read, compile and debug.
+- C11 output you can read, compile and debug.
 
 There is no VM, no bytecode and no runtime allocator hidden behind the source.
 

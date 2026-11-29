@@ -11,7 +11,7 @@
 #include <string.h>
 
 /** @file
- * @brief Stable C99 stream contract for every native Zlang IO facility.
+ * @brief Stable C11 stream contract for every native Zlang IO facility.
  *
  * A stream is a trivially copyable borrowed handle. It owns no storage and performs no allocation.
  * Backends provide read and write operations through a constant operations table. The stdio,

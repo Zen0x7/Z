@@ -8,7 +8,7 @@ source.zlang
   -> parser         flat AST with expression and statement indices
   -> semantics      scopes, bindings, type checks and diagnostics
   -> memory planner automatic vs static placement using a byte budget
-  -> emitter        portable C99 source
+  -> emitter        portable C11 source
   -> host compiler  native executable
 ```
 
@@ -114,7 +114,7 @@ folded, cached or reordered.
 
 ## Generic compilation (0.30–0.33)
 
-User generics are AST templates. Each concrete application is monomorphized into an ordinary C99
+User generics are AST templates. Each concrete application is monomorphized into an ordinary C11
 type or function with substituted source type names. C identifiers are sanitized from canonical
 source names, so `Pair<int32, boolean>` becomes `app_struct_pair_integer_boolean_t`.
 

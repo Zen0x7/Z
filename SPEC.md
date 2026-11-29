@@ -8,7 +8,7 @@ it. When it disagrees with the site, the site wins until this file is updated.
 
 ## Contract summary
 
-Zlang is a source-to-source language. `zlang` emits C99 that calls the header-only `zlang_*` runtime;
+Zlang is a source-to-source language. `zlang` emits C11 that calls the header-only `zlang_*` runtime;
 a native C toolchain produces the executable. There is no VM, bytecode, runtime type metadata,
 garbage collector or hidden heap allocator; heap lifetime is planned statically and released through replaceable hooks. Names, types, capacities and storage locations are
 resolved by the compiler.
@@ -60,7 +60,7 @@ yet accepted.
 ## Generics
 
 A declaration may list up to four type parameters; an application may pass up to four concrete type
-arguments. Each application is monomorphized into a concrete C99 type or function. Generic structs
+arguments. Each application is monomorphized into a concrete C11 type or function. Generic structs
 support flat instance methods; generic functions must be top-level and flat. Generic traits,
 generic inheritance and variadic type packs remain out of scope.
 
@@ -216,7 +216,7 @@ return match (shape) {
 ```
 
 `match` remains a value expression; arms produce values and contain no `return`. Payload fields are
-plain scalar or enum values. The C99 layout uses an internal tag and a union. No heap, vtable or
+plain scalar or enum values. The C11 layout uses an internal tag and a union. No heap, vtable or
 runtime type lookup is emitted. Duplicate constructors and duplicate match patterns are diagnostics.
 A variant match is exhaustive when every constructor has an arm; missing constructors are
 `ZLANG2007`, and `default` that hides an uncovered constructor is `ZLANG2008`.

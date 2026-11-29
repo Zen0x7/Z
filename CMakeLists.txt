@@ -31,9 +31,9 @@ target_include_directories(zlang INTERFACE
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
     "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
 
-# C99 is the canonical standard: static inline + <stdint.h> are enough and it is
+# C11 is the canonical standard: static inline + <stdint.h> are enough and it is
 # the widest common denominator across every platform in the CI matrix.
-target_compile_features(zlang INTERFACE c_std_99)
+target_compile_features(zlang INTERFACE c_std_11)
 
 install(TARGETS zlang EXPORT zlangTargets)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/"

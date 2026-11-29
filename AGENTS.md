@@ -2,7 +2,7 @@
 
 ## Start here
 
-Z is a source-to-source language and a header-only C99 library. `zlang` emits readable C99 that calls the
+Z is a source-to-source language and a header-only C11 library. `zlang` emits readable C11 that calls the
 `zlang_*` runtime; a native C toolchain produces the executable. The CMake target is `zlang::zlang`.
 There is no compiled library to install and no ABI to manage.
 
@@ -90,7 +90,7 @@ The runner covers:
 
 - `clang-format --dry-run --Werror` and `cppcheck` with the same source set and options as CI.
 - A clang-tidy build and `clang --analyze` over the analyzer translation units.
-- Debug Clang C99 build plus full CTest suite.
+- Debug Clang C11 build plus full CTest suite.
 - GCC Release builds and full CTest suite for C11, C17 and C23.
 - Address, undefined and integer sanitizer builds plus full CTest suites.
 - Valgrind memcheck over every test executable.
@@ -179,7 +179,7 @@ keep the notices current.
 
 ## Key decisions
 
-- **Header-only C99 baseline**: widest compiler and platform reach. CI covers C99/C11/C17/C23 with
+- **Header-only C11 baseline**: widest compiler and platform reach. CI covers C11/C17/C17/C23 with
   GCC and Clang, plus MSVC, clang-cl and MinGW.
 - **No mutable global variables**: state travels in context structs passed by pointer. This keeps
   tests independent and process parallelism safe.

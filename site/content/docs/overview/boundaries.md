@@ -18,7 +18,7 @@ Zlang has a narrow scope.
 - native loops;
 - explicit `main`;
 - domain-based standard library imports;
-- C99 output.
+- C11 output.
 
 ## Not included
 

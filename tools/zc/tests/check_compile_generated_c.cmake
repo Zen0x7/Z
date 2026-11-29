@@ -33,7 +33,7 @@ if(C_COMPILER_ID MATCHES "MSVC" OR C_COMPILER_FRONTEND STREQUAL "MSVC")
         ERROR_VARIABLE _compile_error)
 else()
     execute_process(
-        COMMAND "${C_COMPILER}" -std=c99 -Wall -Wextra -Werror -pedantic
+        COMMAND "${C_COMPILER}" -std=c11 -Wall -Wextra -Werror -pedantic
                 "-I${INCLUDE_DIR}" -c "${_emitted}" -o "${_object}"
         RESULT_VARIABLE _compile_result
         OUTPUT_VARIABLE _compile_output

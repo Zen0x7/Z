@@ -1,4 +1,4 @@
-extern function abs(clone int32 value): clone int32 from "stdlib.h";
+function abs(clone int32 value): clone int32 from "stdlib.h";
 
 function main(): clone int32 {
     return abs(-7);

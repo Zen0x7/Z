@@ -79,7 +79,7 @@ Pair<int32, boolean> pair;
 int32 value = identity<int32>(pair.first);
 ```
 
-A declaration may list up to four type parameters. An application may pass up to four concrete type arguments. Nested type arguments are not part of the language. Each application is monomorphized into a concrete C99 type or function. No runtime generic representation, heap allocation or reflection is emitted.
+A declaration may list up to four type parameters. An application may pass up to four concrete type arguments. Nested type arguments are not part of the language. Each application is monomorphized into a concrete C11 type or function. No runtime generic representation, heap allocation or reflection is emitted.
 
 ## Native results
 
@@ -93,7 +93,7 @@ A declaration may list up to four type parameters. An application may pass up to
 | `STATUS_INVALID_ARGUMENT` | invalid argument |
 | `STATUS_CAPACITY` | capacity exceeded |
 
-The compiler maps native applications to the layouts in `<zlang/standard/result/result.h>` and emits a concrete C99 typedef for user payload applications. `what` is a read-only view of a fixed literal message. No allocation or runtime formatting is performed unless `dump()` is compiled in. Since Zlang 0.37 every registered standard library function returns `result_type<T, status_code>`; `T` is its obvious ideal value, pure and total functions report `STATUS_SUCCESS` for valid input, and programmer and resource errors remain traps.
+The compiler maps native applications to the layouts in `<zlang/standard/result/result.h>` and emits a concrete C11 typedef for user payload applications. `what` is a read-only view of a fixed literal message. No allocation or runtime formatting is performed unless `dump()` is compiled in. Since Zlang 0.37 every registered standard library function returns `result_type<T, status_code>`; `T` is its obvious ideal value, pure and total functions report `STATUS_SUCCESS` for valid input, and programmer and resource errors remain traps.
 
 ## Result capabilities
 
@@ -145,7 +145,7 @@ return match (shape) {
 };
 ```
 
-The runtime representation is an internal tag plus a C99 union. No heap allocation, vtable or
+The runtime representation is an internal tag plus a C11 union. No heap allocation, vtable or
 runtime name lookup is emitted. Variant payload fields are scalar or enum values.
 
 A `match` over a variant is exhaustive when every constructor has an arm. Exhaustive variant

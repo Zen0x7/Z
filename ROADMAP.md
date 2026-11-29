@@ -8,12 +8,12 @@ history for old releases was folded into this summary and the site pages.
 
 ## Guiding rule
 
-A Zlang program is a set of compile-time decisions that produces ordinary C99. Nothing is decided
+A Zlang program is a set of compile-time decisions that produces ordinary C11. Nothing is decided
 at runtime that could have been decided at compile time.
 
 ## Locked decisions
 
-- Source-to-source compilation to C99; no VM, bytecode, runtime type metadata or garbage collector.
+- Source-to-source compilation to C11; no VM, bytecode, runtime type metadata or garbage collector.
 - Header-only `zlang_*` runtime; generated C never allocates on the heap.
 - Fixed-shape arrays with compile-time storage and bounds-checked access.
 - Native C control flow; no callbacks or hidden runtime dispatch except internal vtables for
@@ -136,7 +136,7 @@ a used trait, and that every trait requirement is satisfied by an implemented in
 - Constructor calls that produce a variant value — planned.
 - Destructuring `match` patterns with optional `default` for exhaustive variants — delivered.
 - `extern struct` with header or `@native` alias — delivered.
-- C99 tag + union layout with no heap, vtable or runtime lookup — planned.
+- C11 tag + union layout with no heap, vtable or runtime lookup — planned.
 
 ## Remaining work
 

@@ -16,7 +16,7 @@
 </p>
 
 Zlang is a small source-to-source language for bounded, deterministic programs. You write
-`.zlang` source, `zlang` emits readable C99, and your normal C toolchain builds the
+`.zlang` source, `zlang` emits readable C11, and your normal C toolchain builds the
 executable. The runtime is header-only.
 
 There is no VM, bytecode, garbage collector or hidden runtime allocator. Types, capacities,
@@ -73,7 +73,7 @@ third-party notices live in `site/THIRD_PARTY_NOTICES.md`.
 
 ## Design in three lines
 
-- Header-only C99 runtime and no compiled library to install.
+- Header-only C11 runtime and no compiled library to install.
 - Fixed-shape arrays with compile-time storage and bounds checks that trap on violation.
 - Explicit `clone` / `reference` modes, compile-time generics and bounded standard domains.
 

@@ -23,7 +23,7 @@ function isDocsActive(to: string) {
     <div class="site-container topbar">
       <NuxtLink to="/" class="brand" aria-label="Zlang home">
         <BrandLogo width="144" height="36" class="brand__logo" />
-        <span class="brand__tag">source → C99</span>
+        <span class="brand__tag">source → C11</span>
       </NuxtLink>
 
       <div class="topbar__actions hidden items-center gap-2 lg:flex">

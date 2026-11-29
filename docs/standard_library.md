@@ -347,7 +347,7 @@ runtime correctness from language integration.
 
 Portability rules:
 
-- tests depend only on C99 and Zlang headers;
+- tests depend only on C11 and Zlang headers;
 - no third-party test framework;
 - no locale, timezone or host entropy in expected stdout;
 - `DRAFT`/`UNSAFE` entropy functions assert ranges or structural invariants, not exact values;

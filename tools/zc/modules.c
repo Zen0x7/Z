@@ -147,22 +147,6 @@ static bool zlang_modules_normalize(const char *path, char *output, size_t capac
 
 static bool zlang_modules_within_root(const zlang_modules_t *modules, const char *path);
 
-static bool zlang_modules_find_native(zlang_modules_t *modules, const char *alias,
-                                      zlang_native_t **output) {
-    if (modules == NULL || alias == NULL) {
-        return false;
-    }
-    for (size_t _index = 0U; _index < modules->native_count_; ++_index) {
-        if (strcmp(modules->natives_[_index].alias_, alias) == 0) {
-            if (output != NULL) {
-                *output = &modules->natives_[_index];
-            }
-            return true;
-        }
-    }
-    return false;
-}
-
 static bool zlang_modules_file_exists(const char *path) {
     if (path == NULL || path[0] == '\0') {
         return false;
@@ -526,14 +510,15 @@ static bool zlang_modules_alias_header(zlang_modules_t *modules, const char *val
         (_native_k->bridge_header_[0] == '\0' && _native_k->header_[0] == '\0')) {
         return false;
     }
-    const char *const _header_k =
-        _native_k->bridge_header_[0] != '\0' ? _native_k->bridge_header_ : _native_k->header_;
+    _native_k->used_ = true;
+    if (_native_k->bridge_header_[0] != '\0') {
+        return zlang_modules_native_bridge_header_text(_native_k, output, capacity);
+    }
     char _full_k[ZLANG_MODULE_PATH_CAPACITY];
-    if (!zlang_modules_resolve_native_path(modules, _header_k, _full_k, sizeof(_full_k)) ||
+    if (!zlang_modules_resolve_native_path(modules, _native_k->header_, _full_k, sizeof(_full_k)) ||
         !zlang_modules_file_exists(_full_k)) {
         return false;
     }
-    _native_k->used_ = true;
     const char *const _relative_k = zlang_modules_relative_path(modules, _full_k);
     return zlang_modules_copy(output, capacity, _relative_k);
 }
@@ -563,9 +548,14 @@ static bool zlang_modules_resolve(const zlang_modules_t *modules, const char *ba
         }
         memcpy(_alias_k, specifier + 1U, _alias_length_k);
         _alias_k[_alias_length_k] = '\0';
-        zlang_native_t *_native_k = NULL;
-        if (zlang_modules_find_native((zlang_modules_t *)(uintptr_t)modules, _alias_k,
-                                      &_native_k)) {
+        const zlang_native_t *_native_k = NULL;
+        for (size_t _index = 0U; _index < modules->native_count_; ++_index) {
+            if (strcmp(modules->natives_[_index].alias_, _alias_k) == 0) {
+                _native_k = &modules->natives_[_index];
+                break;
+            }
+        }
+        if (_native_k != NULL) {
             if (!zlang_modules_native_specifier_path(modules, _native_k, _slash_k + 1, _path_k,
                                                      sizeof(_path_k))) {
                 return false;
@@ -967,15 +957,18 @@ static bool zlang_modules_transform(zlang_modules_t *modules, zlang_module_t *mo
         const char *_replacement_k = NULL;
         if (_token_k->kind_ == zlang_token_string_literal_) {
             char _alias_header_k[ZLANG_MODULE_PATH_CAPACITY];
-            char _alias_text_k[ZLANG_MODULE_PATH_CAPACITY + 2U];
             char _token_text_k[ZLANG_MODULE_PATH_CAPACITY];
-            const int _quoted_k = snprintf(_token_text_k, sizeof(_token_text_k), "\"%.*s\"",
-                                           (int)_token_k->value_length_, _token_k->text_);
-            if (_quoted_k < 0 || (size_t)_quoted_k >= sizeof(_token_text_k)) {
-                return false;
-            }
+            const size_t _quoted_capacity_k = sizeof(_token_text_k) - 3U;
+            const size_t _quoted_length_k = _token_k->value_length_ < _quoted_capacity_k
+                                                ? _token_k->value_length_
+                                                : _quoted_capacity_k;
+            _token_text_k[0] = '\"';
+            memcpy(_token_text_k + 1U, _token_k->text_, _quoted_length_k);
+            _token_text_k[_quoted_length_k + 1U] = '\"';
+            _token_text_k[_quoted_length_k + 2U] = '\0';
             if (zlang_modules_alias_header(modules, _token_text_k, _alias_header_k,
                                            sizeof(_alias_header_k))) {
+                char _alias_text_k[ZLANG_MODULE_PATH_CAPACITY + 2U];
                 const int _written_k =
                     snprintf(_alias_text_k, sizeof(_alias_text_k), "\"%s\"", _alias_header_k);
                 if (_written_k < 0 || (size_t)_written_k >= sizeof(_alias_text_k)) {
@@ -1244,6 +1237,18 @@ bool zlang_modules_native_bridge_header(const zlang_modules_t *modules,
                modules,
                native->bridge_header_[0] != '\0' ? native->bridge_header_ : native->header_, output,
                capacity);
+}
+
+bool zlang_modules_native_bridge_header_text(const zlang_native_t *native, char *output,
+                                             size_t capacity) {
+    if (native == NULL || output == NULL || capacity == 0U || native->bridge_header_[0] == '\0') {
+        return false;
+    }
+    const char *_text_k = native->bridge_header_;
+    if (_text_k[0] == '.' && _text_k[1] == '/') {
+        _text_k += 2U;
+    }
+    return zlang_modules_copy(output, capacity, _text_k);
 }
 
 bool zlang_modules_native_bridge_output(const zlang_modules_t *modules,

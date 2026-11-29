@@ -23,7 +23,7 @@ CORE_SOURCES=(
   "$REPO/compiler/src/stdlib.c"
 )
 
-emcc -std=c99 -O2 \
+emcc -std=c11 -O2 \
   -I"$REPO/compiler/include" \
   -s MODULARIZE \
   -s EXPORT_ES6 \

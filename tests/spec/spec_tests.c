@@ -2094,10 +2094,10 @@ static void rejects_view_from_const_array(zlang_test_context_t *const context) {
                 zlang_spec_count_diagnostics(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) > 0U);
 }
 
-static void emits_extern_function_call(zlang_test_context_t *const context) {
+static void emits_bridge_function_call(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "extern function abs(clone int32 value): clone int32 from \"stdlib.h\";\n"
+        "function abs(clone int32 value): clone int32 from \"stdlib.h\";\n"
         "function main(): clone int32 {\n"
         "    return abs(-7);\n"
         "}";
@@ -2108,18 +2108,18 @@ static void emits_extern_function_call(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_abs") == NULL);
 }
 
-static void rejects_extern_function_body(zlang_test_context_t *const context) {
+static void rejects_bridge_function_body(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "extern function bad(clone int32 value): clone int32 from \"stdlib.h\" { return value; }";
+        "function bad(clone int32 value): clone int32 from \"stdlib.h\" { return value; }";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
 }
 
-static void emits_local_extern_include(zlang_test_context_t *const context) {
+static void emits_local_bridge_include(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "extern function my_add(clone int32 left, clone int32 right): clone int32 "
+        "function my_add(clone int32 left, clone int32 right): clone int32 "
         "from \"native/my_math.h\";\n"
         "function main(): clone int32 {\n"
         "    return my_add(2, 3);\n"
@@ -2677,33 +2677,6 @@ static void warns_default_hides_variant(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_DEFAULT_HIDES_VARIANTS));
-}
-
-static void emits_extern_struct(zlang_test_context_t *const context) {
-    zlang_spec_session_t _session;
-    const char *const _source_k = "extern struct Point { int32 x; int32 y; } from \"point.h\";\n"
-                                  "function sum(): clone int32 {\n"
-                                  "    stack Point p;\n"
-                                  "    p.x = 2;\n"
-                                  "    p.y = 3;\n"
-                                  "    return p.x + p.y;\n"
-                                  "}\n";
-
-    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "#include <point.h>") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "typedef struct Point") == NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "Point app_local_p") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_local_p.x = 2") != NULL);
-}
-
-static void rejects_invalid_extern_struct(zlang_test_context_t *const context) {
-    zlang_spec_session_t _session;
-    const char *const _source_k =
-        "extern struct Point { array[2] int32 values; } from \"point.h\";";
-
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
-                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
 }
 
 static void rejects_stack_local_string_move(zlang_test_context_t *const context) {

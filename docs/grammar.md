@@ -3,7 +3,7 @@
 ## Scope
 
 Z is a small source-to-source language for bounded, deterministic programs. A Zlang program is
-translated to readable C99 that calls a small audited `zlang_*` runtime. There is no VM, no heap,
+translated to readable C11 that calls a small audited `zlang_*` runtime. There is no VM, no heap,
 no garbage collector and no runtime name lookup. All types, capacities and storage decisions are
 made by the compiler.
 
@@ -212,7 +212,7 @@ function identity<T>(clone T value): T {
 ```
 
 Use `Pair<int32, boolean>` and `identity<int32>(1)` to instantiate them. The compiler
-monomorphizes each application into a concrete C99 type or function. Generic structs cannot inherit,
+monomorphizes each application into a concrete C11 type or function. Generic structs cannot inherit,
 use traits or declare methods. Generic functions must be top-level and have flat bodies. Up to four
 type parameters and four arguments per application are supported.
 

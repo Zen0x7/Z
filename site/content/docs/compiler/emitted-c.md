@@ -7,7 +7,7 @@ navigation:
 
 # Emitted C
 
-`zlang` writes C99 into `<stem>.c`. The file starts with activation macros for imported functions, then the runtime includes. The Fibonacci example imports `write` from `@std/io`, so its golden C activates `ZLANG_STD_IO_WRITE_STRING` for strings and `ZLANG_STD_IO_WRITE_I32` for integers. This is an excerpt from `examples/algorithms/fibonacci/main.c`:
+`zlang` writes C11 into `<stem>.c`. The file starts with activation macros for imported functions, then the runtime includes. The Fibonacci example imports `write` from `@std/io`, so its golden C activates `ZLANG_STD_IO_WRITE_STRING` for strings and `ZLANG_STD_IO_WRITE_I32` for integers. This is an excerpt from `examples/algorithms/fibonacci/main.c`:
 
 ```c
 #define ZLANG_STD_IO_WRITE_STRING

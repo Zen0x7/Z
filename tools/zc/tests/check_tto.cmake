@@ -25,7 +25,7 @@ if(C_COMPILER_ID MATCHES "MSVC" OR C_COMPILER_FRONTEND STREQUAL "MSVC")
     execute_process(COMMAND "${C_COMPILER}" /nologo /W4 /WX /c "/I${INCLUDE_DIR}" "/Fo${_object}" "${_emitted}"
                     RESULT_VARIABLE _compile OUTPUT_VARIABLE _output ERROR_VARIABLE _error)
 else()
-    execute_process(COMMAND "${C_COMPILER}" -std=c99 -Wall -Wextra -Werror -pedantic "-I${INCLUDE_DIR}" -c "${_emitted}" -o "${_object}"
+    execute_process(COMMAND "${C_COMPILER}" -std=c11 -Wall -Wextra -Werror -pedantic "-I${INCLUDE_DIR}" -c "${_emitted}" -o "${_object}"
                     RESULT_VARIABLE _compile OUTPUT_VARIABLE _output ERROR_VARIABLE _error)
 endif()
 if(NOT _compile EQUAL 0)

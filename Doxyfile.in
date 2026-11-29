@@ -1,6 +1,6 @@
 PROJECT_NAME           = "Z / libzlang"
 PROJECT_NUMBER         = @ZLANG_PROJECT_VERSION@
-PROJECT_BRIEF          = "C99 runtime library and the Zlang @ZLANG_LANGUAGE_VERSION@ source-to-source compiler"
+PROJECT_BRIEF          = "C11 runtime library and the Zlang @ZLANG_LANGUAGE_VERSION@ source-to-source compiler"
 
 OUTPUT_DIRECTORY       = build/docs
 CREATE_SUBDIRS         = NO

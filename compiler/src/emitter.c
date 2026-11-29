@@ -1,5 +1,5 @@
 /** @file
- * @brief C99 emitter for the Zlang abstract syntax tree.
+ * @brief C11 emitter for the Zlang abstract syntax tree.
  */
 
 #include "zlang/compiler/emitter.h"

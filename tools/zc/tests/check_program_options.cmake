@@ -13,7 +13,7 @@ if(NOT _compile EQUAL 0)
     message(FATAL_ERROR "zlang failed: ${_error}${_compile_output}")
 endif()
 execute_process(
-    COMMAND "${C_COMPILER}" -std=c99 -O2 -I "${INCLUDE_DIR}" "${WORK_DIR}/${_stem}.c" -o "${_executable}"
+    COMMAND "${C_COMPILER}" -std=c11 -O2 -I "${INCLUDE_DIR}" "${WORK_DIR}/${_stem}.c" -o "${_executable}"
     RESULT_VARIABLE _build OUTPUT_VARIABLE _build_output ERROR_VARIABLE _build_error)
 if(NOT _build EQUAL 0)
     message(FATAL_ERROR "C compiler failed: ${_build_error}${_build_output}")

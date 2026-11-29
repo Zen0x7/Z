@@ -99,5 +99,7 @@ bool zlang_modules_native_bridge_header(const zlang_modules_t *modules,
 bool zlang_modules_native_bridge_output(const zlang_modules_t *modules,
                                         const zlang_native_t *native, char *output,
                                         size_t capacity);
+bool zlang_modules_native_bridge_header_text(const zlang_native_t *native, char *output,
+                                             size_t capacity);
 
 #endif

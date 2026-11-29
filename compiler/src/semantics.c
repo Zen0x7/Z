@@ -2414,9 +2414,13 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
     }
     case zlang_statement_array_declaration_: {
         if (statement->storage_ == zlang_storage_kind_heap_) {
-            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                                     "heap arrays are not implemented");
-            break;
+            if (context->current_function_ == NULL ||
+                zlang_find_struct(context->program_, statement->type_name_) != NULL ||
+                zlang_find_variant(context->program_, statement->type_name_) != NULL) {
+                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                         "heap arrays require scalar, enum or string elements");
+                break;
+            }
         }
         if (statement->is_move_expression_) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
@@ -2456,6 +2460,13 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             break;
         }
         _result_k = zlang_add_symbol(context, statement, statement->capacity_, true, false);
+        if (_result_k && statement->storage_ == zlang_storage_kind_heap_) {
+            zlang_symbol_t *const _heap_array_symbol_k =
+                zlang_find_mutable_symbol(context, statement->name_);
+            if (_heap_array_symbol_k != NULL) {
+                _heap_array_symbol_k->is_heap_ = true;
+            }
+        }
         break;
     }
     case zlang_statement_expression_:

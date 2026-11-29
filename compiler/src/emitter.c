@@ -687,9 +687,14 @@ static bool zlang_emit_lifetime_releases(zlang_emitter_t *emitter,
                                               emitter->current_move_mask_, _index - 1U);
         const zlang_emitted_symbol_t *const _symbol_k =
             zlang_find_active_symbol(emitter, _source_k);
+        const char *_release_name_k = NULL;
+        if (_symbol_k != NULL) {
+            _release_name_k = _symbol_k->storage_name_[0] != '\0' ? _symbol_k->storage_name_
+                                                                  : _symbol_k->generated_name_;
+        }
         if (_symbol_k == NULL || !zlang_append_indent(emitter, depth) ||
             !zlang_append_text(emitter, "zlang_heap_release(") ||
-            !zlang_append_text(emitter, _symbol_k->generated_name_) ||
+            !zlang_append_text(emitter, _release_name_k) ||
             (_field_k != NULL &&
              (!zlang_append_text(emitter, ".") || !zlang_append_field_name(emitter, _field_k))) ||
             !zlang_append_text(emitter, ");\n")) {
@@ -6463,7 +6468,7 @@ static bool zlang_emit_struct_initializer(const zlang_program_t *program, zlang_
     return zlang_append_text(emitter, "}");
 }
 
-// NOLINTNEXTLINE(misc-no-recursion)
+// NOLINTNEXTLINE(misc-no-recursion, readability-function-size)
 static bool zlang_emit_statement(const zlang_program_t *program,
                                  const zlang_ast_statement_t *statement, zlang_emitter_t *emitter,
                                  uint32_t depth) {
@@ -6820,11 +6825,13 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         const bool _array_alias_to_return_k =
             emitter->current_result_category_ == zlang_result_category_value_ &&
             emitter->current_move_source_ != NULL && zlang_is_move_alias(emitter, statement->name_);
+        const bool _heap_array_k = statement->storage_ == zlang_storage_kind_heap_;
         if (statement->capacity_ == 0U ||
             !zlang_register_symbol(emitter, statement->name_, statement->type_name_, "app_local_",
                                    statement->capacity_, statement->has_explicit_capacity_,
-                                   _string_elements_k && !_array_alias_to_return_k, true, false,
-                                   _name, sizeof(_name))) {
+                                   (_string_elements_k || _heap_array_k) &&
+                                       !_array_alias_to_return_k,
+                                   true, false, _name, sizeof(_name))) {
             return false;
         }
         const zlang_emitted_sequence_t *const _entry_k =
@@ -6840,6 +6847,34 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             for (uint32_t _axis = 0U; _axis < statement->rank_; ++_axis) {
                 _array_symbol_k->array_extents_[_axis] = statement->extents_[_axis];
             }
+        }
+        if (_heap_array_k && _array_symbol_k != NULL) {
+            if (!zlang_append_text(emitter, _entry_k->type_name_) ||
+                !zlang_append_text(emitter, " *") ||
+                !zlang_append_text(emitter, _array_symbol_k->storage_name_) ||
+                !zlang_append_text(emitter, " = zlang_heap_allocate(sizeof(") ||
+                !zlang_append_text(emitter, _entry_k->type_name_) ||
+                !zlang_append_text(emitter, "));\n") || !zlang_append_indent(emitter, depth) ||
+                !zlang_append_text(emitter, "#define ") || !zlang_append_text(emitter, _name) ||
+                !zlang_append_text(emitter, " (*") ||
+                !zlang_append_text(emitter, _array_symbol_k->storage_name_) ||
+                !zlang_append_text(emitter, ")\n") || !zlang_append_indent(emitter, depth)) {
+                return false;
+            }
+            if (!zlang_append_text(emitter, _name) || !zlang_append_text(emitter, " = (") ||
+                !zlang_append_text(emitter, _entry_k->type_name_) ||
+                !zlang_append_text(emitter, "){ ZLANG_ZERO };\n")) {
+                return false;
+            }
+            if (statement->expression_ != ZLANG_NO_EXPRESSION) {
+                if (!zlang_append_indent(emitter, depth) || !zlang_append_text(emitter, _name) ||
+                    !zlang_append_text(emitter, " = ") ||
+                    !zlang_emit_expression(program, statement->expression_, emitter) ||
+                    !zlang_append_text(emitter, ";\n")) {
+                    return false;
+                }
+            }
+            return zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
         }
         if (_array_alias_to_return_k && _array_symbol_k != NULL) {
             if (!zlang_copy_name("app_return", _array_symbol_k->generated_name_,

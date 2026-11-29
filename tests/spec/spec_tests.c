@@ -2779,18 +2779,6 @@ static void emits_heap_scalar_allocation_and_release(zlang_test_context_t *const
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_release(app_local_a)") != NULL);
 }
 
-static void rejects_heap_array(zlang_test_context_t *const context) {
-    zlang_spec_session_t _session;
-    const char *const _source_k = "function f(): clone int32 {\n"
-                                  "    heap array[2] int32 values;\n"
-                                  "    return 0;\n"
-                                  "}\n";
-
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
-                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
-}
-
 static void rejects_heap_string(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function f(): clone int32 {\n"
@@ -2960,6 +2948,23 @@ static void moves_heap_handle_into_struct_field(zlang_test_context_t *const cont
                 strstr(_session.output_, "zlang_heap_release(app_local_node.payload_)") != NULL);
     ZLANG_CHECK(context,
                 zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+}
+
+static void emits_heap_array_block(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    heap array[4] string[12] myvar;\n"
+                                  "    myvar[0] = \"abc\";\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_heap_allocate(sizeof(app_array_myvar_t))") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "#define app_local_myvar") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_myvar.data_[zlang_gen_index") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_heap_release(zlang_gen_myvar_storage") != NULL);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

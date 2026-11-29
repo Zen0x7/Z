@@ -205,7 +205,8 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
     for (size_t _index = function->body_start_;
          _index < _end_k && _index < program->statement_count_; ++_index) {
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        if (_statement_k->kind_ == zlang_statement_declaration_ &&
+        if ((_statement_k->kind_ == zlang_statement_declaration_ ||
+             _statement_k->kind_ == zlang_statement_array_declaration_) &&
             _statement_k->storage_ == zlang_storage_kind_heap_) {
             const char *const _moved_k =
                 _statement_k->is_move_expression_

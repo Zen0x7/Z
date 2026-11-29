@@ -63,10 +63,10 @@ Every variable declaration states its storage explicitly. `auto` infers only the
 - `static("name")` emits a slot in a named, homogeneous static container shared across the final
   program. Different exact types or extents need different container names.
 - `concurrent static` and `concurrent static("name")` emit per-thread storage where the target supports TLS.
-- `heap` emits a handle to runtime-owned storage. Scalar heap declarations are supported; arrays,
-  strings, structs and variants remain unsupported in this first pass. `heap T b = move a;`
-  transfers the handle to `b`, marks `a` moved-from and leaves a single release at the owning exit
-  path. Reassigning `a` restores it. The compiler releases live handles on every normal exit path.
+- `heap` emits runtime-owned storage. Scalars use a handle; arrays allocate one heap block with
+  inline scalar, enum or string elements and release the block once. `heap T b = move a;` transfers
+  the handle to `b`, marks `a` moved-from and leaves a single release at the owning exit path.
+  Reassigning `a` restores it. Struct and variant heap arrays remain unsupported.
 
 Arrays keep their extents in generated macros and use typed getters and setters for checked access. Only referenced helpers are emitted.
 

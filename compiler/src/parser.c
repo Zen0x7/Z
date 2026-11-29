@@ -1580,6 +1580,10 @@ zlang_parse_expression(zlang_parser_t *parser,
                                   _assignment_kind_k == zlang_token_percent_equal_;
     if (_is_assignment_k) {
         zlang_parser_advance(parser);
+        const bool _rhs_move_k = zlang_parser_current(parser)->kind_ == zlang_token_move_;
+        if (_rhs_move_k) {
+            zlang_parser_advance(parser);
+        }
         size_t _right_k = ZLANG_NO_EXPRESSION;
         if (!zlang_parse_expression(parser, &_right_k)) { // NOLINT(misc-no-recursion)
             return false;
@@ -1617,6 +1621,8 @@ zlang_parse_expression(zlang_parser_t *parser,
         }
         parser->expressions_[_assignment_k].kind_ = _assignment_expression_k;
         parser->expressions_[_assignment_k].operator_ = zlang_compound_operator(_assignment_kind_k);
+        parser->expressions_[_assignment_k].is_move_assignment_ =
+            _assignment_kind_k == zlang_token_equal_ && _rhs_move_k;
         parser->expressions_[_assignment_k].left_ = _left_k;
         parser->expressions_[_assignment_k].right_ = _value_k;
         _left_k = _assignment_k;
@@ -1929,10 +1935,6 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
         _storage_k == zlang_storage_kind_unspecified_) {
         zlang_parser_unsupported(parser,
                                  "declaration requires explicit stack, static or heap storage");
-        return false;
-    }
-    if (_storage_k == zlang_storage_kind_heap_ && parser->parsing_struct_field_) {
-        zlang_parser_unsupported(parser, "heap fields are not implemented");
         return false;
     }
     if (zlang_parser_current(parser)->kind_ == zlang_token_equal_) {

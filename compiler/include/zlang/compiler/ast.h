@@ -128,6 +128,7 @@ typedef struct zlang_ast_expression_t {
     bool is_clone_result_;
     zlang_storage_kind_t view_source_storage_;
     bool is_move_result_;
+    bool is_move_assignment_;
     bool is_proven_;
 } zlang_ast_expression_t;
 

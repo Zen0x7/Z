@@ -19,6 +19,7 @@
 
 typedef struct zlang_lifetime_owner_t {
     const char *name_;
+    const char *field_name_;
     const zlang_ast_statement_t *declaration_;
     uint32_t mask_;
     bool transferred_;
@@ -49,5 +50,10 @@ size_t zlang_lifetime_release_count(const zlang_lifetime_plan_t *plan,
 const char *zlang_lifetime_release_name(const zlang_lifetime_plan_t *plan,
                                         const zlang_ast_statement_t *statement, bool is_fallthrough,
                                         uint32_t move_mask, size_t index);
+
+const char *zlang_lifetime_release_field_name(const zlang_lifetime_plan_t *plan,
+                                              const zlang_ast_statement_t *statement,
+                                              bool is_fallthrough, uint32_t move_mask,
+                                              size_t index);
 
 #endif /* ZLANG_COMPILER_LIFETIME_H */

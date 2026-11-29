@@ -1539,8 +1539,28 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                                statement);
             }
         }
+        zlang_symbol_t *_moved_field_source_k = NULL;
+        if (_expression_k->is_move_assignment_) {
+            const zlang_ast_expression_t *const _value_k =
+                _expression_k->right_ < context->program_->expression_count_
+                    ? &context->program_->expressions_[_expression_k->right_]
+                    : NULL;
+            _moved_field_source_k =
+                _value_k != NULL && _value_k->kind_ == zlang_expression_identifier_
+                    ? zlang_find_mutable_symbol(context, _value_k->name_)
+                    : NULL;
+            if (_field_k == NULL || _field_k->storage_ != zlang_storage_kind_heap_ ||
+                _moved_field_source_k == NULL || !_moved_field_source_k->is_heap_) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, index,
+                                              statement,
+                                              "move field assignment requires a heap handle");
+            }
+        }
         const char *const _actual_k =
             zlang_analyze_expression(context, _expression_k->right_, statement);
+        if (_moved_field_source_k != NULL) {
+            _moved_field_source_k->is_moved_ = true;
+        }
         const char *const _field_type_k =
             _native_field_k != NULL ? _native_field_k : _field_k->type_name_;
         if (!zlang_type_matches(_field_type_k, _actual_k)) {
@@ -2182,6 +2202,18 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                     _result_k = zlang_report(
                         context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _field_k,
                         "array fields need fixed non-string extents and no initializer");
+                }
+                continue;
+            }
+            if (_field_k->storage_ == zlang_storage_kind_heap_) {
+                if (strcmp(_field_k->type_name_, "string") == 0 ||
+                    _field_k->expression_ != ZLANG_NO_EXPRESSION || _field_k->is_const_ ||
+                    zlang_find_struct(context->program_, _field_k->type_name_) != NULL ||
+                    zlang_find_variant(context->program_, _field_k->type_name_) != NULL) {
+                    _result_k =
+                        zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _field_k,
+                                     "heap fields must be plain scalar or enum handles");
+                    continue;
                 }
                 continue;
             }

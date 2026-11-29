@@ -2941,6 +2941,27 @@ static void returns_moved_handle_to_heap_destination(zlang_test_context_t *const
                 zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
 }
 
+static void moves_heap_handle_into_struct_field(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Node { heap int32 payload; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Node node;\n"
+                                  "    heap int32 value = 7;\n"
+                                  "    node.payload = move value;\n"
+                                  "    return node.payload;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "int32_t *payload_;") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "app_local_node.payload_ = app_local_value") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "(*app_local_node.payload_)") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_heap_release(app_local_node.payload_)") != NULL);
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

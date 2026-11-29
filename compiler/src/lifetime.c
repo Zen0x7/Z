@@ -40,10 +40,32 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
         }
     }
     plan->owners_[plan->owner_count_].name_ = name;
+    plan->owners_[plan->owner_count_].field_name_ = NULL;
     plan->owners_[plan->owner_count_].declaration_ = declaration;
     plan->owners_[plan->owner_count_].mask_ = mask;
     plan->owners_[plan->owner_count_].transferred_ = false;
     ++plan->owner_count_;
+    return true;
+}
+
+static bool zlang_lifetime_add_field_owner(zlang_lifetime_plan_t *plan, const char *name,
+                                           const char *field_name,
+                                           const zlang_ast_statement_t *declaration,
+                                           uint32_t mask) {
+    if (name == NULL || field_name == NULL || plan->owner_count_ >= ZLANG_LIFETIME_MAX_OWNERS) {
+        return false;
+    }
+    for (size_t _index = 0U; _index < plan->owner_count_; ++_index) {
+        if (plan->owners_[_index].mask_ == mask && plan->owners_[_index].field_name_ != NULL &&
+            strcmp(plan->owners_[_index].name_, name) == 0 &&
+            strcmp(plan->owners_[_index].field_name_, field_name) == 0) {
+            return true;
+        }
+    }
+    if (!zlang_lifetime_add_owner(plan, name, declaration, mask)) {
+        return false;
+    }
+    plan->owners_[plan->owner_count_ - 1U].field_name_ = field_name;
     return true;
 }
 
@@ -90,6 +112,14 @@ static void zlang_lifetime_mark_transfers(const zlang_program_t *program,
         return;
     }
     const zlang_ast_expression_t *const _expression_k = &program->expressions_[expression];
+    if (_expression_k->kind_ == zlang_expression_field_assignment_ &&
+        _expression_k->is_move_assignment_) {
+        const char *const _source_k = zlang_lifetime_identifier(program, _expression_k->right_);
+        const size_t _owner_k = zlang_lifetime_find_owner(plan, mask, _source_k);
+        if (_owner_k < plan->owner_count_) {
+            plan->owners_[_owner_k].transferred_ = true;
+        }
+    }
     if (_expression_k->kind_ == zlang_expression_call_) {
         for (size_t _argument = 0U;
              _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
@@ -144,6 +174,21 @@ static size_t zlang_lifetime_collect_masks(const zlang_program_t *program,
     return _count_k;
 }
 
+static const zlang_ast_statement_t *zlang_lifetime_find_struct(const zlang_program_t *program,
+                                                               const char *name) {
+    if (name == NULL) {
+        return NULL;
+    }
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->kind_ == zlang_statement_struct_ && _statement_k->name_ != NULL &&
+            strcmp(_statement_k->name_, name) == 0) {
+            return _statement_k;
+        }
+    }
+    return NULL;
+}
+
 static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_lifetime_plan_t *plan,
                                         const zlang_ast_statement_t *function, uint32_t mask) {
     const size_t _end_k = function->body_start_ + function->body_count_;
@@ -169,10 +214,28 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
             const size_t _source_k = zlang_lifetime_find_owner(plan, mask, _moved_k);
             if (_moved_k != NULL && _source_k < plan->owner_count_) {
                 plan->owners_[_source_k].name_ = _statement_k->name_;
+                plan->owners_[_source_k].field_name_ = NULL;
                 plan->owners_[_source_k].declaration_ = _statement_k;
                 plan->owners_[_source_k].transferred_ = false;
             } else if (!zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k, mask)) {
                 return false;
+            }
+        }
+        if (_statement_k->kind_ == zlang_statement_declaration_) {
+            const zlang_ast_statement_t *const _struct_k =
+                zlang_lifetime_find_struct(program, _statement_k->type_name_);
+            if (_struct_k != NULL) {
+                const size_t _field_end_k = _struct_k->body_start_ + _struct_k->body_count_;
+                for (size_t _field = _struct_k->body_start_;
+                     _field < _field_end_k && _field < program->statement_count_; ++_field) {
+                    const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+                    if (_field_k->kind_ == zlang_statement_declaration_ &&
+                        _field_k->storage_ == zlang_storage_kind_heap_ &&
+                        !zlang_lifetime_add_field_owner(plan, _statement_k->name_, _field_k->name_,
+                                                        _statement_k, mask)) {
+                        return false;
+                    }
+                }
             }
         }
         zlang_lifetime_mark_transfers(program, plan, mask, _statement_k->expression_, 0U);
@@ -270,6 +333,28 @@ const char *zlang_lifetime_release_name(const zlang_lifetime_plan_t *plan,
         }
         if (_seen_k == index && _entry_k->owner_index_ < plan->owner_count_) {
             return plan->owners_[_entry_k->owner_index_].name_;
+        }
+        ++_seen_k;
+    }
+    return NULL;
+}
+
+const char *zlang_lifetime_release_field_name(const zlang_lifetime_plan_t *plan,
+                                              const zlang_ast_statement_t *statement,
+                                              bool is_fallthrough, uint32_t move_mask,
+                                              size_t index) {
+    if (plan == NULL || statement == NULL) {
+        return NULL;
+    }
+    size_t _seen_k = 0U;
+    for (size_t _release = 0U; _release < plan->release_count_; ++_release) {
+        const zlang_lifetime_release_t *const _entry_k = &plan->releases_[_release];
+        if (_entry_k->statement_ != statement || _entry_k->is_fallthrough_ != is_fallthrough ||
+            _entry_k->mask_ != move_mask) {
+            continue;
+        }
+        if (_seen_k == index && _entry_k->owner_index_ < plan->owner_count_) {
+            return plan->owners_[_entry_k->owner_index_].field_name_;
         }
         ++_seen_k;
     }

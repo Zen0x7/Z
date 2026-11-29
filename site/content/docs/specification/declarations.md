@@ -68,7 +68,9 @@ Every variable declaration states its storage explicitly. `auto` infers only the
   the handle to `b`, marks `a` moved-from and leaves a single release at the owning exit path.
   Reassigning `a` restores it. `array[N] heap T` declares owning element slots: each integer, enum
   or bounded string slot owns a separate allocation, `slot[i] = move value` transfers ownership for
-  scalars, and the array cleanup releases every live slot. Nested ranks remain unsupported.
+  scalars, and the array cleanup releases every live slot. A `heap array[N] heap T` combines a
+  heap-allocated array object with owning element slots; cleanup releases slots first, then the
+  array block. Nested ranks remain unsupported.
 
 Arrays keep their extents in generated macros and use typed getters and setters for checked access. Only referenced helpers are emitted.
 

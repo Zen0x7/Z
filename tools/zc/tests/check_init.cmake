@@ -24,8 +24,8 @@ if(EXISTS "${PROJECT_DIR}/z.yaml")
 endif()
 
 file(READ "${PROJECT_DIR}/zlang.yaml" _config)
-if(NOT _config MATCHES "native:")
-    message(FATAL_ERROR "Generated zlang.yaml has no native section")
+if(NOT _config MATCHES "libraries:")
+    message(FATAL_ERROR "Generated zlang.yaml has no libraries section")
 endif()
 
 file(READ "${PROJECT_DIR}/native/app/bootstrap.c" _bootstrap)

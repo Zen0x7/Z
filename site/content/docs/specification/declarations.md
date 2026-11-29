@@ -62,7 +62,7 @@ Every variable declaration states its storage explicitly. `auto` infers only the
 - `static` emits program-lifetime storage with internal linkage.
 - `static("name")` emits a slot in a named, homogeneous static container shared across the final
   program. Different exact types or extents need different container names.
-- `concurrent static` and `concurrent static("name")` emit per-thread storage where the target supports TLS.
+- `thread_local` and `thread_local("name")` emit per-thread storage where the target supports TLS.
 - `heap` emits runtime-owned storage. Scalars use a handle; arrays allocate one heap block with
   inline scalar, enum or string elements and release the block once. `heap T b = move a;` transfers
   the handle to `b`, marks `a` moved-from and leaves a single release at the owning exit path.

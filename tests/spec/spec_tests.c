@@ -2381,18 +2381,18 @@ static void rejects_const_view_to_mutable_parameter(zlang_test_context_t *const 
                 zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
 }
 
-static void emits_concurrent_static_tls(zlang_test_context_t *const context) {
+static void emits_thread_local_tls(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function total(): clone int32 {\n"
-                                  "    concurrent static int32 local = 1;\n"
-                                  "    concurrent static(\"state\") int32 shared = 2;\n"
+                                  "    thread_local int32 local = 1;\n"
+                                  "    thread_local(\"state\") int32 shared = 2;\n"
                                   "    return local + shared;\n"
                                   "}";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "static ZLANG_CONCURRENT int32_t") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "static ZLANG_THREAD_LOCAL int32_t") != NULL);
     ZLANG_CHECK(context,
-                strstr(_session.output_, "static ZLANG_CONCURRENT app_static_state_t") != NULL);
+                strstr(_session.output_, "static ZLANG_THREAD_LOCAL app_static_state_t") != NULL);
 }
 
 static void emits_reference_abi(zlang_test_context_t *const context) {
@@ -3138,6 +3138,18 @@ static void emits_heap_array_with_owning_string_slots(zlang_test_context_t *cons
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_heap_allocate") != NULL);
     ZLANG_CHECK(context,
                 strstr(_session.output_, "zlang_heap_release(zlang_gen_names_storage") != NULL);
+}
+
+static void rejects_heap_elements_in_thread_local_array(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function bad(): clone int32 {\n"
+                                  "    thread_local array[4] heap int32 slots;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW));
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

@@ -217,7 +217,7 @@ typedef struct zlang_ast_statement_t {
     bool is_array_return_;
     zlang_storage_kind_t storage_;
     const char *storage_name_;
-    bool is_concurrent_;
+    bool is_thread_local_;
     zlang_result_category_t result_category_;
     bool is_move_expression_;
     bool is_move_source_;

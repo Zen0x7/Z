@@ -2340,6 +2340,11 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         break;
     }
     case zlang_statement_declaration_: {
+        if (statement->is_thread_local_ && statement->is_element_heap_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW, statement,
+                                     "heap elements are not allowed in thread_local storage");
+            break;
+        }
         if (statement->storage_ == zlang_storage_kind_heap_) {
             if (context->current_function_ == NULL) {
                 _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
@@ -2459,6 +2464,11 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         break;
     }
     case zlang_statement_array_declaration_: {
+        if (statement->is_thread_local_ && statement->is_element_heap_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW, statement,
+                                     "heap elements are not allowed in thread_local storage");
+            break;
+        }
         if (statement->storage_ == zlang_storage_kind_heap_) {
             if (context->current_function_ == NULL ||
                 zlang_find_struct(context->program_, statement->type_name_) != NULL ||

@@ -459,7 +459,7 @@ static bool zlang_emit_static_prefix(zlang_emitter_t *emitter,
     if (!zlang_is_static(emitter, statement) || !zlang_append_text(emitter, "static ")) {
         return true;
     }
-    if (statement->is_concurrent_ && !zlang_append_text(emitter, "ZLANG_CONCURRENT ")) {
+    if (statement->is_thread_local_ && !zlang_append_text(emitter, "ZLANG_THREAD_LOCAL ")) {
         return false;
     }
     return true;
@@ -6515,8 +6515,8 @@ static bool zlang_emit_string_storage(const zlang_program_t *program,
 
     if (!zlang_append_indent(emitter, depth) ||
         (is_static && !zlang_append_text(emitter, "static ")) ||
-        (is_static && statement->is_concurrent_ &&
-         !zlang_append_text(emitter, "ZLANG_CONCURRENT ")) ||
+        (is_static && statement->is_thread_local_ &&
+         !zlang_append_text(emitter, "ZLANG_THREAD_LOCAL ")) ||
         (statement->is_const_ && !zlang_append_text(emitter, "const ")) ||
         !zlang_append_text(emitter, "zlang_string_t ") ||
         !zlang_append_text(emitter, symbol->generated_name_) ||
@@ -9145,7 +9145,7 @@ static bool zlang_collect_identified_statics(const zlang_program_t *program,
             _container_k = &emitter->identified_containers_[emitter->identified_container_count_++];
             memset(_container_k, 0, sizeof(*_container_k));
             _container_k->source_name_ = _statement_k->storage_name_;
-            _container_k->is_concurrent_ = _statement_k->is_concurrent_;
+            _container_k->is_thread_local_ = _statement_k->is_thread_local_;
             if (!zlang_assemble_name("app_static_", _name_k, "_t", _container_k->type_name_,
                                      sizeof(_container_k->type_name_))) {
                 return false;
@@ -9347,7 +9347,8 @@ static bool zlang_emit_identified_containers(const zlang_program_t *program,
         if (!zlang_append_text(emitter, "} ") ||
             !zlang_append_text(emitter, _container_k->type_name_) ||
             !zlang_append_text(emitter, ";\nstatic ") ||
-            (_container_k->is_concurrent_ && !zlang_append_text(emitter, "ZLANG_CONCURRENT ")) ||
+            (_container_k->is_thread_local_ &&
+             !zlang_append_text(emitter, "ZLANG_THREAD_LOCAL ")) ||
             !zlang_append_text(emitter, _container_k->type_name_) ||
             !zlang_append_text(emitter, " ") ||
             !zlang_append_text(emitter, _container_k->variable_name_) ||

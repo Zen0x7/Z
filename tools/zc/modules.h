@@ -26,7 +26,12 @@
 
 typedef struct zlang_native_t {
     char alias_[ZLANG_MODULE_NAME_CAPACITY];
+    char base_path_[ZLANG_MODULE_PATH_CAPACITY];
     char header_[ZLANG_MODULE_PATH_CAPACITY];
+    char bridge_header_[ZLANG_MODULE_PATH_CAPACITY];
+    char bridge_output_[ZLANG_MODULE_PATH_CAPACITY];
+    char src_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
+    size_t src_count_;
     char include_dirs_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
     size_t include_dir_count_;
     char sources_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
@@ -88,5 +93,11 @@ bool zlang_modules_native_library(const zlang_native_t *native, size_t index, ch
                                   size_t capacity);
 bool zlang_modules_native_link_flag(const zlang_native_t *native, size_t index, char *output,
                                     size_t capacity);
+bool zlang_modules_native_bridge_header(const zlang_modules_t *modules,
+                                        const zlang_native_t *native, char *output,
+                                        size_t capacity);
+bool zlang_modules_native_bridge_output(const zlang_modules_t *modules,
+                                        const zlang_native_t *native, char *output,
+                                        size_t capacity);
 
 #endif

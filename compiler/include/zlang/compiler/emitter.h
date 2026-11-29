@@ -115,7 +115,7 @@ typedef struct zlang_identified_container_t {
     char type_name_[ZLANG_EMITTED_NAME_CAPACITY];
     char variable_name_[ZLANG_EMITTED_NAME_CAPACITY];
     char signature_[ZLANG_EMITTED_NAME_CAPACITY];
-    bool is_concurrent_;
+    bool is_thread_local_;
     size_t field_start_;
     size_t field_count_;
 } zlang_identified_container_t;

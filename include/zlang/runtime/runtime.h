@@ -27,20 +27,17 @@
     ((base).field##_ = zlang_string_clone((value), (base).field##_storage_, (capacity)))
 
 #if defined(_MSC_VER)
-#define ZLANG_CONCURRENT __declspec(thread)
-#define ZLANG_CONCURRENT_SUPPORTED 1
-#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__STDC_NO_THREADS__)
-#define ZLANG_CONCURRENT _Thread_local
-#define ZLANG_CONCURRENT_SUPPORTED 1
+#define ZLANG_THREAD_LOCAL __declspec(thread)
+#define ZLANG_THREAD_LOCAL_SUPPORTED 1
 #elif defined(__wasm__) || defined(__EMSCRIPTEN__)
-#define ZLANG_CONCURRENT
-#define ZLANG_CONCURRENT_SUPPORTED 0
-#elif defined(__GNUC__) || defined(__clang__)
-#define ZLANG_CONCURRENT __thread
-#define ZLANG_CONCURRENT_SUPPORTED 1
+#define ZLANG_THREAD_LOCAL
+#define ZLANG_THREAD_LOCAL_SUPPORTED 0
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__STDC_NO_THREADS__)
+#define ZLANG_THREAD_LOCAL _Thread_local
+#define ZLANG_THREAD_LOCAL_SUPPORTED 1
 #else
-#define ZLANG_CONCURRENT
-#define ZLANG_CONCURRENT_SUPPORTED 0
+#define ZLANG_THREAD_LOCAL
+#define ZLANG_THREAD_LOCAL_SUPPORTED 0
 #endif
 
 /** @file

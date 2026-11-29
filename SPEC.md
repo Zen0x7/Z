@@ -47,7 +47,7 @@ signed minimum negation and zero-capacity failures trap. Floating arithmetic fol
 Strings are borrowed views. Variable concatenation requires `string[N]` storage and traps on
 capacity overflow. Arrays have fixed capacity, bounds-checked index access, no logical length and
 no append. Variable declarations state storage explicitly: `stack`, `static`, `static("name")`,
-`concurrent static` or `concurrent static("name")`.
+`thread_local` or `thread_local("name")`.
 
 Structs, enums, interfaces, traits and `use` are compile-time constructs. A struct implements named
 interfaces and uses traits. Inside a non-static method, `self` names the implicit receiver; fields are

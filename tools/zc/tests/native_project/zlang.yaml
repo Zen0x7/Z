@@ -1,6 +1,9 @@
-native:
+libraries:
   my_math:
-    header: "./native/my_math.h"
+    base_path: "."
+    bridge:
+      header: "./native/my_math.h"
+      output: "./native/my_math_bridge.c"
     include_dirs:
       - "./native"
     sources:

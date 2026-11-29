@@ -7,11 +7,11 @@ set(_source "${WORK_DIR}/${_stem}.zlang")
 set(_executable "${WORK_DIR}/${_stem}")
 file(MAKE_DIRECTORY "${WORK_DIR}")
 file(COPY "${_project_dir}/" DESTINATION "${WORK_DIR}")
-if(C_COMPILER_ID MATCHES "MSVC")
-    file(WRITE "${WORK_DIR}/zlang.yaml" "native:\n  my_math:\n    header: \"./native/my_math.h\"\n    include_dirs:\n      - \"./native\"\n    sources:\n      - \"./native/my_math.c\"\n")
-else()
-    file(WRITE "${WORK_DIR}/zlang.yaml" "native:\n  my_math:\n    header: \"./native/my_math.h\"\n    include_dirs:\n      - \"./native\"\n    sources:\n      - \"./native/my_math.c\"\n    libraries:\n      - \"m\"\n    link_flags:\n      - \"-Wl,-z,now\"\n")
+set(_config "libraries:\n  my_math:\n    base_path: \".\"\n    bridge:\n      header: \"./native/my_math.h\"\n      output: \"./native/my_math_bridge.c\"\n    include_dirs:\n      - \"./native\"\n    sources:\n      - \"./native/my_math.c\"\n")
+if(NOT C_COMPILER_ID MATCHES "MSVC")
+    string(APPEND _config "    libraries:\n      - \"m\"\n    link_flags:\n      - \"-Wl,-z,now\"\n")
 endif()
+file(WRITE "${WORK_DIR}/zlang.yaml" "${_config}")
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" "${_stem}.zlang"
     WORKING_DIRECTORY "${WORK_DIR}"

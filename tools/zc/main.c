@@ -457,7 +457,7 @@ static bool zlang_cli_init(const char *root) {
         "    free(pointer);\n"
         "}\n";
     static const char yaml_k[] = "# Zlang project configuration.\n"
-                                 "native:\n";
+                                 "libraries:\n  app:\n    base_path: \"./app\"\n";
     static const char ignore_k[] = "*\n!.gitignore\n";
 
     char _path_k[ZLANG_CLI_PATH_CAPACITY];

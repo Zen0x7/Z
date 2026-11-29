@@ -264,3 +264,31 @@ scalars use `atomic_int32`, `atomic_uint32`, `atomic_int64` and `atomic_uint64`,
 `array[N] heap T` gives each slot an owning heap handle. Outer storage may be `stack` or `heap`;
 `static` and `thread_local` owning slots are rejected because they have no deterministic release
 point. Nested ranks flatten indexes in row-major order and release slots before the array block.
+
+## Locks and shared mutexes
+
+`mutex` declares an exclusive C11 spin lock. `shared_mutex` declares a reader/writer lock.
+`synchronized(m)` and `unique_lock(m)` take an exclusive lock; `shared_lock(m)` takes a shared
+lock and requires `shared_mutex`. Each statement emits one matching unlock at block exit. `return`
+and `jump` inside a lock block are rejected. Locks are not reentrant.
+
+## Heap lifecycle observability
+
+There is no interactive lifecycle explorer in this release. The emitted C from `--emit-c` is the
+observable lifetime trace: allocation, transfer, slot release and block release appear in C order.
+The compiler has a separate lifetime phase before planning and emission, but it does not print a
+standalone plan. Diagnostics `ZLANG3007`, `ZLANG3010` and `ZLANG3011` report rejected ownership
+shapes.
+
+## Analysis and module limits
+
+Modules are resolved before lexing and assembled into one source and one AST. Canonical names keep
+identifiers unique across modules; imported declarations are bound before emission. There is no
+separate object file, module ABI, incremental cache or cross-module ownership domain. Current
+fixed capacities are 16 modules, 16 aliases, 16 native libraries, 16 native paths per library,
+32768 bytes per module source and assembled source, 1024 tokens per module, 64 declarations per
+module and 128-character aliases and names. Exceeding a capacity is a compiler failure.
+
+Native bridge support covers scalar, boolean, floating and bounded-string signatures. Arrays,
+views, structs, variants and generic applications do not cross the bridge ABI yet. The `zlang.yaml`
+parser accepts the documented line-oriented subset, not arbitrary YAML.

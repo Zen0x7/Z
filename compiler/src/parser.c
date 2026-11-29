@@ -594,7 +594,7 @@ static bool zlang_parse_trait(zlang_parser_t *parser);
 static bool zlang_parse_interface(zlang_parser_t *parser);
 static bool zlang_parse_enum(zlang_parser_t *parser);
 static bool zlang_parse_simple_block_statement(zlang_parser_t *parser, zlang_statement_kind_t kind);
-static bool zlang_parse_synchronized(zlang_parser_t *parser);
+static bool zlang_parse_lock_statement(zlang_parser_t *parser, zlang_statement_kind_t kind);
 static bool zlang_parse_foreach(zlang_parser_t *parser);
 static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool is_static,
                                  bool is_constructor);
@@ -3235,7 +3235,7 @@ static bool zlang_parse_import(zlang_parser_t *parser) {
 }
 
 // NOLINTNEXTLINE(misc-no-recursion)
-static bool zlang_parse_synchronized(zlang_parser_t *parser) {
+static bool zlang_parse_lock_statement(zlang_parser_t *parser, zlang_statement_kind_t kind) {
     const zlang_token_t *const _keyword_k = zlang_parser_current(parser);
     zlang_parser_advance(parser);
     if (!zlang_parser_expect(parser, zlang_token_left_paren_, "expected '(' after synchronized")) {
@@ -3253,7 +3253,7 @@ static bool zlang_parse_synchronized(zlang_parser_t *parser) {
     }
     zlang_ast_statement_t *const _statement_k_k = &parser->statements_[_statement_k];
     memset(_statement_k_k, 0, sizeof(*_statement_k_k));
-    _statement_k_k->kind_ = zlang_statement_synchronized_;
+    _statement_k_k->kind_ = kind;
     _statement_k_k->expression_ = _mutex_k;
     _statement_k_k->initializer_statement_ = ZLANG_NO_STATEMENT;
     _statement_k_k->update_expression_ = ZLANG_NO_EXPRESSION;
@@ -3291,7 +3291,15 @@ static bool zlang_parse_statements(zlang_parser_t *parser) { // NOLINT(misc-no-r
                 return false;
             }
         } else if (_kind_k == zlang_token_synchronized_) {
-            if (!zlang_parse_synchronized(parser)) {
+            if (!zlang_parse_lock_statement(parser, zlang_statement_synchronized_)) {
+                return false;
+            }
+        } else if (_kind_k == zlang_token_unique_lock_) {
+            if (!zlang_parse_lock_statement(parser, zlang_statement_unique_lock_)) {
+                return false;
+            }
+        } else if (_kind_k == zlang_token_shared_lock_) {
+            if (!zlang_parse_lock_statement(parser, zlang_statement_shared_lock_)) {
                 return false;
             }
         } else if (_kind_k == zlang_token_do_) {
@@ -4203,7 +4211,15 @@ bool zlang_parse(zlang_parser_t *parser, const char *source, char *scratch, size
                 return false;
             }
         } else if (_kind_k == zlang_token_synchronized_) {
-            if (!zlang_parse_synchronized(parser)) {
+            if (!zlang_parse_lock_statement(parser, zlang_statement_synchronized_)) {
+                return false;
+            }
+        } else if (_kind_k == zlang_token_unique_lock_) {
+            if (!zlang_parse_lock_statement(parser, zlang_statement_unique_lock_)) {
+                return false;
+            }
+        } else if (_kind_k == zlang_token_shared_lock_) {
+            if (!zlang_parse_lock_statement(parser, zlang_statement_shared_lock_)) {
                 return false;
             }
         } else if (_kind_k == zlang_token_do_) {

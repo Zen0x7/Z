@@ -36,13 +36,14 @@ These assertions keep the specification tied to the emitter. If the translation 
 | result capabilities | `emits_native_result_time_method`, `emits_native_result_dump_method` |
 | 0.39 syntax | `emits_jump_and_label`, `emits_switch_statement`, `emits_match_expression`, `emits_ternary_expression`, `emits_bitwise_operators`, `emits_do_while_statement`, `emits_range_foreach`, `emits_labeled_loop_jumps` |
 | 0.41 variants and ABI | `emits_variant_destructuring`, `emits_exhaustive_variant_match`, `rejects_non_exhaustive_variant_match`, `warns_default_hides_variant`, `emits_bridge_function_call`, `rejects_unquoted_from` |
-| 0.42 heap and ownership | `emits_heap_scalar_allocation_and_release`, `specializes_function_for_call_move`, `specializes_multiple_parameter_masks`, `returns_moved_handle_to_heap_destination`, `moves_heap_handle_into_struct_field`, `emits_heap_array_block`, `nulls_moved_source_for_path_safe_release`, `scopes_heap_release_to_declaring_branch` |
-| 0.43 bridge and concurrency | `emits_atomic_operations`, `emits_atomic_compare_exchange`, `emits_synchronized_block`, `emits_nested_owning_array_slots`, `emits_thread_local_tls`, `rejects_heap_elements_in_thread_local_array` |
+| 0.42 heap and ownership | `emits_heap_scalar_allocation_and_release`, `specializes_function_for_call_move`, `specializes_multiple_parameter_masks`, `returns_moved_handle_to_heap_destination`, `moves_heap_handle_into_struct_field`, `emits_heap_array_block`, `emits_nested_owning_array_slots`, `nulls_moved_source_for_path_safe_release`, `scopes_heap_release_to_declaring_branch` |
+| 0.43 bridge and concurrency | `emits_atomic_operations`, `emits_atomic_compare_exchange`, `emits_synchronized_block`, `emits_shared_mutex_locks`, `rejects_shared_lock_on_plain_mutex`, `mutex_locks_and_unlocks`, `shared_mutex_orders_readers_and_writers`, `emits_nested_owning_array_slots`, `emits_thread_local_tls`, `rejects_heap_elements_in_thread_local_array` |
 | interfaces and traits | `emits_interface_trait_and_struct`, `zlang.cli.compiles_interfaces` |
 | user result payloads | `emits_user_result_dump`, `zlang.cli.compiles_user_result` |
 | stdlib contract verifier | `stdlib_registry_is_uniform`, `native_result_registry_is_complete` |
 | uniform stdlib result contract | `emits_stream_read_result`, `emits_stream_write_result`, `emits_stream_string_write_result`, `emits_native_result_methods` |
 | imports and modules | `emits_a_write_call`, `zlang.cli.modules`, `zlang.cli.modules_cycle`, `zlang.cli.modules_escape` |
+| project setup | `zlang.cli.init`, `zlang.cli.init.output`, `zlang.cli.init.compiles`, `zlang.cli.native` |
 | standard library | `emits_scalar_write`, `emits_io_read_calls`, `emits_math_overloads`, `emits_strings_api`, `zlang.stdlib.random.generate_int32.basic` |
 | diagnostics and source locations | `reports_syntax_diagnostics_with_source_locations`, `reports_type_and_resource_diagnostics_with_source_locations`, `zlang.cli.diagnostic_format` |
 | generated C and golden examples | `zlang.cli.compiles_generated_c`, `zlang.cli.disable_comments.output`, `zlang.examples.*` |

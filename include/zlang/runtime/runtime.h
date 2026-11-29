@@ -42,6 +42,48 @@ ZLANG_STATIC_INLINE void zlang_mutex_unlock(zlang_mutex_t *mutex) {
     atomic_flag_clear_explicit(&mutex->flag_, memory_order_release);
 }
 
+typedef struct zlang_shared_mutex_t {
+    atomic_flag gate_;
+    atomic_int state_;
+} zlang_shared_mutex_t;
+
+#define ZLANG_SHARED_MUTEX_INIT {ATOMIC_FLAG_INIT, 0}
+
+ZLANG_STATIC_INLINE void zlang_shared_mutex_init(zlang_shared_mutex_t *mutex) {
+    atomic_flag_clear(&mutex->gate_);
+    atomic_init(&mutex->state_, 0);
+}
+
+ZLANG_STATIC_INLINE void zlang_shared_mutex_lock_unique(zlang_shared_mutex_t *mutex) {
+    while (atomic_flag_test_and_set_explicit(&mutex->gate_, memory_order_acquire)) {
+        /* spin */
+    }
+    while (atomic_load_explicit(&mutex->state_, memory_order_relaxed) != 0) {
+        /* spin */
+    }
+    atomic_store_explicit(&mutex->state_, -1, memory_order_relaxed);
+    atomic_flag_clear_explicit(&mutex->gate_, memory_order_release);
+}
+
+ZLANG_STATIC_INLINE void zlang_shared_mutex_unlock_unique(zlang_shared_mutex_t *mutex) {
+    atomic_store_explicit(&mutex->state_, 0, memory_order_release);
+}
+
+ZLANG_STATIC_INLINE void zlang_shared_mutex_lock_shared(zlang_shared_mutex_t *mutex) {
+    while (atomic_flag_test_and_set_explicit(&mutex->gate_, memory_order_acquire)) {
+        /* spin */
+    }
+    while (atomic_load_explicit(&mutex->state_, memory_order_relaxed) < 0) {
+        /* spin */
+    }
+    atomic_fetch_add_explicit(&mutex->state_, 1, memory_order_relaxed);
+    atomic_flag_clear_explicit(&mutex->gate_, memory_order_release);
+}
+
+ZLANG_STATIC_INLINE void zlang_shared_mutex_unlock_shared(zlang_shared_mutex_t *mutex) {
+    atomic_fetch_sub_explicit(&mutex->state_, 1, memory_order_release);
+}
+
 #ifndef ZLANG_ALLOCATE
 #define ZLANG_ALLOCATE(size) malloc(size)
 #endif

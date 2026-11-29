@@ -1,90 +1,107 @@
--- -title : Declarations and storage description : Variables, constants, initializers,
-    imports and compile - time storage.navigation : title : Declarations and storage-- -
+---
+title: Declarations and storage
+description: Variables, constants, initializers, imports and compile-time storage.
+navigation:
+  title: Declarations and storage
+---
 
-#Declarations and storage
+# Declarations and storage
 
-        ##Variables
+## Variables
 
-```zlang<type><name>[=<expression>];
+```zlang
+stack int32 total = 1;
+static uint32 limit = 3U;
+heap string[8] name = "zlang";
+const boolean ready = true;
 ```
 
-    A declaration introduces a compile -
-    time symbol.Its name is never emitted as a string.Generated C uses the same source identifier
-        when it is available;
-otherwise it appends a numeric
-        suffix.Sibling scopes may reuse a source name without colliding in generated C.
+Every local declaration states its storage explicitly. `auto` infers only the type, never the
+storage. The compiler resolves the type before planning storage and emits the concrete C type. An
+`auto` declaration needs an initializer:
 
-    Scalars without an initializer are zero -
-    initialized.Strings without an initializer are the empty
-        string.An initializer must have the exact declared
-            type.
-
-`auto` replaces the declared type when the declaration has an initializer.The compiler resolves the
-                initializer type before storage planning;
-the emitted C always uses the concrete type.A native generic argument may also be inferred :
-
-```zlang auto value = query();
+```zlang
+auto value = query();
 result_type<auto, status_code> result = query();
 ```
 
-    An `auto` declaration without an initializer is rejected.
+Scalars without an initializer are zero-initialized. A bounded string without an initializer is
+empty. An initializer must match the declared type. Shadowing and redeclaration in the same or an
+inner scope are diagnostics. Assignment to a `const` declaration is rejected.
 
-    ##Arrays and strings with capacity
+## Arrays and bounded strings
 
-```zlang array[4] int32 values = {1, 2, 3};
-string[32] greeting = prefix + " tour";
+```zlang
+stack array[4] int32 values = {1, 2, 3};
+stack array[2] string[8] names = {"a", "b"};
+stack array[2][3] heap int32 slots;
 ```
 
-    An unbounded array is `ZLANG3001`.An empty inferred array is also rejected with `ZLANG3001`
-        .An initializer longer than the declared capacity is `ZLANG3003`.An explicit capacity that
-            exceeds the initializer is reported as `ZLANG3002`,
-    a warning that does not stop compilation.
+An unbounded array needs either an explicit extent or a non-empty initializer. A too-long
+initializer is `ZLANG3003`; an explicit extent larger than the initializer is a warning. Variable
+string concatenation requires an explicit capacity and traps on overflow. The compiler folds
+literal-only concatenation into one emitted literal.
 
-    A variable string concatenation
-        requires explicit
-    capacity.The compiler reserves a fixed backing buffer and
-    copies the views into
-        it.Overflow traps with `ZLANG_TRAP_CAPACITY` instead of growing the buffer.When every
-            operand is a literal,
-    the compiler folds the expression into one emitted literal
-        .
+Extended array syntax has two storage positions:
 
-    ##Scope
+```zlang
+<outer-storage> array[N]...[M] <element-storage> T name;
+```
 
-        A name is visible from its declaration to the end of the enclosing block
-        .Shadowing is not allowed.Redeclaring a visible name in an inner block is `ZLANG2005`; redeclaring it in the same scope is `ZLANG2002`. Assignment to a `const` declaration is rejected.
+The outer qualifier describes the array object. The element qualifier describes each slot and may
+only be `stack` or `heap`. Supported combinations are `stack`/`heap` and `heap`/`heap`; `static`
+and `thread_local` owning slots are rejected because they have no deterministic release point.
+Nested ranks are flattened in row-major order. Cleanup releases every live slot before releasing a
+heap array block.
 
 ## Storage plan
 
-Every variable declaration states its storage explicitly. `auto` infers only the type.
+| Storage | Emitted C | Lifetime |
+| --- | --- | --- |
+| `stack` | automatic local | enclosing block |
+| `static` | `static` object with internal linkage | whole program |
+| `static("name")` | slot in a named static container | whole program |
+| `thread_local` | `_Thread_local` or platform TLS | thread |
+| `thread_local("name")` | named TLS container | thread |
+| `heap` | allocator handle through `ZLANG_ALLOCATE`/`ZLANG_RELEASE` | planned ownership |
 
-- `stack` emits automatic C storage. A value above `ZLANG_DEFAULT_STACK_LIMIT` is an error.
-- `static` emits program-lifetime storage with internal linkage.
-- `static("name")` emits a slot in a named, homogeneous static container shared across the final
-  program. Different exact types or extents need different container names.
-- `thread_local` and `thread_local("name")` emit per-thread storage where the target supports TLS.
-- `heap` emits runtime-owned storage. Scalars use a handle; arrays allocate one heap block with
-  inline scalar, enum or string elements and release the block once. `heap T b = move a;` transfers
-  the handle to `b`, marks `a` moved-from and leaves a single release at the owning exit path.
-  Reassigning `a` restores it. `array[N] heap T` declares owning element slots: each integer, enum
-  or bounded string slot owns a separate allocation, `slot[i] = move value` transfers ownership for
-  scalars, and the array cleanup releases every live slot. A `heap array[N] heap T` combines a
-  heap-allocated array object with owning element slots; cleanup releases slots first, then the
-  array block. Nested ranks remain unsupported.
+`thread_local` cannot be combined with `static`, `static("name")` or `heap`. Heap elements are
+forbidden in thread-local storage. A declaration above `ZLANG_DEFAULT_STACK_LIMIT` is
+`ZLANG3006`.
 
-Arrays keep their extents in generated macros and use typed getters and setters for checked access. Only referenced helpers are emitted.
+Heap ownership is static. `heap T b = move a;` transfers the handle, marks `a` moved-from and
+leaves one release on the owning exit path. Reassigning `a` restores it. `array[N] heap T` gives
+each slot its own handle; `slot[i] = move value` transfers ownership and cleanup skips null slots.
+Illegal moves are `ZLANG3010`; control flow that re-enters a heap lifetime is `ZLANG3011`.
+
+## Concurrency types
+
+`mutex`, `shared_mutex`, `atomic_int32`, `atomic_uint32`, `atomic_int64` and `atomic_uint64` are
+built-in storage-capable types. They always need explicit storage. A `mutex` supports exclusive
+locking; a `shared_mutex` supports both `unique_lock` and `shared_lock`. See
+[Statements](/docs/specification/statements) and [Types](/docs/specification/types).
 
 ## Imports
 
 ```zlang
 import { write } from "@std/io";
-import{base} from "@lib/config";
+import { base } from "@lib/config";
+import { add } from "@app/math";
 ```
 
-        Imports activate standard functions by name.Standard domains use canonical `@std /
-        <domain>` specifiers.User modules use relative
-            paths or `@alias / ...` paths declared in `zlang.yaml`
-                                   .Each imported function activates one macro in generated
-                                       C.Legacy bare -
-                         domain imports such as `"random"` are rejected,
-    as are cyclic imports and paths that escape the module root.
+`@std/<domain>` activates a standard-library function. Relative and `@alias/...` specifiers resolve
+Zlang modules through the project root and `zlang.yaml`; `@app/...` is built in. Imports activate
+activation macros or bind a named declaration from another module. Cyclic imports and paths that
+escape the project root are rejected. See [Modules and limits](/docs/compiler/modules).
+
+## Native declarations
+
+A bodiless function declaration is a native bridge export:
+
+```zlang
+function my_add(clone int32 left, clone int32 right): clone int32
+    from "@native/my_math";
+```
+
+`from` always takes a quoted string. See [Interoperability](/docs/specification/interoperability)
+for the `zlang.yaml` contract and the generated bridge files.

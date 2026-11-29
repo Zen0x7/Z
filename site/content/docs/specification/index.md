@@ -7,7 +7,7 @@ navigation:
 
 # Language Specification
 
-Current Version: v0.39
+Current Version: v0.44
 
 This specification defines Zlang. It fixes source syntax, static meaning and the C that `zlang` emits. It does not define compiler internals, command-line options or CI. `ROADMAP.md` records how the language reached this state.
 
@@ -60,3 +60,10 @@ used traits.
 ## Language limits
 
 Runtime reflection, runtime lookup by name, heap-backed values, dynamically grown storage, generic traits, generic inheritance and variadic type packs are outside this contract.
+
+## Additional clauses
+
+- [Declarations and storage](/docs/specification/declarations)
+- [Interoperability](/docs/specification/interoperability)
+- [Modules and limits](/docs/compiler/modules)
+- [Heap lifecycle](/docs/compiler/heap-lifecycle)

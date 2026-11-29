@@ -434,7 +434,8 @@ static const char *zlang_c_type(const char *type_name) {
     if (strcmp(type_name, "arguments") == 0) {
         return "zlang_arguments_t";
     }
-    if (strncmp(type_name, "atomic_", 7U) == 0 || strcmp(type_name, "mutex") == 0) {
+    if (strncmp(type_name, "atomic_", 7U) == 0 || strcmp(type_name, "mutex") == 0 ||
+        strcmp(type_name, "shared_mutex") == 0) {
         return zlang_std_native_c_type(type_name);
     }
     return "void";
@@ -455,6 +456,9 @@ static const char *zlang_default_initializer(const char *type_name) {
     }
     if (strcmp(type_name, "mutex") == 0) {
         return "ZLANG_MUTEX_INIT";
+    }
+    if (strcmp(type_name, "shared_mutex") == 0) {
+        return "ZLANG_SHARED_MUTEX_INIT";
     }
     if (strncmp(type_name, "atomic_", 7U) == 0) {
         return "0";
@@ -7586,35 +7590,50 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         }
         return true;
     }
-    case zlang_statement_synchronized_: {
+    case zlang_statement_synchronized_:
+    case zlang_statement_unique_lock_:
+    case zlang_statement_shared_lock_: {
         const zlang_ast_expression_t *const _mutex_expression_k =
             statement->expression_ < program->expression_count_
                 ? &program->expressions_[statement->expression_]
                 : NULL;
         const char *_mutex_name_k = NULL;
+        const char *_mutex_type_k = NULL;
         if (_mutex_expression_k != NULL &&
             _mutex_expression_k->kind_ == zlang_expression_identifier_) {
             const zlang_emitted_symbol_t *const _symbol_k =
                 zlang_find_active_symbol(emitter, _mutex_expression_k->name_);
             if (_symbol_k != NULL) {
                 _mutex_name_k = zlang_resolve_name(emitter, _symbol_k->source_name_);
+                _mutex_type_k = _symbol_k->type_name_;
             }
         }
-        if (_mutex_name_k == NULL) {
+        if (_mutex_name_k == NULL || _mutex_type_k == NULL) {
             return false;
         }
-        if (!zlang_append_indent(emitter, depth) ||
-            !zlang_append_text(emitter, "zlang_mutex_lock(&") ||
-            !zlang_append_text(emitter, _mutex_name_k) || !zlang_append_text(emitter, ");\n")) {
+        const bool _shared_mutex_k = strcmp(_mutex_type_k, "shared_mutex") == 0;
+        const bool _shared_lock_k = statement->kind_ == zlang_statement_shared_lock_;
+        const char *_lock_k = "zlang_mutex_lock";
+        const char *_unlock_k = "zlang_mutex_unlock";
+        if (_shared_lock_k) {
+            _lock_k = "zlang_shared_mutex_lock_shared";
+            _unlock_k = "zlang_shared_mutex_unlock_shared";
+        } else if (_shared_mutex_k) {
+            _lock_k = "zlang_shared_mutex_lock_unique";
+            _unlock_k = "zlang_shared_mutex_unlock_unique";
+        }
+        if (!zlang_append_indent(emitter, depth) || !zlang_append_text(emitter, _lock_k) ||
+            !zlang_append_text(emitter, "(&") || !zlang_append_text(emitter, _mutex_name_k) ||
+            !zlang_append_text(emitter, ");\n")) {
             return false;
         }
         const zlang_emitter_scope_t _scope_k = zlang_save_scope(emitter);
-        const bool _body_ok_k = zlang_emit_body(program, statement->body_start_,
-                                                statement->body_count_, emitter, depth) &&
-                                zlang_append_indent(emitter, depth) &&
-                                zlang_append_text(emitter, "zlang_mutex_unlock(&") &&
-                                zlang_append_text(emitter, _mutex_name_k) &&
-                                zlang_append_text(emitter, ");\n");
+        const bool _body_ok_k =
+            zlang_emit_body(program, statement->body_start_, statement->body_count_, emitter,
+                            depth) &&
+            zlang_append_indent(emitter, depth) && zlang_append_text(emitter, _unlock_k) &&
+            zlang_append_text(emitter, "(&") && zlang_append_text(emitter, _mutex_name_k) &&
+            zlang_append_text(emitter, ");\n");
         zlang_restore_scope(emitter, _scope_k);
         return _body_ok_k;
     }

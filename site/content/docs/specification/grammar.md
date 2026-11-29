@@ -32,6 +32,9 @@ statement      = importDeclaration
                | foreachStatement
                | repeatStatement
                | functionDeclaration
+               | synchronizedStatement
+               | uniqueLockStatement
+               | sharedLockStatement
                | returnStatement
                | block ;
 
@@ -90,6 +93,9 @@ jumpStatement   = "jump" identifier ";" ;
 breakStatement  = "break" identifier? ";" ;
 continueStatement = "continue" identifier? ";" ;
 doWhileStatement = "do" block "while" "(" expression ")" ";" ;
+synchronizedStatement = "synchronized" "(" expression ")" block ;
+uniqueLockStatement = "unique_lock" "(" expression ")" block ;
+sharedLockStatement = "shared_lock" "(" expression ")" block ;
 switchStatement = "switch" "(" expression ")" "{" caseClause* defaultClause? "}" ;
 caseClause      = "case" expression ":" statement* ;
 defaultClause   = "default" ":" statement* ;

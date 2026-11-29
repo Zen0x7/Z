@@ -45,6 +45,7 @@ For sanitizers, coverage, tests and header checks, see [Build](/docs/quick-start
 
 - [Overview](/docs/quick-start) — the short path.
 - [Build](/docs/quick-start/build) — build options and verification.
+- [Start a project](/docs/quick-start/project) — scaffold with `zlang init .`.
 - [First program](/docs/quick-start/first-program) — the program above, line by line.
 - [Command line](/docs/quick-start/command-line) — common `zlang` forms.
 - [Examples](/docs/quick-start/examples) — golden fixtures in the repository.

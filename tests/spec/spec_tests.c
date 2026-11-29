@@ -3213,6 +3213,46 @@ static void rejects_unquoted_from(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
 }
 
+static void emits_shared_mutex_locks(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    static shared_mutex gate;\n"
+                                  "    static atomic_int32 counter;\n"
+                                  "    unique_lock(gate) {\n"
+                                  "        counter.store(1, relaxed);\n"
+                                  "    }\n"
+                                  "    shared_lock(gate) {\n"
+                                  "        counter.load(acquire);\n"
+                                  "    }\n"
+                                  "    return counter.load(acquire);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_shared_mutex_t") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "ZLANG_SHARED_MUTEX_INIT") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_shared_mutex_lock_unique(&app_local_gate)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_shared_mutex_unlock_unique(&app_local_gate)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_shared_mutex_lock_shared(&app_local_gate)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_shared_mutex_unlock_shared(&app_local_gate)") != NULL);
+}
+
+static void rejects_shared_lock_on_plain_mutex(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    static mutex gate;\n"
+                                  "    shared_lock(gate) { }\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_spec_count_diagnostics(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) > 0U);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

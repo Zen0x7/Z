@@ -1,6 +1,6 @@
 # Zlang roadmap
 
-Current version: **0.43**
+Current version: **0.44**
 
 This file is a compact record of delivered language levels, locked decisions and remaining work. The
 published specification at <https://z.iantorres.cl/docs/specification> is normative. Detailed design
@@ -188,3 +188,11 @@ removed after their decisions landed or were superseded by the site specificatio
 - C11 baseline with `atomic_int32`, `atomic_uint32`, `atomic_int64`, `atomic_uint64`,
   explicit memory orders and `synchronized(mutex)`. — delivered.
 - Nested ranks for owning array slots with row-major flattening and recursive release. — delivered.
+
+## 0.44 shared locks and documentation boundaries
+
+- `shared_mutex` with `unique_lock` and `shared_lock` — delivered.
+- Fixed declarations, interoperability, project scaffolding, heap lifecycle and module-limit
+  documentation — delivered.
+- Known analysis boundary: one assembled AST, fixed capacities, scalar bridge ABI and no
+  interactive heap lifecycle explorer.

@@ -1,0 +1,82 @@
+---
+title: Heap lifecycle
+description: How Zlang plans ownership, moves and release points before emitting C.
+navigation:
+  title: Heap lifecycle
+---
+
+# Heap lifecycle
+
+There is no interactive heap lifecycle explorer in this release. The observable surface is the
+emitted C from `zlang <source> --emit-c`, plus stable diagnostics from semantic analysis and the
+lifetime pass. The compiler does not print a separate lifetime plan.
+
+## Phases
+
+1. **Syntax and semantics.** A heap declaration is valid only inside a function. The source type,
+   storage qualifier and move markers are resolved.
+2. **Lifetime plan.** A separate pass records allocation, ownership transfer and release events.
+   Moved-from sources are nulled so a release never follows a transferred handle twice.
+3. **Storage plan.** The planner computes fixed byte sizes. Heap objects do not consume the stack
+   budget; only the handle does.
+4. **Emission.** The emitter writes `zlang_heap_allocate`, `zlang_heap_release` and slot accesses.
+   The project controls the allocator through `ZLANG_ALLOCATE` and `ZLANG_RELEASE`.
+
+## Worked example
+
+```zlang
+function make(): heap int32 {
+    heap int32 value = 7;
+    return move value;
+}
+
+function use(): clone int32 {
+    heap int32 result = make();
+    return result;
+}
+```
+
+The generated C follows a fixed order:
+
+```c
+int32_t *value = zlang_heap_allocate(sizeof(int32_t));
+*value = 7;
+/* returned handle, source no longer owns it */
+
+int32_t *result = make();
+int32_t _value = *result;
+zlang_heap_release(result);
+return _value;
+```
+
+Exact names and whitespace may differ. The order does not: allocate, transfer, read, release. A
+release for a return expression is emitted before the C `return`.
+
+## Owning slots
+
+```zlang
+stack array[2][3] heap string[8] names;
+names[1][2] = "ada";
+```
+
+Each live slot owns one allocation. Nested ranks use row-major flattening: `[1][2]` maps to slot
+`5` for extents `[2][3]`. Cleanup skips null slots, releases every live slot, then releases the heap
+array block when the outer storage is `heap`.
+
+## Diagnostics and rejected shapes
+
+| Code | Meaning |
+| --- | --- |
+| `ZLANG3007` | move would require a copy |
+| `ZLANG3010` | illegal or repeated move |
+| `ZLANG3011` | control flow re-enters a heap lifetime |
+
+The compiler rejects `static`/`thread_local` owning array slots, heap elements in thread-local
+storage, heap declarations at file scope, aggregate heap values and cross-thread transfer. Heap
+ownership is static: no refcount, no garbage collector and no runtime ownership table exist.
+
+## See also
+
+- [Memory plan](/docs/compiler/memory-plan)
+- [Declarations and storage](/docs/specification/declarations)
+- [Functions and result categories](/docs/specification/functions)

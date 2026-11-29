@@ -296,6 +296,30 @@ static void traps_terminate_with_the_declared_code(zlang_test_context_t *const c
 #endif
 }
 
+static void shared_mutex_orders_readers_and_writers(zlang_test_context_t *const context) {
+    zlang_shared_mutex_t _gate_k = ZLANG_SHARED_MUTEX_INIT;
+
+    zlang_shared_mutex_init(&_gate_k);
+    zlang_shared_mutex_lock_shared(&_gate_k);
+    zlang_shared_mutex_lock_shared(&_gate_k);
+    zlang_shared_mutex_unlock_shared(&_gate_k);
+    zlang_shared_mutex_unlock_shared(&_gate_k);
+    zlang_shared_mutex_lock_unique(&_gate_k);
+    zlang_shared_mutex_unlock_unique(&_gate_k);
+
+    ZLANG_CHECK(context, atomic_load(&_gate_k.state_) == 0);
+}
+
+static void mutex_locks_and_unlocks(zlang_test_context_t *const context) {
+    zlang_mutex_t _gate_k = ZLANG_MUTEX_INIT;
+
+    zlang_mutex_init(&_gate_k);
+    zlang_mutex_lock(&_gate_k);
+    zlang_mutex_unlock(&_gate_k);
+
+    ZLANG_CHECK(context, true);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

@@ -2746,17 +2746,24 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         --context->loop_depth_;
         break;
     }
-    case zlang_statement_synchronized_: {
+    case zlang_statement_synchronized_:
+    case zlang_statement_unique_lock_:
+    case zlang_statement_shared_lock_: {
         const char *const _mutex_k =
             zlang_analyze_expression(context, statement->expression_, statement);
-        if (!zlang_type_matches("mutex", _mutex_k)) {
+        const bool _mutex_type_k = zlang_type_matches("mutex", _mutex_k);
+        const bool _shared_type_k = zlang_type_matches("shared_mutex", _mutex_k);
+        const bool _shared_lock_k = statement->kind_ == zlang_statement_shared_lock_;
+        if ((_shared_lock_k && !_shared_type_k) ||
+            (!_shared_lock_k && !_mutex_type_k && !_shared_type_k)) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, statement,
-                                     "synchronized requires a mutex");
+                                     _shared_lock_k ? "shared_lock requires a shared_mutex"
+                                                    : "lock statement requires a mutex");
         }
         if (zlang_body_has_escape(context->program_, statement->body_start_, statement->body_count_,
                                   0U)) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                                     "return and jump are not allowed inside synchronized");
+                                     "return and jump are not allowed inside a lock statement");
         }
         const size_t _scope_start_k = context->symbol_count_;
         ++context->scope_depth_;

@@ -70,7 +70,10 @@ static const zlang_keyword_t keywords_k[] = {{"boolean", zlang_token_boolean_},
                                              {"atomic_int64", zlang_token_atomic_int64_},
                                              {"atomic_uint64", zlang_token_atomic_uint64_},
                                              {"mutex", zlang_token_mutex_},
-                                             {"synchronized", zlang_token_synchronized_}};
+                                             {"shared_mutex", zlang_token_shared_mutex_},
+                                             {"synchronized", zlang_token_synchronized_},
+                                             {"unique_lock", zlang_token_unique_lock_},
+                                             {"shared_lock", zlang_token_shared_lock_}};
 
 static void zlang_lexer_advance(zlang_lexer_t *lexer) {
     const char _character_k = lexer->source_[lexer->position_];

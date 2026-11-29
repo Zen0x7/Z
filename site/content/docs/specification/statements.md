@@ -87,3 +87,23 @@ Unlabelled `break` is valid inside `switch`, `while`, `do while`, `repeat`, `for
 ## Logical operators
 
 `!`, `&&` and `||` require boolean operands. Bitwise `&`, `|`, `^` and `~` require matching integral operands. Shifts take an integral left operand and a `uint32` count. Ternary `?:` requires a `boolean` condition and identical branch types. `match` arms use literal, enum or variant patterns. Non-variant selectors require a final `default` arm; variant selectors may omit it when every constructor is covered. Parentheses may group any expression. `&&` and `||` short-circuit in generated C. Reads that exist only under a short-circuit operator stay inline so trap timing is unchanged.
+
+## Locks
+
+```zlang
+synchronized(gate) { <statements> }
+unique_lock(gate) { <statements> }
+shared_lock(gate) { <statements> }
+```
+
+`synchronized` and `unique_lock` take a `mutex` or `shared_mutex` and emit an exclusive lock.
+`shared_lock` takes a `shared_mutex` and emits a shared/read lock. Every block has one matching
+unlock at block exit. `return` and `jump` inside a lock block are rejected so the unlock cannot be
+skipped. Locks are not reentrant.
+
+## Atomics
+
+Atomic scalar values use `load(order)`, `store(value, order)`, `exchange(value, order)` and
+`compare_exchange(expected, desired, order)`. Orders are `relaxed`, `consume`, `acquire`,
+`release`, `acq_rel` and `seq_cst`. Each operation emits the matching C11 `atomic_*_explicit`
+form. `compare_exchange` returns `boolean`; `load` and `exchange` return the scalar type.

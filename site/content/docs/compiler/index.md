@@ -16,5 +16,7 @@ The compiler is a set of small stages. Each stage uses buffers owned by its call
 - [Overview](/docs/compiler) — this page.
 - [Pipeline](/docs/compiler/pipeline)
 - [Memory plan](/docs/compiler/memory-plan)
+- [Heap lifecycle](/docs/compiler/heap-lifecycle)
+- [Modules and limits](/docs/compiler/modules)
 - [Emitted C](/docs/compiler/emitted-c)
 - [Diagnostics](/docs/compiler/diagnostics)

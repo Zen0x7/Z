@@ -25,7 +25,7 @@ These words are reserved and cannot be used as identifiers:
 ```text
 arguments array auto boolean break clone const constructor continue double else enum false
 float for foreach from function if import in int32 int64 length reference repeat requires return
-static string struct synchronized thread_local trait true uint32 uint64 uses view while
+shared_lock shared_mutex static string struct synchronized thread_local trait true uint32 uint64 unique_lock uses view while
 ```
 
 The generated-code namespace is also reserved. An identifier that begins with `zlang`, `_zlang` or `ZLANG` is rejected with `ZLANG1004`.

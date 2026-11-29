@@ -122,6 +122,7 @@ typedef struct zlang_emitted_function_t {
     const zlang_ast_statement_t *statement_;
     const zlang_array_specialization_t *specialization_;
     char generated_name_[ZLANG_EMITTED_NAME_CAPACITY];
+    uint32_t move_mask_;
     bool needs_state_;
 } zlang_emitted_function_t;
 
@@ -189,6 +190,7 @@ typedef struct zlang_emitter_t {
     const char *current_clone_c_type_;
     uint32_t current_return_capacity_;
     zlang_result_category_t current_result_category_;
+    uint32_t current_move_mask_;
     const char *current_self_name_;
     bool current_self_is_pointer_;
     char activated_macros_[ZLANG_EMITTED_SYMBOL_CAPACITY][ZLANG_EMITTED_NAME_CAPACITY];

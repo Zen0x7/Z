@@ -40,10 +40,16 @@ A result category is part of the function contract. `reference T` emits a C poin
 an alias; `clone string` copies bytes into caller-owned bounded storage; `move` transfers ownership
 of a value, not a byte-for-byte copy.
 
-`move` is valid in two forms. A value result uses `return move expr;` with destination-passing: the
-caller allocates the destination and the callee writes directly into it, so no intermediate copy is
-emitted. A heap binding transfers its handle with `heap T b = move a;` or `b = move a;`; the source
-becomes moved-from and can be assigned again.
+`move` is valid in three forms. A value result uses `return move expr;` with destination-passing:
+the caller allocates the destination and the callee writes directly into it, so no intermediate copy
+is emitted. A heap binding transfers its handle with `heap T b = move a;` or `b = move a;`; the
+source becomes moved-from and can be assigned again. A call transfers ownership when the caller
+writes `f(move x)`; the public parameter mode stays `clone` or `reference`.
+
+At a call site, each `move` argument sets a bit in an ownership mask. The compiler emits only the
+reachable variants, each with its own C body: moved parameters are `T *` owned handles, other
+parameters keep their declared mode, and lifetime cleanup is planned per variant. A function with no
+`move` call sites emits only the base variant.
 
 `move` is invalid between inline stack bindings. `stack T b = move a;` and `b = move a;` are
 `ZLANG3010`: a stack object has no handle to transfer, so copying its bytes would be a `clone` and

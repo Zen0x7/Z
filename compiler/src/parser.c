@@ -214,6 +214,8 @@ static bool zlang_parser_parse_type_reference(zlang_parser_t *parser, const char
     return zlang_parser_parse_generic_arguments(parser, _base_name_k, is_function, type_name);
 }
 
+static bool zlang_parse_call_arguments_with_moves(zlang_parser_t *parser, size_t *arguments,
+                                                  bool *moves, size_t *count, size_t capacity);
 static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments, size_t *count,
                                        size_t capacity);
 static bool zlang_parse_expression(zlang_parser_t *parser, size_t *expression);
@@ -524,6 +526,13 @@ static bool zlang_parser_starts_declaration(const zlang_parser_t *parser) {
 // NOLINTNEXTLINE(misc-no-recursion)
 static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments, size_t *count,
                                        size_t capacity) { // NOLINT(misc-no-recursion)
+    return zlang_parse_call_arguments_with_moves(parser, arguments, NULL, count, capacity);
+}
+
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_parse_call_arguments_with_moves(zlang_parser_t *parser, size_t *arguments,
+                                                  bool *moves, size_t *count,
+                                                  size_t capacity) { // NOLINT(misc-no-recursion)
     if (!zlang_parser_expect(parser, zlang_token_left_paren_, "expected '(' after call")) {
         return false;
     }
@@ -534,6 +543,10 @@ static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments
     }
     for (;;) {
         size_t _argument_k = ZLANG_NO_EXPRESSION;
+        const bool _is_move_k = zlang_parser_current(parser)->kind_ == zlang_token_move_;
+        if (_is_move_k) {
+            zlang_parser_advance(parser);
+        }
         if (!zlang_parse_expression(parser, &_argument_k)) { // NOLINT(misc-no-recursion)
             return false;
         }
@@ -542,6 +555,9 @@ static bool zlang_parse_call_arguments(zlang_parser_t *parser, size_t *arguments
             return false;
         }
         arguments[*count] = _argument_k;
+        if (moves != NULL) {
+            moves[*count] = _is_move_k;
+        }
         ++*count;
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
             break;
@@ -1024,9 +1040,11 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
             parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_left_paren_) {
             zlang_parser_advance(parser);
             size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+            bool _argument_moves_k[ZLANG_CALL_ARGUMENT_CAPACITY];
             size_t _argument_count_k = 0U;
-            if (!zlang_parse_call_arguments(parser, _arguments_k, &_argument_count_k,
-                                            ZLANG_CALL_ARGUMENT_CAPACITY)) {
+            if (!zlang_parse_call_arguments_with_moves(parser, _arguments_k, _argument_moves_k,
+                                                       &_argument_count_k,
+                                                       ZLANG_CALL_ARGUMENT_CAPACITY)) {
                 return false;
             }
             _expression_k = zlang_parser_add_expression(parser);
@@ -1038,6 +1056,8 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
             for (size_t _argument = 0U; _argument < _argument_count_k; ++_argument) {
                 parser->expressions_[_expression_k].argument_indices_[_argument] =
                     _arguments_k[_argument];
+                parser->expressions_[_expression_k].argument_is_move_[_argument] =
+                    _argument_moves_k[_argument];
             }
             parser->expressions_[_expression_k].argument_count_ = _argument_count_k;
             parser->expressions_[_expression_k].is_string_ =

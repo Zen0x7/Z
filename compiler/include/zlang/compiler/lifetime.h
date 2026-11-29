@@ -20,12 +20,15 @@
 typedef struct zlang_lifetime_owner_t {
     const char *name_;
     const zlang_ast_statement_t *declaration_;
+    uint32_t mask_;
+    bool transferred_;
 } zlang_lifetime_owner_t;
 
 typedef struct zlang_lifetime_release_t {
     const zlang_ast_statement_t *statement_;
     size_t owner_index_;
     bool is_fallthrough_;
+    uint32_t mask_;
 } zlang_lifetime_release_t;
 
 typedef struct zlang_lifetime_plan_t {
@@ -40,10 +43,11 @@ void zlang_lifetime_plan_init(zlang_lifetime_plan_t *plan);
 bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *plan);
 
 size_t zlang_lifetime_release_count(const zlang_lifetime_plan_t *plan,
-                                    const zlang_ast_statement_t *statement, bool is_fallthrough);
+                                    const zlang_ast_statement_t *statement, bool is_fallthrough,
+                                    uint32_t move_mask);
 
 const char *zlang_lifetime_release_name(const zlang_lifetime_plan_t *plan,
                                         const zlang_ast_statement_t *statement, bool is_fallthrough,
-                                        size_t index);
+                                        uint32_t move_mask, size_t index);
 
 #endif /* ZLANG_COMPILER_LIFETIME_H */

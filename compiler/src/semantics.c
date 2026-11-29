@@ -1823,6 +1823,25 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             const bool _previous_const_view_k = context->expected_const_view_;
             context->expected_const_view_ =
                 _parameter_k->is_const_ && zlang_std_is_view_type(_expected_k);
+            zlang_symbol_t *_moved_argument_symbol_k = NULL;
+            const bool _argument_is_move_k = _argument < ZLANG_CALL_ARGUMENT_CAPACITY &&
+                                             _expression_k->argument_is_move_[_argument];
+            if (_argument_is_move_k) {
+                const zlang_ast_expression_t *const _argument_expression_k =
+                    _expression_index_k < context->program_->expression_count_
+                        ? &context->program_->expressions_[_expression_index_k]
+                        : NULL;
+                _moved_argument_symbol_k =
+                    _argument_expression_k != NULL &&
+                            _argument_expression_k->kind_ == zlang_expression_identifier_
+                        ? zlang_find_mutable_symbol(context, _argument_expression_k->name_)
+                        : NULL;
+                if (_moved_argument_symbol_k == NULL || !_moved_argument_symbol_k->is_heap_) {
+                    (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE,
+                                                  _expression_index_k, statement,
+                                                  "move argument must be a heap handle");
+                }
+            }
             bool _argument_is_const_k = false;
             if (_parameter_k->is_reference_ &&
                 !zlang_expression_is_lvalue(context, _expression_index_k, &_argument_is_const_k)) {
@@ -1838,6 +1857,9 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             const char *const _actual_k =
                 zlang_analyze_expression(context, _expression_index_k, statement);
             context->expected_const_view_ = _previous_const_view_k;
+            if (_moved_argument_symbol_k != NULL) {
+                _moved_argument_symbol_k->is_moved_ = true;
+            }
             const zlang_ast_expression_t *const _argument_k =
                 _expression_index_k < context->program_->expression_count_
                     ? &context->program_->expressions_[_expression_index_k]
@@ -2348,6 +2370,13 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         }
         if (_result_k) {
             _result_k = zlang_add_symbol(context, statement, statement->capacity_, false, false);
+            if (_result_k && statement->storage_ == zlang_storage_kind_heap_) {
+                zlang_symbol_t *const _heap_symbol_k =
+                    zlang_find_mutable_symbol(context, statement->name_);
+                if (_heap_symbol_k != NULL) {
+                    _heap_symbol_k->is_heap_ = true;
+                }
+            }
         }
         break;
     }

@@ -2871,6 +2871,54 @@ static void rejects_use_of_moved_heap_source(zlang_test_context_t *const context
                                                     ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER));
 }
 
+static void specializes_function_for_call_move(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function consume(clone int32 value) {\n"
+                                  "    value = value + 1;\n"
+                                  "    return;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    heap int32 x = 7;\n"
+                                  "    consume(move x);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "void app_fn_consume(int32_t app_param_value)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "void app_fn_consume_m1(int32_t *app_param_value)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_consume_m1(app_local_x)") != NULL);
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+}
+
+static void specializes_multiple_parameter_masks(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "function consume3(clone int32 a, clone int32 b, clone int32 c) { return; }\n"
+        "function main(): clone int32 {\n"
+        "    heap int32 x = 1;\n"
+        "    stack int32 y = 2;\n"
+        "    heap int32 z = 3;\n"
+        "    consume3(move x, y, z);\n"
+        "    x = 9;\n"
+        "    consume3(x, y, move z);\n"
+        "    return 0;\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "void app_fn_consume3_m1(int32_t *app_param_a, int32_t app_param_b, "
+                       "int32_t app_param_c)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "void app_fn_consume3_m4(int32_t app_param_a, int32_t app_param_b, "
+                                "int32_t *app_param_c)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_consume3_m1(app_local_x") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_consume3_m4(") != NULL);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

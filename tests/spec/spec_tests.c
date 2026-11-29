@@ -2919,6 +2919,28 @@ static void specializes_multiple_parameter_masks(zlang_test_context_t *const con
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_consume3_m4(") != NULL);
 }
 
+static void returns_moved_handle_to_heap_destination(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function example(clone int32 name): int32 {\n"
+                                  "    return move name;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    heap int32 my_value = 10;\n"
+                                  "    heap int32 the_same = example(move my_value);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "void app_fn_example_m1_h(int32_t *app_param_name, "
+                                         "int32_t **app_return)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "*app_return = app_param_name") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_example_m1_h(app_local_my_value, "
+                                                  "&app_local_the_same)") != NULL);
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 1U);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

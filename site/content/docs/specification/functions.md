@@ -49,7 +49,9 @@ writes `f(move x)`; the public parameter mode stays `clone` or `reference`.
 At a call site, each `move` argument sets a bit in an ownership mask. The compiler emits only the
 reachable variants, each with its own C body: moved parameters are `T *` owned handles, other
 parameters keep their declared mode, and lifetime cleanup is planned per variant. A function with no
-`move` call sites emits only the base variant.
+`move` call sites emits only the base variant. When a moved parameter is returned into a `heap`
+binding, an additional `_h` variant uses `T **app_return` and transfers the handle instead of
+copying the value.
 
 `move` is invalid between inline stack bindings. `stack T b = move a;` and `b = move a;` are
 `ZLANG3010`: a stack object has no handle to transfer, so copying its bytes would be a `clone` and

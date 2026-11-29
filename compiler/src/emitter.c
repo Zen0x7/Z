@@ -1433,7 +1433,8 @@ static bool zlang_type_requires_deep_clone(const zlang_program_t *program, zlang
         if (_sequence_k->statement_->name_ != NULL &&
             strcmp(_sequence_k->statement_->name_, type_name) == 0) {
             if (_sequence_k->statement_->has_element_capacity_ &&
-                strcmp(_sequence_k->statement_->type_name_, "string") == 0) {
+                strcmp(_sequence_k->statement_->type_name_, "string") == 0 &&
+                !_sequence_k->statement_->is_element_heap_) {
                 return true;
             }
             return zlang_type_requires_deep_clone(program, emitter,
@@ -5657,6 +5658,61 @@ static bool zlang_emit_owning_slot_assignment(const zlang_program_t *program,
                                               const zlang_emitted_symbol_t *symbol,
                                               const char *generated, uint32_t depth,
                                               zlang_emitter_t *emitter) {
+    const zlang_ast_statement_t *const _sequence_k =
+        zlang_find_sequence(emitter, symbol->source_name_);
+    const bool _string_element_k = _sequence_k != NULL && _sequence_k->has_element_capacity_ &&
+                                   strcmp(_sequence_k->type_name_, "string") == 0;
+    if (_string_element_k) {
+        char _element_capacity_k[ZLANG_EMITTED_NAME_CAPACITY];
+        if (!zlang_sequence_element_capacity_text(
+                program, emitter, _sequence_k, _element_capacity_k, sizeof(_element_capacity_k)) ||
+            expression->is_move_assignment_ || !zlang_append_indent(emitter, depth) ||
+            !zlang_append_text(emitter, "if (") || !zlang_append_text(emitter, generated) ||
+            !zlang_append_text(emitter, ".data_[") ||
+            !zlang_emit_index_expression(program, target->right_, emitter) ||
+            !zlang_append_text(emitter, "] == (void *)0) {\n") ||
+            !zlang_append_indent(emitter, depth + 1U) || !zlang_append_text(emitter, generated) ||
+            !zlang_append_text(emitter, ".data_[") ||
+            !zlang_emit_index_expression(program, target->right_, emitter) ||
+            !zlang_append_text(emitter, "] = zlang_string_heap_allocate(") ||
+            !zlang_append_text(emitter, _element_capacity_k) ||
+            !zlang_append_text(emitter, ");\n") || !zlang_append_indent(emitter, depth) ||
+            !zlang_append_text(emitter, "}\n") || !zlang_append_indent(emitter, depth) ||
+            !zlang_append_text(emitter, "*") || !zlang_append_text(emitter, generated) ||
+            !zlang_append_text(emitter, ".data_[") ||
+            !zlang_emit_index_expression(program, target->right_, emitter) ||
+            !zlang_append_text(emitter, "] = ")) {
+            return false;
+        }
+        if (program->expressions_[expression->right_].kind_ == zlang_expression_string_concat_) {
+            const zlang_ast_expression_t *const _index_k =
+                target->right_ < program->expression_count_ ? &program->expressions_[target->right_]
+                                                            : NULL;
+            char _slot_storage_k[ZLANG_EMITTED_NAME_CAPACITY * 2U];
+            if (_index_k == NULL || _index_k->kind_ != zlang_expression_integer_literal_ ||
+                _index_k->integer_value_ < 0 ||
+                snprintf(_slot_storage_k, sizeof(_slot_storage_k), "%s.data_[%lld]->data_",
+                         generated, (long long)_index_k->integer_value_) < 0) {
+                return false;
+            }
+            if (!zlang_emit_string_concat_call(program, expression->right_, _slot_storage_k,
+                                               _element_capacity_k, emitter)) {
+                return false;
+            }
+        } else {
+            if (!zlang_append_text(emitter, "zlang_string_clone(") ||
+                !zlang_emit_expression(program, expression->right_, emitter) ||
+                !zlang_append_text(emitter, ", (char *)") ||
+                !zlang_append_text(emitter, generated) || !zlang_append_text(emitter, ".data_[") ||
+                !zlang_emit_index_expression(program, target->right_, emitter) ||
+                !zlang_append_text(emitter, "]->data_, ") ||
+                !zlang_append_text(emitter, _element_capacity_k) ||
+                !zlang_append_text(emitter, ")")) {
+                return false;
+            }
+        }
+        return zlang_append_text(emitter, ";\n");
+    }
     const char *const _generated_type_k =
         zlang_generated_type(program, emitter, symbol->type_name_);
     if (_generated_type_k == NULL || !zlang_append_indent(emitter, depth) ||
@@ -7033,11 +7089,12 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             emitter->current_move_source_ != NULL && zlang_is_move_alias(emitter, statement->name_);
         const bool _heap_array_k = statement->storage_ == zlang_storage_kind_heap_;
         if (statement->capacity_ == 0U ||
-            !zlang_register_symbol(emitter, statement->name_, statement->type_name_, "app_local_",
-                                   statement->capacity_, statement->has_explicit_capacity_,
-                                   (_string_elements_k || _heap_array_k) &&
-                                       !_array_alias_to_return_k,
-                                   true, false, _name, sizeof(_name))) {
+            !zlang_register_symbol(
+                emitter, statement->name_, statement->type_name_, "app_local_",
+                statement->capacity_, statement->has_explicit_capacity_,
+                ((_string_elements_k && !statement->is_element_heap_) || _heap_array_k) &&
+                    !_array_alias_to_return_k,
+                true, false, _name, sizeof(_name))) {
             return false;
         }
         const zlang_emitted_sequence_t *const _entry_k =
@@ -9454,7 +9511,8 @@ static bool zlang_emit_rebind_helpers(const zlang_program_t *program, zlang_emit
         const zlang_emitted_sequence_t *const _sequence_k =
             &emitter->emitted_sequences_[_sequence_index_k];
         if (!_sequence_k->statement_->has_element_capacity_ ||
-            strcmp(_sequence_k->statement_->type_name_, "string") != 0) {
+            strcmp(_sequence_k->statement_->type_name_, "string") != 0 ||
+            _sequence_k->statement_->is_element_heap_) {
             continue;
         }
         bool _already_k = false;

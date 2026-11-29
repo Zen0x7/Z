@@ -3103,6 +3103,24 @@ static void rejects_move_into_non_owning_slot(zlang_test_context_t *const contex
                 zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE));
 }
 
+static void emits_owning_string_array_slots(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "import { write } from \"@std/io\";\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[4] heap string[8] names;\n"
+                                  "    names[0] = \"abc\";\n"
+                                  "    write(names[0]);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_t *data_[") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_heap_allocate") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_clone(") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_heap_release(app_local_names.data_[") != NULL);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

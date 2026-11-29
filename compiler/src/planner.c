@@ -265,6 +265,13 @@ static bool zlang_declaration_size(const zlang_program_t *program,
     if (statement->capacity_ == 0U) {
         return false;
     }
+    if (statement->is_element_heap_) {
+        if (statement->capacity_ > UINT32_MAX / (uint32_t)sizeof(void *)) {
+            return false;
+        }
+        *size = statement->capacity_ * (uint32_t)sizeof(void *);
+        return true;
+    }
     if (statement->has_element_capacity_) {
         const uint32_t _view_size_k = (uint32_t)(sizeof(void *) + sizeof(uint32_t));
         if (statement->element_capacity_ == UINT32_MAX ||

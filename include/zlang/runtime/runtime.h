@@ -730,6 +730,26 @@ ZLANG_STATIC_INLINE zlang_string_t zlang_string_attach(char *storage, uint32_t l
     return _result_k;
 }
 
+/** @brief Allocate a heap-owned bounded string slot. */
+ZLANG_STATIC_INLINE zlang_string_t *zlang_string_heap_allocate(const uint32_t capacity) {
+    if (capacity == UINT32_MAX) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+        return (zlang_string_t *)0;
+    }
+    const size_t _size_k = sizeof(zlang_string_t) + ((size_t)capacity + 1U);
+    void *const _memory_k = ZLANG_ALLOCATE(_size_k);
+    if (_memory_k == NULL) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+        return (zlang_string_t *)0;
+    }
+    zlang_string_t *const _value_k = (zlang_string_t *)_memory_k;
+    char *const _storage_k = (char *)_memory_k + sizeof(zlang_string_t);
+    _value_k->data_ = _storage_k;
+    _value_k->length_ = 0U;
+    _storage_k[0] = '\0';
+    return _value_k;
+}
+
 /** @brief Copy a string view into caller-owned storage and return a bounded view. */
 ZLANG_STATIC_INLINE zlang_string_t zlang_string_clone(zlang_string_t source, char *storage,
                                                       uint32_t capacity) {

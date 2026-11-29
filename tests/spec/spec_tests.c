@@ -2967,6 +2967,38 @@ static void emits_heap_array_block(zlang_test_context_t *const context) {
                 strstr(_session.output_, "zlang_heap_release(zlang_gen_myvar_storage") != NULL);
 }
 
+static void releases_heap_only_after_declaration(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
+                                  "    if (flag) {\n"
+                                  "        return 1;\n"
+                                  "    }\n"
+                                  "    heap int32 value = 7;\n"
+                                  "    return value;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_,
+                                                      "zlang_heap_release(app_local_value)") == 1U);
+    const char *const _early_k = strstr(_session.output_, "return 1;");
+    const char *const _release_k = strstr(_session.output_, "zlang_heap_release(app_local_value)");
+    ZLANG_CHECK(context, _early_k != NULL && _release_k != NULL && _early_k < _release_k);
+}
+
+static void rejects_double_move_argument(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function pair(clone int32 a, clone int32 b) { return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    heap int32 x = 7;\n"
+                                  "    pair(move x, move x);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

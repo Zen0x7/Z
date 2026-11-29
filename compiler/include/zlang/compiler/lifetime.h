@@ -21,6 +21,7 @@ typedef struct zlang_lifetime_owner_t {
     const char *name_;
     const char *field_name_;
     const zlang_ast_statement_t *declaration_;
+    size_t declaration_index_;
     uint32_t mask_;
     bool transferred_;
 } zlang_lifetime_owner_t;

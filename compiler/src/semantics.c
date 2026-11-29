@@ -1828,6 +1828,8 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
         const size_t _count_k = _argument_limit_k < _function_k->parameter_count_
                                     ? _argument_limit_k
                                     : _function_k->parameter_count_;
+        const char *_moved_names_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+        size_t _moved_name_count_k = 0U;
         for (size_t _argument = 0U; _argument < _count_k; ++_argument) {
             const size_t _expression_index_k = _expression_k->argument_indices_[_argument];
             const size_t _parameter_index_k = _function_k->parameter_start_ + _argument;
@@ -1860,6 +1862,18 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                     (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE,
                                                   _expression_index_k, statement,
                                                   "move argument must be a heap handle");
+                } else {
+                    for (size_t _seen = 0U; _seen < _moved_name_count_k; ++_seen) {
+                        if (strcmp(_moved_names_k[_seen], _moved_argument_symbol_k->name_) == 0) {
+                            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE,
+                                                          _expression_index_k, statement,
+                                                          "the same heap handle is moved twice");
+                            break;
+                        }
+                    }
+                    if (_moved_name_count_k < ZLANG_CALL_ARGUMENT_CAPACITY) {
+                        _moved_names_k[_moved_name_count_k++] = _moved_argument_symbol_k->name_;
+                    }
                 }
             }
             bool _argument_is_const_k = false;

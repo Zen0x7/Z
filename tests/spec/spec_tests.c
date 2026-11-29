@@ -3058,6 +3058,51 @@ static void warns_heap_to_stack_copy_downgrade(zlang_test_context_t *const conte
                 zlang_spec_count_diagnostics(&_session, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE) > 0U);
 }
 
+static void emits_stack_array_with_owning_elements(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[4] heap int32 slots;\n"
+                                  "    stack int32 x = 7;\n"
+                                  "    slots[0] = move x;\n"
+                                  "    return slots[0];\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "int32_t *data_[") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_allocate(sizeof(int32_t))") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_heap_release(app_local_slots.data_") != NULL);
+}
+
+static void moves_heap_handle_into_owning_slot(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[4] heap int32 slots;\n"
+                                  "    heap int32 x = 7;\n"
+                                  "    slots[0] = move x;\n"
+                                  "    return slots[0];\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "app_local_slots.data_[0] = app_local_x") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_local_x = (void *)0") != NULL);
+}
+
+static void rejects_move_into_non_owning_slot(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack array[4] int32 slots;\n"
+                                  "    stack int32 x = 7;\n"
+                                  "    slots[0] = move x;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

@@ -70,6 +70,7 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     plan->owners_[plan->owner_count_].scope_end_ = scope_end;
     plan->owners_[plan->owner_count_].mask_ = mask;
     plan->owners_[plan->owner_count_].transferred_ = false;
+    plan->owners_[plan->owner_count_].is_element_heap_ = false;
     ++plan->owner_count_;
     return true;
 }
@@ -237,7 +238,8 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
         if ((_statement_k->kind_ == zlang_statement_declaration_ ||
              _statement_k->kind_ == zlang_statement_array_declaration_) &&
-            _statement_k->storage_ == zlang_storage_kind_heap_) {
+            (_statement_k->storage_ == zlang_storage_kind_heap_ ||
+             _statement_k->is_element_heap_)) {
             const char *const _moved_k =
                 _statement_k->is_move_expression_
                     ? zlang_lifetime_identifier(program, _statement_k->expression_)
@@ -259,6 +261,9 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                 if (!zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k, function,
                                               _index, _scope_start_k, _scope_end_k, mask)) {
                     return false;
+                }
+                if (_statement_k->is_element_heap_) {
+                    plan->owners_[plan->owner_count_ - 1U].is_element_heap_ = true;
                 }
             }
         }
@@ -408,4 +413,25 @@ const char *zlang_lifetime_release_field_name(const zlang_lifetime_plan_t *plan,
         ++_seen_k;
     }
     return NULL;
+}
+
+bool zlang_lifetime_release_is_element_heap(const zlang_lifetime_plan_t *plan,
+                                            const zlang_ast_statement_t *statement,
+                                            bool is_fallthrough, uint32_t move_mask, size_t index) {
+    if (plan == NULL || statement == NULL) {
+        return false;
+    }
+    size_t _seen_k = 0U;
+    for (size_t _release = 0U; _release < plan->release_count_; ++_release) {
+        const zlang_lifetime_release_t *const _entry_k = &plan->releases_[_release];
+        if (_entry_k->statement_ != statement || _entry_k->is_fallthrough_ != is_fallthrough ||
+            _entry_k->mask_ != move_mask) {
+            continue;
+        }
+        if (_seen_k == index && _entry_k->owner_index_ < plan->owner_count_) {
+            return plan->owners_[_entry_k->owner_index_].is_element_heap_;
+        }
+        ++_seen_k;
+    }
+    return false;
 }

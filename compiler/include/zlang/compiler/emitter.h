@@ -39,6 +39,8 @@ typedef struct zlang_emitted_symbol_t {
     uint32_t capacity_;
     bool has_explicit_capacity_;
     bool is_sequence_;
+    bool is_element_heap_;
+    bool is_heap_handle_;
     bool is_reference_;
     bool is_array_;
     uint32_t array_rank_;

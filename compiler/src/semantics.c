@@ -651,6 +651,7 @@ static bool zlang_add_symbol(zlang_semantic_context_t *context,
     _symbol_k->parameter_start_ = statement->parameter_start_;
     _symbol_k->parameter_count_ = statement->parameter_count_;
     _symbol_k->is_sequence_ = is_array;
+    _symbol_k->is_element_heap_ = statement->is_element_heap_;
     _symbol_k->is_function_ = is_function;
     _symbol_k->has_explicit_capacity_ = statement->has_explicit_capacity_;
     _symbol_k->is_mutated_ = false;
@@ -782,7 +783,7 @@ static const char *zlang_native_result_field_type(const zlang_program_t *program
 }
 
 static const char *
-// NOLINTNEXTLINE(misc-no-recursion)
+// NOLINTNEXTLINE(misc-no-recursion, readability-function-size)
 zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                          const zlang_ast_statement_t *statement) { // NOLINT(misc-no-recursion)
     if (index == ZLANG_NO_EXPRESSION || index >= context->program_->expression_count_) {
@@ -1410,8 +1411,28 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             return NULL;
         }
         (void)zlang_analyze_expression(context, _target_k->right_, statement);
+        zlang_symbol_t *_moved_slot_source_k = NULL;
+        if (_expression_k->is_move_assignment_) {
+            const zlang_ast_expression_t *const _value_k =
+                _expression_k->right_ < context->program_->expression_count_
+                    ? &context->program_->expressions_[_expression_k->right_]
+                    : NULL;
+            _moved_slot_source_k =
+                _value_k != NULL && _value_k->kind_ == zlang_expression_identifier_
+                    ? zlang_find_mutable_symbol(context, _value_k->name_)
+                    : NULL;
+            if (!_symbol_k->is_element_heap_ || _moved_slot_source_k == NULL ||
+                _moved_slot_source_k->is_const_) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, index,
+                                              statement,
+                                              "move index assignment requires an owning slot");
+            }
+        }
         const char *const _actual_k =
             zlang_analyze_expression(context, _expression_k->right_, statement);
+        if (_moved_slot_source_k != NULL) {
+            _moved_slot_source_k->is_moved_ = true;
+        }
         const char *const _expected_k =
             _is_view_k ? _symbol_k->view_element_ : _symbol_k->type_name_;
         if (!zlang_type_matches(_expected_k, _actual_k)) {
@@ -2455,6 +2476,12 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         if (!zlang_is_known_type(context, statement->type_name_)) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, statement,
                                      "array uses an unknown element type");
+            break;
+        }
+        if (statement->is_element_heap_ && !zlang_is_builtin_type(statement->type_name_) &&
+            !zlang_is_enum_type(context->program_, statement->type_name_)) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                     "owning array elements require a scalar or enum type");
             break;
         }
         if (zlang_find_struct(context->program_, statement->type_name_) != NULL &&

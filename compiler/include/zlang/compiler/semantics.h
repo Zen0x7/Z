@@ -24,6 +24,7 @@ typedef struct zlang_symbol_t {
     uint32_t extents_[ZLANG_ARRAY_MAX_RANK];
     uint32_t rank_;
     bool is_sequence_;
+    bool is_element_heap_;
     bool is_function_;
     bool has_explicit_capacity_;
     bool is_mutated_;

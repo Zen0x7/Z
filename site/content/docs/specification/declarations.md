@@ -66,7 +66,9 @@ Every variable declaration states its storage explicitly. `auto` infers only the
 - `heap` emits runtime-owned storage. Scalars use a handle; arrays allocate one heap block with
   inline scalar, enum or string elements and release the block once. `heap T b = move a;` transfers
   the handle to `b`, marks `a` moved-from and leaves a single release at the owning exit path.
-  Reassigning `a` restores it. Struct and variant heap arrays remain unsupported.
+  Reassigning `a` restores it. `array[N] heap T` declares owning element slots: each integer or enum
+  slot owns a separate allocation, `slot[i] = move value` transfers ownership, and the array cleanup
+  releases every live slot. Owning string slots and nested ranks remain unsupported.
 
 Arrays keep their extents in generated macros and use typed getters and setters for checked access. Only referenced helpers are emitted.
 

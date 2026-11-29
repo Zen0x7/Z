@@ -27,6 +27,7 @@ typedef struct zlang_lifetime_owner_t {
     size_t scope_end_;
     uint32_t mask_;
     bool transferred_;
+    bool is_element_heap_;
 } zlang_lifetime_owner_t;
 
 typedef struct zlang_lifetime_release_t {
@@ -54,6 +55,10 @@ size_t zlang_lifetime_release_count(const zlang_lifetime_plan_t *plan,
 const char *zlang_lifetime_release_name(const zlang_lifetime_plan_t *plan,
                                         const zlang_ast_statement_t *statement, bool is_fallthrough,
                                         uint32_t move_mask, size_t index);
+
+bool zlang_lifetime_release_is_element_heap(const zlang_lifetime_plan_t *plan,
+                                            const zlang_ast_statement_t *statement,
+                                            bool is_fallthrough, uint32_t move_mask, size_t index);
 
 const char *zlang_lifetime_release_field_name(const zlang_lifetime_plan_t *plan,
                                               const zlang_ast_statement_t *statement,

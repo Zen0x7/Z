@@ -1807,6 +1807,11 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
         }
     }
 
+    bool _is_element_heap_k = false;
+    if (_is_array_k && zlang_parser_current(parser)->kind_ == zlang_token_heap_) {
+        _is_element_heap_k = true;
+        zlang_parser_advance(parser);
+    }
     const zlang_token_t *const _type_k = zlang_parser_current(parser);
     if (!_has_element_type_k) {
         _has_element_type_k = zlang_parser_is_declaration_type(parser, _type_k) ||
@@ -1917,6 +1922,7 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     _statement_ptr_k->use_canonical_type_ = _statement_ptr_k->is_inferred_;
     _statement_ptr_k->element_capacity_ = _element_capacity_k;
     _statement_ptr_k->has_element_capacity_ = _has_element_capacity_k;
+    _statement_ptr_k->is_element_heap_ = _is_element_heap_k;
 
     if (_is_string_k && !_is_array_k) {
         zlang_parser_remember_string(parser, _name_k->text_);

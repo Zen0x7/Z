@@ -207,6 +207,7 @@ typedef struct zlang_ast_statement_t {
     uint32_t rank_;
     bool has_explicit_capacity_;
     bool has_element_capacity_;
+    bool is_element_heap_;
     bool is_const_;
     bool is_inferred_;
     bool is_auto_;

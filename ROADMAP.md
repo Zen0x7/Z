@@ -170,3 +170,14 @@ Standing constraints:
 
 Older design notes, duplicated completion sections and the historical pending checklist were
 removed after their decisions landed or were superseded by the site specification.
+
+## 0.42 heap and ownership
+
+- `heap` scalar and array storage with replaceable `ZLANG_ALLOCATE`/`ZLANG_RELEASE` hooks.
+- Static lifetime phase after semantics; cleanup is planned, not guessed by the emitter.
+- `move` lifetime transfer: local heap handles, call sites, and returns into heap bindings.
+- Ownership-mask specializations with distinct C bodies for moved parameters.
+- Owning struct fields and heap array blocks with recursive/block cleanup.
+- Path-safe release ordering, moved-source nulling and heap control-flow diagnostics.
+- Golden example `examples/features/heap`.
+

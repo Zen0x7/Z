@@ -1,0 +1,13 @@
+import { write } from "@std/io";
+
+function pass(clone int32 value): int32 {
+    return move value;
+}
+
+function main(): clone int32 {
+    heap int32 source = 7;
+    heap int32 result = pass(move source);
+    write(result);
+    write("\n");
+    return 0;
+}

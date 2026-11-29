@@ -3045,6 +3045,19 @@ static void scopes_heap_release_to_declaring_branch(zlang_test_context_t *const 
                                                       "zlang_heap_release(app_local_x)") == 1U);
 }
 
+static void warns_heap_to_stack_copy_downgrade(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    heap int32 source = 7;\n"
+                                  "    stack int32 copy = source;\n"
+                                  "    return copy;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_spec_count_diagnostics(&_session, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE) > 0U);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

@@ -2390,6 +2390,17 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 context->diagnostics_, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE, statement->line_,
                 statement->column_, "move requested but storage change requires a copy");
         }
+        if (_initializer_view_k != NULL && !statement->is_move_expression_ &&
+            _initializer_view_k->kind_ == zlang_expression_identifier_ &&
+            statement->storage_ != zlang_storage_kind_heap_) {
+            const zlang_symbol_t *const _source_symbol_k =
+                zlang_find_symbol(context, _initializer_view_k->name_);
+            if (_source_symbol_k != NULL && _source_symbol_k->is_heap_) {
+                (void)zlang_diagnostics_add_warning(
+                    context->diagnostics_, ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE, statement->line_,
+                    statement->column_, "heap-to-storage downgrade copies the value");
+            }
+        }
         if (_initializer_view_k != NULL && _initializer_view_k->is_const_view_ &&
             zlang_std_is_view_type(statement->type_name_) && !statement->is_const_) {
             _result_k = zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH,

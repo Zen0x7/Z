@@ -160,6 +160,8 @@ native results, streams, diagnostics, golden examples and installed-package beha
 - **0.40** — `auto` type inference, generic interface constraints, bounded views and explicit C interop.
 - **0.41** — tagged variants with destructuring `match`; `default` is required for non-variant
   selectors and optional for exhaustive variant matches.
+- **0.42** — explicit `heap` storage, static lifetime planning, ownership-mask call variants,
+  moved handle returns, owning heap fields and heap array blocks.
 
 ## 0.40 type inference and interop foundations
 
@@ -229,3 +231,12 @@ the moved-from source. `ZLANG3007` remains reserved for future `heap -> static` 
 
 Older numbered status sections and duplicated design notes were folded into the site specification
 and removed from this working file.
+
+## 0.42 heap and ownership
+
+`heap` declarations allocate runtime-owned storage through the project replaceable hooks. A lifetime
+phase records owners and release points. `heap T b = move a;` transfers a handle; `f(move x)` selects
+a generated ownership-mask variant; returning a moved handle into a heap binding uses a
+handle-return variant. Struct fields can own heap handles, heap arrays allocate one block with inline
+elements, and releases are path-safe, scope-aware and null-safe after transfer.
+

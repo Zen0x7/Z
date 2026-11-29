@@ -29,10 +29,30 @@ static uint32_t zlang_lifetime_call_mask(const zlang_ast_expression_t *expressio
     return _mask_k;
 }
 
+static void zlang_lifetime_scope_range(const zlang_program_t *program, size_t index,
+                                       size_t function_start, size_t function_end, size_t *start,
+                                       size_t *end) {
+    *start = function_start;
+    *end = function_end;
+    for (size_t _candidate = 0U; _candidate < program->statement_count_; ++_candidate) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_candidate];
+        if (_statement_k->body_count_ == 0U || index <= _candidate) {
+            continue;
+        }
+        const size_t _body_end_k = _statement_k->body_start_ + _statement_k->body_count_;
+        if (index >= _statement_k->body_start_ && index < _body_end_k &&
+            _statement_k->body_start_ >= *start && _body_end_k <= *end) {
+            *start = _statement_k->body_start_;
+            *end = _body_end_k;
+        }
+    }
+}
+
 static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *name,
                                      const zlang_ast_statement_t *declaration,
                                      const zlang_ast_statement_t *function,
-                                     size_t declaration_index, uint32_t mask) {
+                                     size_t declaration_index, size_t scope_start, size_t scope_end,
+                                     uint32_t mask) {
     if (name == NULL || plan->owner_count_ >= ZLANG_LIFETIME_MAX_OWNERS) {
         return false;
     }
@@ -46,6 +66,8 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     plan->owners_[plan->owner_count_].declaration_ = declaration;
     plan->owners_[plan->owner_count_].function_ = function;
     plan->owners_[plan->owner_count_].declaration_index_ = declaration_index;
+    plan->owners_[plan->owner_count_].scope_start_ = scope_start;
+    plan->owners_[plan->owner_count_].scope_end_ = scope_end;
     plan->owners_[plan->owner_count_].mask_ = mask;
     plan->owners_[plan->owner_count_].transferred_ = false;
     ++plan->owner_count_;
@@ -56,7 +78,8 @@ static bool zlang_lifetime_add_field_owner(zlang_lifetime_plan_t *plan, const ch
                                            const char *field_name,
                                            const zlang_ast_statement_t *declaration,
                                            const zlang_ast_statement_t *function,
-                                           size_t declaration_index, uint32_t mask) {
+                                           size_t declaration_index, size_t scope_start,
+                                           size_t scope_end, uint32_t mask) {
     if (name == NULL || field_name == NULL || plan->owner_count_ >= ZLANG_LIFETIME_MAX_OWNERS) {
         return false;
     }
@@ -67,7 +90,8 @@ static bool zlang_lifetime_add_field_owner(zlang_lifetime_plan_t *plan, const ch
             return true;
         }
     }
-    if (!zlang_lifetime_add_owner(plan, name, declaration, function, declaration_index, mask)) {
+    if (!zlang_lifetime_add_owner(plan, name, declaration, function, declaration_index, scope_start,
+                                  scope_end, mask)) {
         return false;
     }
     plan->owners_[plan->owner_count_ - 1U].field_name_ = field_name;
@@ -202,7 +226,8 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
          _index < _parameter_end_k && _index < program->parameter_count_; ++_index) {
         if (mask & ((uint32_t)1U << (uint32_t)_index)) {
             if (!zlang_lifetime_add_owner(plan, program->parameters_[_index].name_, function,
-                                          function, _index, mask)) {
+                                          function, _index, function->body_start_,
+                                          function->body_start_ + function->body_count_, mask)) {
                 return false;
             }
         }
@@ -225,9 +250,16 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                 plan->owners_[_source_k].function_ = function;
                 plan->owners_[_source_k].declaration_index_ = _index;
                 plan->owners_[_source_k].transferred_ = false;
-            } else if (!zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k, function,
-                                                 _index, mask)) {
-                return false;
+            } else {
+                size_t _scope_start_k = 0U;
+                size_t _scope_end_k = 0U;
+                zlang_lifetime_scope_range(program, _index, function->body_start_,
+                                           function->body_start_ + function->body_count_,
+                                           &_scope_start_k, &_scope_end_k);
+                if (!zlang_lifetime_add_owner(plan, _statement_k->name_, _statement_k, function,
+                                              _index, _scope_start_k, _scope_end_k, mask)) {
+                    return false;
+                }
             }
         }
         if (_statement_k->kind_ == zlang_statement_declaration_) {
@@ -240,8 +272,10 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                     const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
                     if (_field_k->kind_ == zlang_statement_declaration_ &&
                         _field_k->storage_ == zlang_storage_kind_heap_ &&
-                        !zlang_lifetime_add_field_owner(plan, _statement_k->name_, _field_k->name_,
-                                                        _statement_k, function, _index, mask)) {
+                        !zlang_lifetime_add_field_owner(
+                            plan, _statement_k->name_, _field_k->name_, _statement_k, function,
+                            _index, function->body_start_,
+                            function->body_start_ + function->body_count_, mask)) {
                         return false;
                     }
                 }
@@ -263,7 +297,9 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
         for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
             if (plan->owners_[_owner].mask_ != mask ||
                 plan->owners_[_owner].function_ != function ||
-                plan->owners_[_owner].declaration_index_ > _index) {
+                plan->owners_[_owner].declaration_index_ > _index ||
+                _index < plan->owners_[_owner].scope_start_ ||
+                _index >= plan->owners_[_owner].scope_end_) {
                 continue;
             }
             if (_moved_k != NULL && strcmp(plan->owners_[_owner].name_, _moved_k) == 0) {
@@ -280,7 +316,8 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
     if (!_ends_with_return_k) {
         for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
             if (plan->owners_[_owner].mask_ != mask ||
-                plan->owners_[_owner].function_ != function) {
+                plan->owners_[_owner].function_ != function ||
+                plan->owners_[_owner].scope_end_ != _end_k) {
                 continue;
             }
             if (!zlang_lifetime_add_release(plan, function, _owner, true, mask)) {

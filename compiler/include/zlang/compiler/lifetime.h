@@ -23,6 +23,8 @@ typedef struct zlang_lifetime_owner_t {
     const zlang_ast_statement_t *declaration_;
     const zlang_ast_statement_t *function_;
     size_t declaration_index_;
+    size_t scope_start_;
+    size_t scope_end_;
     uint32_t mask_;
     bool transferred_;
 } zlang_lifetime_owner_t;

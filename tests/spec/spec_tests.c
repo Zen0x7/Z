@@ -3030,6 +3030,21 @@ static void nulls_moved_source_for_path_safe_release(zlang_test_context_t *const
                                                       "zlang_heap_release(app_local_x)") == 2U);
 }
 
+static void scopes_heap_release_to_declaring_branch(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
+                                  "    if (flag) {\n"
+                                  "        heap int32 x = 1;\n"
+                                  "        return x;\n"
+                                  "    }\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_,
+                                                      "zlang_heap_release(app_local_x)") == 1U);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

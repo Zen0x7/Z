@@ -150,7 +150,8 @@ static void zlang_lifetime_mark_transfers(const zlang_program_t *program,
             plan->owners_[_owner_k].transferred_ = true;
         }
     }
-    if (_expression_k->kind_ == zlang_expression_call_) {
+    if (_expression_k->kind_ == zlang_expression_call_ ||
+        _expression_k->kind_ == zlang_expression_spawn_) {
         for (size_t _argument = 0U;
              _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
              ++_argument) {
@@ -184,9 +185,10 @@ static size_t zlang_lifetime_collect_masks(const zlang_program_t *program,
     }
     for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
         const zlang_ast_expression_t *const _expression_k = &program->expressions_[_index];
-        if (_expression_k->kind_ != zlang_expression_call_ || function->name_ == NULL ||
-            _expression_k->name_ == NULL || strcmp(_expression_k->name_, function->name_) != 0 ||
-            _count_k >= capacity) {
+        if ((_expression_k->kind_ != zlang_expression_call_ &&
+             _expression_k->kind_ != zlang_expression_spawn_) ||
+            function->name_ == NULL || _expression_k->name_ == NULL ||
+            strcmp(_expression_k->name_, function->name_) != 0 || _count_k >= capacity) {
             continue;
         }
         const uint32_t _mask_k = zlang_lifetime_call_mask(_expression_k);
@@ -434,4 +436,32 @@ bool zlang_lifetime_release_is_element_heap(const zlang_lifetime_plan_t *plan,
         ++_seen_k;
     }
     return false;
+}
+
+void zlang_lifetime_dump(const zlang_lifetime_plan_t *plan, FILE *stream) {
+    if (plan == NULL || stream == NULL) {
+        return;
+    }
+    (void)fprintf(stream, "# lifetime owners\n");
+    for (size_t _index = 0U; _index < plan->owner_count_; ++_index) {
+        const zlang_lifetime_owner_t *const _owner_k = &plan->owners_[_index];
+        (void)fprintf(stream,
+                      "owner %zu name=%s field=%s function=%s scope=%zu..%zu mask=%u "
+                      "transferred=%d elements=%d\n",
+                      _index, _owner_k->name_,
+                      _owner_k->field_name_ != NULL ? _owner_k->field_name_ : "(none)",
+                      _owner_k->function_ != NULL && _owner_k->function_->name_ != NULL
+                          ? _owner_k->function_->name_
+                          : "(none)",
+                      _owner_k->scope_start_, _owner_k->scope_end_, _owner_k->mask_,
+                      (int)_owner_k->transferred_, (int)_owner_k->is_element_heap_);
+    }
+    (void)fprintf(stream, "# lifetime releases\n");
+    for (size_t _index = 0U; _index < plan->release_count_; ++_index) {
+        const zlang_lifetime_release_t *const _release_k = &plan->releases_[_index];
+        (void)fprintf(stream, "release %zu owner=%zu line=%u fallthrough=%d mask=%u\n", _index,
+                      _release_k->owner_index_,
+                      _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
+                      (int)_release_k->is_fallthrough_, _release_k->mask_);
+    }
 }

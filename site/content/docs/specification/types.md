@@ -61,7 +61,7 @@ Conversions to signed integer types truncate floating-point input toward zero. T
 
 A struct type matches only the same user-defined name, including in parameters, returns and initializers. A struct declares fields, one constructor, instance methods and `static function` methods. It may declare `implements` interfaces and `use` traits inside its body. A plain scalar or enum field may be declared `heap T` to own a handle; moving a heap value into that field transfers ownership and the field is released when its owner leaves scope. An interface declares fields and method signatures as a named contract. An enum declares named constants and emits named C constants.
 
-Native structures are implemented in C and exposed through the generated bridge. Zlang source has no C struct declarations. Atomic scalars use `atomic_int32`, `atomic_uint32`, `atomic_int64` and `atomic_uint64`. `mutex` declares an exclusive C11 spin lock; `shared_mutex` declares a C11 reader/writer lock used by `unique_lock` and `shared_lock`.
+Native structures are implemented in C and exposed through the generated bridge. Zlang source has no C struct declarations. Atomic scalars use `atomic_int32`, `atomic_uint32`, `atomic_int64` and `atomic_uint64`. `mutex` declares an exclusive C11 spin lock; `shared_mutex` declares a C11 reader/writer lock used by `unique_lock` and `shared_lock`; `thread_handle` is the opaque handle returned by `spawn`.
 
 A derived struct may be used where its base struct or `reference Base` is expected. The reverse conversion is rejected. See [Functions, methods and traits](/docs/specification/functions) for method and inheritance rules.
 

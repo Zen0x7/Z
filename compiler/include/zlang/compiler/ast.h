@@ -83,7 +83,8 @@ typedef enum zlang_expression_kind_t {
     zlang_expression_range_,
     zlang_expression_view_,
     zlang_expression_variant_construct_,
-    zlang_expression_variant_pattern_
+    zlang_expression_variant_pattern_,
+    zlang_expression_spawn_
 } zlang_expression_kind_t;
 
 typedef enum zlang_storage_kind_t {
@@ -167,7 +168,8 @@ typedef enum zlang_statement_kind_t {
     zlang_statement_variant_constructor_,
     zlang_statement_synchronized_,
     zlang_statement_unique_lock_,
-    zlang_statement_shared_lock_
+    zlang_statement_shared_lock_,
+    zlang_statement_join_
 } zlang_statement_kind_t;
 
 typedef struct zlang_parameter_t {
@@ -234,6 +236,7 @@ typedef struct zlang_ast_statement_t {
     bool is_constructor_;
     const char *owner_name_;
     const char *header_name_;
+    const char *export_name_;
     const char *uses_names_[4];
     size_t uses_count_;
     const char *implements_names_[4];

@@ -12,17 +12,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define ZLANG_MODULE_MAX 16U
-#define ZLANG_MODULE_PATH_CAPACITY 256U
-#define ZLANG_MODULE_ID_CAPACITY 128U
-#define ZLANG_MODULE_SOURCE_CAPACITY 32768U
-#define ZLANG_MODULE_TOKEN_CAPACITY 1024U
-#define ZLANG_MODULE_COMMENT_CAPACITY 128U
-#define ZLANG_MODULE_NAME_CAPACITY 128U
-#define ZLANG_MODULE_DECLARATION_CAPACITY 64U
-#define ZLANG_ALIAS_MAX 16U
-#define ZLANG_NATIVE_MAX 16U
-#define ZLANG_NATIVE_PATH_MAX 16U
+#define ZLANG_MODULE_MAX 64U
+#define ZLANG_MODULE_PATH_CAPACITY 1024U
+#define ZLANG_MODULE_ID_CAPACITY 256U
+#define ZLANG_MODULE_SOURCE_CAPACITY 262144U
+#define ZLANG_MODULE_TOKEN_CAPACITY 16384U
+#define ZLANG_MODULE_COMMENT_CAPACITY 1024U
+#define ZLANG_MODULE_NAME_CAPACITY 256U
+#define ZLANG_MODULE_DECLARATION_CAPACITY 512U
+#define ZLANG_ALIAS_MAX 64U
+#define ZLANG_NATIVE_MAX 64U
+#define ZLANG_NATIVE_PATH_MAX 64U
 
 typedef struct zlang_native_t {
     char alias_[ZLANG_MODULE_NAME_CAPACITY];
@@ -40,12 +40,16 @@ typedef struct zlang_native_t {
     size_t library_count_;
     char link_flags_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
     size_t link_flag_count_;
+    char export_names_[ZLANG_MODULE_DECLARATION_CAPACITY][ZLANG_MODULE_NAME_CAPACITY];
+    char export_canonicals_[ZLANG_MODULE_DECLARATION_CAPACITY][ZLANG_MODULE_NAME_CAPACITY];
+    size_t export_count_;
     bool used_;
 } zlang_native_t;
 
 typedef struct zlang_module_t {
     char path_[ZLANG_MODULE_PATH_CAPACITY];
     char id_[ZLANG_MODULE_ID_CAPACITY];
+    char native_alias_[ZLANG_MODULE_NAME_CAPACITY];
     char source_[ZLANG_MODULE_SOURCE_CAPACITY];
     size_t source_length_;
     char scratch_[ZLANG_MODULE_SOURCE_CAPACITY];
@@ -101,5 +105,9 @@ bool zlang_modules_native_bridge_output(const zlang_modules_t *modules,
                                         size_t capacity);
 bool zlang_modules_native_bridge_header_text(const zlang_native_t *native, char *output,
                                              size_t capacity);
+const zlang_native_t *zlang_modules_native_for_export(const zlang_modules_t *modules,
+                                                      const char *canonical_name);
+bool zlang_modules_native_export_name(const zlang_modules_t *modules, const char *canonical_name,
+                                      char *output, size_t capacity);
 
 #endif

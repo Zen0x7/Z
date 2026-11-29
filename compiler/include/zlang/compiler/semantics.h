@@ -32,6 +32,7 @@ typedef struct zlang_symbol_t {
     bool is_reference_;
     bool is_heap_;
     bool is_moved_;
+    bool is_joined_;
 } zlang_symbol_t;
 
 typedef struct zlang_semantic_context_t {

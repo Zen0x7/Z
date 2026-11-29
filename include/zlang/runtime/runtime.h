@@ -17,6 +17,14 @@
 
 #include <stdatomic.h>
 
+#ifndef ZLANG_ALLOCATE
+#define ZLANG_ALLOCATE(size) malloc(size)
+#endif
+
+#ifndef ZLANG_RELEASE
+#define ZLANG_RELEASE(pointer) free(pointer)
+#endif
+
 typedef _Atomic int32_t zlang_atomic_int32_t;
 typedef _Atomic uint32_t zlang_atomic_uint32_t;
 typedef _Atomic int64_t zlang_atomic_int64_t;
@@ -84,12 +92,107 @@ ZLANG_STATIC_INLINE void zlang_shared_mutex_unlock_shared(zlang_shared_mutex_t *
     atomic_fetch_sub_explicit(&mutex->state_, 1, memory_order_release);
 }
 
-#ifndef ZLANG_ALLOCATE
-#define ZLANG_ALLOCATE(size) malloc(size)
-#endif
+typedef void *(*zlang_thread_entry_t)(void *);
 
-#ifndef ZLANG_RELEASE
-#define ZLANG_RELEASE(pointer) free(pointer)
+#if defined(_WIN32)
+#include <windows.h>
+typedef struct zlang_thread_t {
+    HANDLE id_;
+    void *context_;
+    bool started_;
+    bool joined_;
+} zlang_thread_t;
+#define ZLANG_THREAD_INIT {NULL, NULL, false, false}
+ZLANG_STATIC_INLINE void zlang_thread_init(zlang_thread_t *thread) {
+    thread->id_ = NULL;
+    thread->context_ = NULL;
+    thread->started_ = false;
+    thread->joined_ = false;
+}
+ZLANG_STATIC_INLINE zlang_thread_t zlang_thread_start(zlang_thread_entry_t entry, void *context) {
+    zlang_thread_t _thread_k = ZLANG_THREAD_INIT;
+    _thread_k.id_ = CreateThread(NULL, 0U, (LPTHREAD_START_ROUTINE)entry, context, 0U, NULL);
+    if (_thread_k.id_ == NULL) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+    }
+    _thread_k.context_ = context;
+    _thread_k.started_ = true;
+    return _thread_k;
+}
+ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
+    if (!thread->started_ || thread->joined_) {
+        return;
+    }
+    if (WaitForSingleObject(thread->id_, INFINITE) == WAIT_FAILED) {
+        zlang_trap(ZLANG_TRAP_INVALID_ARGUMENT);
+    }
+    (void)CloseHandle(thread->id_);
+    ZLANG_RELEASE(thread->context_);
+    thread->context_ = NULL;
+    thread->joined_ = true;
+}
+#elif defined(__wasm__) || defined(__EMSCRIPTEN__)
+typedef struct zlang_thread_t {
+    void *context_;
+    bool started_;
+    bool joined_;
+} zlang_thread_t;
+#define ZLANG_THREAD_INIT {NULL, false, false}
+ZLANG_STATIC_INLINE void zlang_thread_init(zlang_thread_t *thread) {
+    thread->context_ = NULL;
+    thread->started_ = false;
+    thread->joined_ = false;
+}
+ZLANG_STATIC_INLINE zlang_thread_t zlang_thread_start(zlang_thread_entry_t entry, void *context) {
+    zlang_thread_t _thread_k = ZLANG_THREAD_INIT;
+    entry(context);
+    _thread_k.context_ = context;
+    _thread_k.started_ = true;
+    return _thread_k;
+}
+ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
+    if (!thread->started_ || thread->joined_) {
+        return;
+    }
+    ZLANG_RELEASE(thread->context_);
+    thread->context_ = NULL;
+    thread->joined_ = true;
+}
+#else
+#include <pthread.h>
+typedef struct zlang_thread_t {
+    pthread_t id_;
+    void *context_;
+    bool started_;
+    bool joined_;
+} zlang_thread_t;
+#define ZLANG_THREAD_INIT {0, NULL, false, false}
+ZLANG_STATIC_INLINE void zlang_thread_init(zlang_thread_t *thread) {
+    thread->id_ = 0;
+    thread->context_ = NULL;
+    thread->started_ = false;
+    thread->joined_ = false;
+}
+ZLANG_STATIC_INLINE zlang_thread_t zlang_thread_start(zlang_thread_entry_t entry, void *context) {
+    zlang_thread_t _thread_k = ZLANG_THREAD_INIT;
+    if (pthread_create(&_thread_k.id_, NULL, entry, context) != 0) {
+        zlang_trap(ZLANG_TRAP_CAPACITY);
+    }
+    _thread_k.context_ = context;
+    _thread_k.started_ = true;
+    return _thread_k;
+}
+ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
+    if (!thread->started_ || thread->joined_) {
+        return;
+    }
+    if (pthread_join(thread->id_, NULL) != 0) {
+        zlang_trap(ZLANG_TRAP_INVALID_ARGUMENT);
+    }
+    ZLANG_RELEASE(thread->context_);
+    thread->context_ = NULL;
+    thread->joined_ = true;
+}
 #endif
 
 #define ZLANG_STRING_ASSIGN(base, field, value, capacity)                                          \

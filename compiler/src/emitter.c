@@ -230,6 +230,15 @@ zlang_find_field_statement(const zlang_program_t *program, const zlang_ast_state
 
 static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                                   zlang_emitter_t *emitter);
+static void zlang_spawn_names(size_t expression_index, char *helper, size_t helper_capacity,
+                              char *context_type, size_t context_capacity, char *thunk,
+                              size_t thunk_capacity) {
+    (void)snprintf(helper, helper_capacity, "zlang_gen_spawn_%lu", (unsigned long)expression_index);
+    (void)snprintf(context_type, context_capacity, "zlang_gen_thread_ctx_%lu",
+                   (unsigned long)expression_index);
+    (void)snprintf(thunk, thunk_capacity, "zlang_gen_thread_thunk_%lu",
+                   (unsigned long)expression_index);
+}
 
 static bool zlang_emit_index_expression(const zlang_program_t *program, size_t index,
                                         zlang_emitter_t *emitter);
@@ -435,7 +444,7 @@ static const char *zlang_c_type(const char *type_name) {
         return "zlang_arguments_t";
     }
     if (strncmp(type_name, "atomic_", 7U) == 0 || strcmp(type_name, "mutex") == 0 ||
-        strcmp(type_name, "shared_mutex") == 0) {
+        strcmp(type_name, "shared_mutex") == 0 || strcmp(type_name, "thread_handle") == 0) {
         return zlang_std_native_c_type(type_name);
     }
     return "void";
@@ -459,6 +468,9 @@ static const char *zlang_default_initializer(const char *type_name) {
     }
     if (strcmp(type_name, "shared_mutex") == 0) {
         return "ZLANG_SHARED_MUTEX_INIT";
+    }
+    if (strcmp(type_name, "thread_handle") == 0) {
+        return "ZLANG_THREAD_INIT";
     }
     if (strncmp(type_name, "atomic_", 7U) == 0) {
         return "0";
@@ -2336,6 +2348,8 @@ static const char *zlang_expression_type(const zlang_program_t *program,
     case zlang_expression_and_:
     case zlang_expression_or_:
         return "boolean";
+    case zlang_expression_spawn_:
+        return "thread_handle";
     case zlang_expression_call_: {
         const zlang_std_function_t *const _std_k =
             zlang_find_import_statement(program, _expression_k->name_) != NULL
@@ -4126,6 +4140,41 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
         }
         return zlang_append_text(emitter, ")");
     }
+    case zlang_expression_spawn_: {
+        char _helper_k[ZLANG_EMITTED_NAME_CAPACITY];
+        char _context_k[ZLANG_EMITTED_NAME_CAPACITY];
+        char _thunk_k[ZLANG_EMITTED_NAME_CAPACITY];
+        zlang_spawn_names(index, _helper_k, sizeof(_helper_k), _context_k, sizeof(_context_k),
+                          _thunk_k, sizeof(_thunk_k));
+        (void)_context_k;
+        (void)_thunk_k;
+        if (!zlang_append_text(emitter, _helper_k) || !zlang_append_text(emitter, "(")) {
+            return false;
+        }
+        for (size_t _argument = 0U; _argument < _expression_k->argument_count_; ++_argument) {
+            if (_argument > 0U && !zlang_append_text(emitter, ", ")) {
+                return false;
+            }
+            const size_t _argument_index_k = _expression_k->argument_indices_[_argument];
+            const bool _moved_k = _expression_k->argument_is_move_[_argument];
+            const zlang_ast_statement_t *const _target_k =
+                zlang_find_function_statement(program, _expression_k->name_);
+            const zlang_parameter_t *_parameter_k = NULL;
+            if (_target_k != NULL && _argument < _target_k->parameter_count_ &&
+                _target_k->parameter_start_ + _argument < program->parameter_count_) {
+                _parameter_k = &program->parameters_[_target_k->parameter_start_ + _argument];
+            }
+            const bool _argument_ok_k =
+                _moved_k ? zlang_emit_reference_argument(program, _argument_index_k, emitter)
+                         : zlang_emit_expression_as(
+                               program, _argument_index_k, emitter,
+                               _parameter_k != NULL ? _parameter_k->type_name_ : NULL, false);
+            if (!_argument_ok_k) {
+                return false;
+            }
+        }
+        return zlang_append_text(emitter, ")");
+    }
     case zlang_expression_call_: {
         const zlang_std_function_t *const _std_k =
             zlang_find_import_statement(program, _expression_k->name_) != NULL
@@ -4196,7 +4245,10 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                                               _call_mask_k,
                                               emitter->current_heap_result_dest_ != NULL);
         if (_call_function_k->is_extern_) {
-            if (!zlang_copy_name(_call_function_k->name_, _call_name_k, sizeof(_call_name_k))) {
+            const char *const _export_k = _call_function_k->export_name_ != NULL
+                                              ? _call_function_k->export_name_
+                                              : _call_function_k->name_;
+            if (!zlang_copy_name(_export_k, _call_name_k, sizeof(_call_name_k))) {
                 return false;
             }
         } else {
@@ -4612,9 +4664,10 @@ static size_t zlang_collect_function_masks(const zlang_program_t *program,
     }
     for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
         const zlang_ast_expression_t *const _expression_k = &program->expressions_[_index];
-        if (_expression_k->kind_ != zlang_expression_call_ || function->name_ == NULL ||
-            _expression_k->name_ == NULL || strcmp(_expression_k->name_, function->name_) != 0 ||
-            _count_k >= capacity) {
+        if ((_expression_k->kind_ != zlang_expression_call_ &&
+             _expression_k->kind_ != zlang_expression_spawn_) ||
+            function->name_ == NULL || _expression_k->name_ == NULL ||
+            strcmp(_expression_k->name_, function->name_) != 0 || _count_k >= capacity) {
             continue;
         }
         const uint32_t _mask_k = zlang_call_move_mask(program, _expression_k);
@@ -6179,7 +6232,8 @@ static bool zlang_emit_move_source_nulls(const zlang_program_t *program, size_t 
         return true;
     }
     const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];
-    if (_expression_k->kind_ == zlang_expression_call_) {
+    if (_expression_k->kind_ == zlang_expression_call_ ||
+        _expression_k->kind_ == zlang_expression_spawn_) {
         for (size_t _argument = 0U;
              _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
              ++_argument) {
@@ -7589,6 +7643,27 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             return false;
         }
         return true;
+    }
+    case zlang_statement_join_: {
+        const zlang_ast_expression_t *const _thread_expression_k =
+            statement->expression_ < program->expression_count_
+                ? &program->expressions_[statement->expression_]
+                : NULL;
+        const char *_thread_name_k = NULL;
+        if (_thread_expression_k != NULL &&
+            _thread_expression_k->kind_ == zlang_expression_identifier_) {
+            const zlang_emitted_symbol_t *const _symbol_k =
+                zlang_find_active_symbol(emitter, _thread_expression_k->name_);
+            if (_symbol_k != NULL) {
+                _thread_name_k = _symbol_k->generated_name_;
+            }
+        }
+        if (_thread_name_k == NULL) {
+            return false;
+        }
+        return zlang_append_indent(emitter, depth) &&
+               zlang_append_text(emitter, "zlang_thread_join(&") &&
+               zlang_append_text(emitter, _thread_name_k) && zlang_append_text(emitter, ");\n");
     }
     case zlang_statement_synchronized_:
     case zlang_statement_unique_lock_:
@@ -9916,6 +9991,122 @@ static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_
     return zlang_append_text(emitter, ");\n");
 }
 
+static bool zlang_emit_spawn_declarations(const zlang_program_t *program,
+                                          zlang_emitter_t *emitter) {
+    bool _header_k = false;
+    for (size_t _expression = 0U; _expression < program->expression_count_; ++_expression) {
+        const zlang_ast_expression_t *const _spawn_k = &program->expressions_[_expression];
+        if (_spawn_k->kind_ != zlang_expression_spawn_ || _spawn_k->name_ == NULL) {
+            continue;
+        }
+        const zlang_ast_statement_t *const _target_k =
+            zlang_find_function_statement(program, _spawn_k->name_);
+        if (_target_k == NULL) {
+            return false;
+        }
+        const uint32_t _mask_k = zlang_call_move_mask(program, _spawn_k);
+        const zlang_emitted_function_t *const _entry_k =
+            zlang_find_emitted_function(emitter, _target_k, NULL, _mask_k, false);
+        if (_entry_k == NULL) {
+            return false;
+        }
+        char _helper_k[ZLANG_EMITTED_NAME_CAPACITY];
+        char _context_k[ZLANG_EMITTED_NAME_CAPACITY];
+        char _thunk_k[ZLANG_EMITTED_NAME_CAPACITY];
+        zlang_spawn_names(_expression, _helper_k, sizeof(_helper_k), _context_k, sizeof(_context_k),
+                          _thunk_k, sizeof(_thunk_k));
+        if (!_header_k) {
+            if (!zlang_append_text(emitter, "/* generated thread helpers */\n\n")) {
+                return false;
+            }
+            _header_k = true;
+        }
+        if (!zlang_append_text(emitter, "typedef struct ") ||
+            !zlang_append_text(emitter, _context_k) || !zlang_append_text(emitter, " {\n")) {
+            return false;
+        }
+        for (size_t _argument = 0U; _argument < _spawn_k->argument_count_; ++_argument) {
+            const zlang_parameter_t *const _parameter_k =
+                &program->parameters_[_target_k->parameter_start_ + _argument];
+            const char *const _type_k =
+                zlang_generated_type(program, emitter, _parameter_k->type_name_);
+            const bool _moved_k =
+                _argument < 32U && (_mask_k & ((uint32_t)1U << (uint32_t)_argument)) != 0U;
+            if (_type_k == NULL || !zlang_append_text(emitter, "    ") ||
+                !zlang_append_text(emitter, _type_k) ||
+                (_moved_k && !zlang_append_text(emitter, " *")) ||
+                !zlang_append_text(emitter, " field_") ||
+                !zlang_append_unsigned(emitter, (uint32_t)_argument) ||
+                !zlang_append_text(emitter, "_;\n")) {
+                return false;
+            }
+        }
+        if (!zlang_append_text(emitter, "} ") || !zlang_append_text(emitter, _context_k) ||
+            !zlang_append_text(emitter, ";\nstatic void *") ||
+            !zlang_append_text(emitter, _thunk_k) ||
+            !zlang_append_text(emitter, "(void *context) {\n    ") ||
+            !zlang_append_text(emitter, _context_k) ||
+            !zlang_append_text(emitter, " *const _ctx = (") ||
+            !zlang_append_text(emitter, _context_k) ||
+            !zlang_append_text(emitter, " *)context;\n    ") ||
+            !zlang_append_text(emitter, _entry_k->generated_name_) ||
+            !zlang_append_text(emitter, "(")) {
+            return false;
+        }
+        for (size_t _argument = 0U; _argument < _spawn_k->argument_count_; ++_argument) {
+            if ((_argument > 0U && !zlang_append_text(emitter, ", ")) ||
+                !zlang_append_text(emitter, "_ctx->field_") ||
+                !zlang_append_unsigned(emitter, (uint32_t)_argument) ||
+                !zlang_append_text(emitter, "_")) {
+                return false;
+            }
+        }
+        if (!zlang_append_text(
+                emitter,
+                ");\n    ZLANG_RELEASE(_ctx);\n    return NULL;\n}\nstatic zlang_thread_t ") ||
+            !zlang_append_text(emitter, _helper_k) || !zlang_append_text(emitter, "(")) {
+            return false;
+        }
+        for (size_t _argument = 0U; _argument < _spawn_k->argument_count_; ++_argument) {
+            const zlang_parameter_t *const _parameter_k =
+                &program->parameters_[_target_k->parameter_start_ + _argument];
+            const char *const _type_k =
+                zlang_generated_type(program, emitter, _parameter_k->type_name_);
+            const bool _moved_k =
+                _argument < 32U && (_mask_k & ((uint32_t)1U << (uint32_t)_argument)) != 0U;
+            if (_type_k == NULL || ((_argument > 0U) && !zlang_append_text(emitter, ", ")) ||
+                !zlang_append_text(emitter, _type_k) ||
+                (_moved_k && !zlang_append_text(emitter, " *")) ||
+                !zlang_append_text(emitter, " app_arg_") ||
+                !zlang_append_unsigned(emitter, (uint32_t)_argument)) {
+                return false;
+            }
+        }
+        if (!zlang_append_text(emitter, ") {\n    ") || !zlang_append_text(emitter, _context_k) ||
+            !zlang_append_text(emitter, " *const _ctx = (") ||
+            !zlang_append_text(emitter, _context_k) ||
+            !zlang_append_text(emitter, " *)ZLANG_ALLOCATE(sizeof(") ||
+            !zlang_append_text(emitter, _context_k) || !zlang_append_text(emitter, "));\n")) {
+            return false;
+        }
+        for (size_t _argument = 0U; _argument < _spawn_k->argument_count_; ++_argument) {
+            if (!zlang_append_text(emitter, "    _ctx->field_") ||
+                !zlang_append_unsigned(emitter, (uint32_t)_argument) ||
+                !zlang_append_text(emitter, "_ = app_arg_") ||
+                !zlang_append_unsigned(emitter, (uint32_t)_argument) ||
+                !zlang_append_text(emitter, ";\n")) {
+                return false;
+            }
+        }
+        if (!zlang_append_text(emitter, "    return zlang_thread_start(") ||
+            !zlang_append_text(emitter, _thunk_k) ||
+            !zlang_append_text(emitter, ", _ctx);\n}\n\n")) {
+            return false;
+        }
+    }
+    return !_header_k || zlang_append_text(emitter, "\n");
+}
+
 static bool zlang_emit_function_prototypes(const zlang_program_t *program,
                                            zlang_emitter_t *emitter) {
     if (emitter->emitted_function_count_ == 0U) {
@@ -10467,7 +10658,8 @@ static bool zlang_emit_program_pass(const zlang_program_t *program, zlang_emitte
         !zlang_emit_user_result_helpers(program, emitter) ||
         !zlang_emit_vtable_thunk_prototypes(program, emitter) ||
         !zlang_emit_vtable_instances(program, emitter) ||
-        !zlang_emit_function_prototypes(program, emitter)) {
+        !zlang_emit_function_prototypes(program, emitter) ||
+        !zlang_emit_spawn_declarations(program, emitter)) {
         return false;
     }
 

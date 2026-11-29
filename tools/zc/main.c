@@ -28,18 +28,18 @@
 #define ZLANG_CLI_MKDIR(path) mkdir(path, 0777)
 #endif
 
-#define ZLANG_CLI_SOURCE_CAPACITY 65536U
-#define ZLANG_CLI_OUTPUT_CAPACITY 262144U
+#define ZLANG_CLI_SOURCE_CAPACITY 4194304U
+#define ZLANG_CLI_OUTPUT_CAPACITY 16777216U
 #define ZLANG_CLI_PATH_CAPACITY 4096U
 #define ZLANG_CLI_COMMAND_CAPACITY 8192U
-#define ZLANG_CLI_TOKEN_CAPACITY 1024U
-#define ZLANG_CLI_COMMENT_CAPACITY 128U
-#define ZLANG_CLI_EXPRESSION_CAPACITY 256U
-#define ZLANG_CLI_STATEMENT_CAPACITY 256U
-#define ZLANG_CLI_PARAMETER_CAPACITY 128U
-#define ZLANG_CLI_SYMBOL_CAPACITY 256U
-#define ZLANG_CLI_DIAGNOSTIC_CAPACITY 64U
-#define ZLANG_CLI_PLAN_CAPACITY 256U
+#define ZLANG_CLI_TOKEN_CAPACITY 16384U
+#define ZLANG_CLI_COMMENT_CAPACITY 1024U
+#define ZLANG_CLI_EXPRESSION_CAPACITY 8192U
+#define ZLANG_CLI_STATEMENT_CAPACITY 4096U
+#define ZLANG_CLI_PARAMETER_CAPACITY 512U
+#define ZLANG_CLI_SYMBOL_CAPACITY 1024U
+#define ZLANG_CLI_DIAGNOSTIC_CAPACITY 256U
+#define ZLANG_CLI_PLAN_CAPACITY 2048U
 
 #ifndef ZLANG_RUNTIME_INCLUDE_DIR
 #define ZLANG_RUNTIME_INCLUDE_DIR "include"
@@ -379,6 +379,24 @@ static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, " -o ") &&
             zlang_cli_append(_command, sizeof(_command), &_command_length_k, _executable_arg);
     }
+    if (!_msvc_k) {
+        FILE *const _source_k = fopen(c_path, "rb");
+        bool _uses_threads_k = false;
+        if (_source_k != NULL) {
+            char _line_k[512];
+            while (fgets(_line_k, sizeof(_line_k), _source_k) != NULL) {
+                if (strstr(_line_k, "zlang_thread_start") != NULL) {
+                    _uses_threads_k = true;
+                    break;
+                }
+            }
+            (void)fclose(_source_k);
+        }
+        if (_uses_threads_k) {
+            _built_k = _built_k && zlang_cli_append(_command, sizeof(_command), &_command_length_k,
+                                                    " -pthread");
+        }
+    }
     if (!_built_k || !zlang_cli_add_native_flags(_command, sizeof(_command), &_command_length_k,
                                                  modules, _msvc_k)) {
         (void)fprintf(stderr, "error: compile command is too long\n");
@@ -530,7 +548,9 @@ static bool zlang_cli_bridge_prototype(const zlang_program_t *program,
         !zlang_cli_append(output, capacity, &_length_k,
                           statement->result_category_ == zlang_result_category_reference_ ? " *"
                                                                                           : " ") ||
-        !zlang_cli_append(output, capacity, &_length_k, statement->name_) ||
+        !zlang_cli_append(output, capacity, &_length_k,
+                          statement->export_name_ != NULL ? statement->export_name_
+                                                          : statement->name_) ||
         !zlang_cli_append(output, capacity, &_length_k, "(")) {
         return false;
     }
@@ -572,6 +592,38 @@ static bool zlang_cli_bridge_prototype(const zlang_program_t *program,
     return zlang_cli_append(output, capacity, &_length_k, ");\n");
 }
 
+static bool zlang_cli_bind_native_exports(const zlang_modules_t *modules,
+                                          zlang_program_t *program) {
+    for (size_t _statement = 0U; _statement < program->statement_count_; ++_statement) {
+        zlang_ast_statement_t *const _statement_k = &program->statements_[_statement];
+        if (_statement_k->kind_ != zlang_statement_function_ || !_statement_k->is_extern_ ||
+            _statement_k->name_ == NULL) {
+            continue;
+        }
+        for (size_t _native = 0U; _native < zlang_modules_native_count(modules); ++_native) {
+            const zlang_native_t *const _native_k = zlang_modules_native_at(modules, _native);
+            if (_native_k == NULL) {
+                continue;
+            }
+            for (size_t _export = 0U; _export < _native_k->export_count_; ++_export) {
+                if (strcmp(_native_k->export_canonicals_[_export], _statement_k->name_) != 0) {
+                    continue;
+                }
+                const char *_header_k = _native_k->bridge_header_[0] != '\0'
+                                            ? _native_k->bridge_header_
+                                            : _native_k->header_;
+                if (_header_k[0] == '.' && _header_k[1] == '/') {
+                    _header_k += 2U;
+                }
+                _statement_k->header_name_ = _header_k;
+                _statement_k->export_name_ = _native_k->export_names_[_export];
+                break;
+            }
+        }
+    }
+    return true;
+}
+
 static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
                                     const zlang_program_t *program) {
     for (size_t _native = 0U; _native < zlang_modules_native_count(modules); ++_native) {
@@ -601,8 +653,8 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
         }
         zlang_cli_ensure_dir(_header_dir_k);
         zlang_cli_ensure_dir(_bridge_dir_k);
-        char _content_k[ZLANG_CLI_OUTPUT_CAPACITY];
-        char _source_k[ZLANG_CLI_OUTPUT_CAPACITY];
+        char _content_k[65536U];
+        char _source_k[4096U];
         size_t _length_k = 0U;
         size_t _source_length_k = 0U;
         char _guard_k[ZLANG_MODULE_NAME_CAPACITY];
@@ -640,8 +692,17 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
         for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
             const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
             if (_statement_k->kind_ != zlang_statement_function_ || !_statement_k->is_extern_ ||
-                _statement_k->header_name_ == NULL ||
-                strcmp(_statement_k->header_name_, _header_text_k) != 0) {
+                _statement_k->export_name_ == NULL) {
+                continue;
+            }
+            bool _exported_k = false;
+            for (size_t _export = 0U; _export < _entry_k->export_count_; ++_export) {
+                if (strcmp(_entry_k->export_names_[_export], _statement_k->export_name_) == 0) {
+                    _exported_k = true;
+                    break;
+                }
+            }
+            if (!_exported_k) {
                 continue;
             }
             char _prototype_k[ZLANG_CLI_PATH_CAPACITY];
@@ -765,6 +826,7 @@ int main(int argc, char **argv) {
     bool _tto_k = false;
     bool _timing_k = false;
     bool _dump_k = false;
+    bool _dump_lifetime_k = false;
     for (int _argument = 2; _argument < argc; ++_argument) {
         if (strcmp(argv[_argument], "--emit-c") == 0) {
             _emit_only_k = true;
@@ -776,6 +838,8 @@ int main(int argc, char **argv) {
             _timing_k = true;
         } else if (strcmp(argv[_argument], "--dump") == 0) {
             _dump_k = true;
+        } else if (strcmp(argv[_argument], "--dump-lifetime") == 0) {
+            _dump_lifetime_k = true;
         } else {
             zlang_cli_usage();
             return 1;
@@ -812,7 +876,8 @@ int main(int argc, char **argv) {
         return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 4 : 2;
     }
 
-    if (!zlang_cli_write_bridges(&_modules, &_result.program_)) {
+    if (!zlang_cli_bind_native_exports(&_modules, &_result.program_) ||
+        !zlang_cli_write_bridges(&_modules, &_result.program_)) {
         return 2;
     }
     if (_tto_k) {
@@ -827,6 +892,10 @@ int main(int argc, char **argv) {
     zlang_lifetime_plan_init(&_lifetime);
     if (!zlang_plan_lifetime(&_result.program_, &_lifetime)) {
         return 2;
+    }
+    if (_dump_lifetime_k) {
+        zlang_lifetime_dump(&_lifetime, stdout);
+        return 0;
     }
     if (!zlang_plan_memory(&_result.program_, &_plan)) {
         return 2;

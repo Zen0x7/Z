@@ -76,10 +76,10 @@ Illegal moves are `ZLANG3010`; control flow that re-enters a heap lifetime is `Z
 
 ## Concurrency types
 
-`mutex`, `shared_mutex`, `atomic_int32`, `atomic_uint32`, `atomic_int64` and `atomic_uint64` are
-built-in storage-capable types. They always need explicit storage. A `mutex` supports exclusive
-locking; a `shared_mutex` supports both `unique_lock` and `shared_lock`. See
-[Statements](/docs/specification/statements) and [Types](/docs/specification/types).
+`mutex`, `shared_mutex`, `atomic_int32`, `atomic_uint32`, `atomic_int64`, `atomic_uint64` and
+`thread_handle` are built-in storage-capable types. They always need explicit storage. A `mutex`
+supports exclusive locking; a `shared_mutex` supports both `unique_lock` and `shared_lock`. A
+`thread_handle` is created by `spawn` and must be consumed by `join` in the same function.
 
 ## Imports
 
@@ -99,8 +99,7 @@ escape the project root are rejected. See [Modules and limits](/docs/compiler/mo
 A bodiless function declaration is a native bridge export:
 
 ```zlang
-function my_add(clone int32 left, clone int32 right): clone int32
-    from "@native/my_math";
+import { my_add } from "@native/my_math";
 ```
 
 `from` always takes a quoted string. See [Interoperability](/docs/specification/interoperability)

@@ -38,26 +38,25 @@ visibility inside the compiled entry point, including imported declarations. It 
 A module is not compiled until an import reaches it. Unreachable files are not loaded. Native
 libraries contribute host flags only when a quoted alias is used.
 
-## Fixed capacities
+## Current capacities
 
 | Limit | Value |
 | --- | --- |
-| Modules in one assembly | 16 |
-| Path length | 256 characters |
-| Source text per module | 32768 bytes |
-| Tokens per module | 1024 |
-| Comments per module | 128 |
-| Declarations per module | 64 |
-| Aliases in a project | 16 |
-| Native libraries in a project | 16 |
-| Native paths per library | 16 |
-| Assembled source | 32768 bytes |
-| Driver source buffer | 65536 bytes |
-| Driver emitted-C buffer | 262144 bytes |
+| Modules in one assembly | 64 |
+| Path length | 1024 characters |
+| Source text per module | 256 KiB |
+| Tokens per module | 16384 |
+| Comments per module | 1024 |
+| Declarations per module | 512 |
+| Aliases in a project | 64 |
+| Native libraries in a project | 64 |
+| Native paths per library | 64 |
+| Assembled source / driver source | 4 MiB |
+| Driver emitted-C buffer | 16 MiB |
+| Static lifetime owners | 512 |
+| Lifetime release actions | 1024 |
 
-These are compile-time capacities in the current driver, not language constants. Exceeding one is
-a compiler failure. They will need to become dynamic or configurable before large multi-module
-projects are practical.
+These are compile-time capacities in the current driver, not language constants.
 
 ## Known limits
 

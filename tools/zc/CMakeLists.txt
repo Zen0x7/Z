@@ -33,7 +33,6 @@ if(ZLANG_BUILD_TESTS)
     configure_file(tests/auto.zlang ${CMAKE_CURRENT_BINARY_DIR}/auto.zlang COPYONLY)
     configure_file(tests/constraints.zlang ${CMAKE_CURRENT_BINARY_DIR}/constraints.zlang COPYONLY)
     configure_file(tests/views.zlang ${CMAKE_CURRENT_BINARY_DIR}/views.zlang COPYONLY)
-    configure_file(tests/extern.zlang ${CMAKE_CURRENT_BINARY_DIR}/extern.zlang COPYONLY)
     configure_file(tests/variant_exhaustive.zlang ${CMAKE_CURRENT_BINARY_DIR}/variant_exhaustive.zlang COPYONLY)
 
     add_test(NAME zlang.cli.emit_c
@@ -100,17 +99,6 @@ if(ZLANG_BUILD_TESTS)
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_compile_generated_c.cmake)
     set_tests_properties(zlang.cli.compiles_generated_c PROPERTIES LABELS module:cli)
 
-    add_test(NAME zlang.cli.compiles_extern
-             COMMAND ${CMAKE_COMMAND}
-                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
-                     -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/extern.zlang
-                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
-                     -DC_COMPILER=${CMAKE_C_COMPILER}
-                     -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
-                     -DC_COMPILER_FRONTEND=${CMAKE_C_COMPILER_FRONTEND_VARIANT}
-                     -DINCLUDE_DIR=${CMAKE_SOURCE_DIR}/include
-                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_compile_generated_c.cmake)
-    set_tests_properties(zlang.cli.compiles_extern PROPERTIES LABELS module:cli)
 
 
     add_test(NAME zlang.cli.compiles_variant_exhaustive
@@ -447,7 +435,6 @@ if(ZLANG_BUILD_TESTS)
         set_tests_properties(zlang.cli.emit_c zlang.cli.emit_c.output zlang.cli.diagnostic_format
                              zlang.cli.disable_comments zlang.cli.disable_comments.output
                              zlang.cli.compiles_generated_c zlang.cli.compiles_user_types
-                             zlang.cli.compiles_extern
                              zlang.cli.compiles_views
                              zlang.cli.compiles_constraints
                              zlang.cli.compiles_auto

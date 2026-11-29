@@ -107,3 +107,16 @@ Atomic scalar values use `load(order)`, `store(value, order)`, `exchange(value, 
 `compare_exchange(expected, desired, order)`. Orders are `relaxed`, `consume`, `acquire`,
 `release`, `acq_rel` and `seq_cst`. Each operation emits the matching C11 `atomic_*_explicit`
 form. `compare_exchange` returns `boolean`; `load` and `exchange` return the scalar type.
+
+## Threads
+
+```zlang
+stack thread_handle worker = spawn task(move payload);
+join worker;
+```
+
+`spawn` starts a declared function on a new thread and returns a `thread_handle`. Arguments are
+copied into a generated context or moved from heap handles. `join` waits for the thread and
+releases the context. Every `thread_handle` must be joined in the same function; an unjoined handle
+is `ZLANG3012`. Detached threads are not part of this contract. `parallel` may later be defined as
+sugar over explicit `spawn`/`join`, not as a separate model.

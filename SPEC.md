@@ -1,6 +1,6 @@
 # Zlang working specification notes
 
-Current version: **0.39**
+Current version: **0.45**
 
 The normative specification is published at <https://z.iantorres.cl/docs/specification>. This file is
 a compact working note for agents: it records the current contract and the decisions that produced
@@ -285,10 +285,18 @@ shapes.
 Modules are resolved before lexing and assembled into one source and one AST. Canonical names keep
 identifiers unique across modules; imported declarations are bound before emission. There is no
 separate object file, module ABI, incremental cache or cross-module ownership domain. Current
-fixed capacities are 16 modules, 16 aliases, 16 native libraries, 16 native paths per library,
-32768 bytes per module source and assembled source, 1024 tokens per module, 64 declarations per
-module and 128-character aliases and names. Exceeding a capacity is a compiler failure.
+fixed capacities are 64 modules, 64 aliases, 64 native libraries, 64 native paths per library,
+256 KiB per module source, 4 MiB assembled source, 16384 tokens per module, 512 declarations per
+module and 256-character aliases and names. Exceeding a capacity is a compiler failure.
 
 Native bridge support covers scalar, boolean, floating and bounded-string signatures. Arrays,
 views, structs, variants and generic applications do not cross the bridge ABI yet. The `zlang.yaml`
 parser accepts the documented line-oriented subset, not arbitrary YAML.
+
+## Threads
+
+`thread_handle` is a built-in type. `stack thread_handle worker = spawn task(move payload);`
+starts a declared function on a new thread. `join worker;` waits and releases the generated
+context. Every handle must be joined in the same function (`ZLANG3012`). Spawn arguments are owned
+scalar values; references, arrays, views, strings and structs are unsupported (`ZLANG3013`). There
+are no detached threads in this contract.

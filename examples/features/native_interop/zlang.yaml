@@ -1,6 +1,8 @@
 libraries:
   my_math:
     base_path: "."
+    src:
+      - "api.zlang"
     bridge:
       header: "./native/my_math.h"
       output: "./native/my_math_bridge.c"

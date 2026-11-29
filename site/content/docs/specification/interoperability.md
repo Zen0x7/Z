@@ -13,20 +13,21 @@ implement those signatures. There is no `extern` or `bridge` keyword in the lang
 
 ## Native bridge declaration
 
+The library declares its exported API with bodiless functions in a configured `src` file:
+
 ```zlang
-function my_add(clone int32 left, clone int32 right): clone int32
-    from "@native/my_math";
+function my_add(clone int32 left, clone int32 right): clone int32;
 ```
 
-A bodiless top-level function is a bridge export. `from` always takes a quoted string. A bare
-header name emits an angle-bracket include; a header with a path separator emits a quoted include.
-`@app/...` is built in. `@foo/...` resolves through `libraries.foo.base_path`. `@native/foo`
-resolves to `libraries.foo.bridge.header`.
+The consumer imports the export with a quoted alias:
 
-Parameter modes follow the normal rules. A `clone` scalar is passed by value; a `reference`
-parameter is passed as a pointer. `clone string` uses destination-passing C parameters. Native
-ownership does not cross the boundary implicitly: a native-owned allocation stays native unless a
-bridge function releases it.
+```zlang
+import { my_add } from "@native/my_math";
+```
+
+`@app/...` is built in. `@foo/...` resolves through `libraries.foo.base_path`. `@native/foo`
+resolves through the `src` entries of `libraries.foo` and activates that library's bridge and build
+flags. `from` always takes a quoted string; function declarations do not have a `from` clause.
 
 ## Project configuration
 
@@ -85,6 +86,10 @@ configured native `sources`, not in `bridge.output`. The generated header includ
 - `src` is recorded for library organization; module loading is still driven by imports in the
   assembled program.
 - No C header is parsed and no C struct is generated. The YAML contains build facts only.
+- Native calls use one C signature per exported function. `clone` passes a value copy; `reference`
+  passes a borrowed pointer. `move` is not a native parameter mode and a moved call argument to a
+  bridge function is rejected. Native code owns its lifetime decisions: retaining a borrowed
+  pointer after the call is unsafe and is a native implementation error.
 - No automatic release callback is generated for native-owned memory.
 - The config parser accepts the flat structure above with two-space indentation. It does not
   support anchors, flow collections or arbitrary YAML expressions.

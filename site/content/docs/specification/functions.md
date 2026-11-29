@@ -135,37 +135,19 @@ A top-level function may declare type parameters and be applied to concrete type
 
 ## Native bridge
 
-A bodiless function declaration is a native bridge export:
+A native library declares its API with bodiless functions in its configured `src` files:
 
 ```zlang
-function abs(clone int32 value): int32 from "stdlib.h";
+function abs(clone int32 value): int32;
 ```
 
-`from` always takes a quoted string. The call lowers directly to the named C symbol; no Zlang wrapper is emitted. A bare header name emits an angle-bracket include; a header containing a path separator emits a quoted include.
-
-A project declares native libraries in `zlang.yaml`:
-
-```yaml
-libraries:
-  my_math:
-    base_path: "./math"
-    bridge:
-      header: "./native/my_math.h"
-      output: "./native/my_math_bridge.c"
-    src:
-      - api.zlang
-    include_dirs:
-      - "./native"
-    sources:
-      - "./native/my_math.c"
-    libraries:
-      - "m"
-    link_flags:
-      - "-pthread"
-```
+The consumer imports the export:
 
 ```zlang
-function my_add(clone int32 left, clone int32 right): int32 from "@native/my_math";
+import { abs } from "@native/math";
 ```
 
-`@app/...` is built in. `@foo/...` resolves through `libraries.foo.base_path`, and `@native/foo` resolves to that library's bridge header. Zlang generates prototypes in `bridge.header` and the bridge source in `bridge.output`. Native sources implement those prototypes. Include dirs, sources, libraries and link flags are used only for libraries reached by a quoted alias. Bridge declarations are top-level signatures without a body. Variadics, function pointers, `void *`, automatic `errno` handling and implicit conversion to `status_code` are outside the contract.
+`zlang` generates one C signature per export in the library bridge header. `clone` parameters are
+passed by value and `reference` parameters are borrowed pointers. Native code must not retain a
+borrowed pointer after the call. `move` is not a native parameter mode. See
+[Interoperability](/docs/specification/interoperability).

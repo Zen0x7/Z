@@ -2096,38 +2096,21 @@ static void rejects_view_from_const_array(zlang_test_context_t *const context) {
 
 static void emits_bridge_function_call(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k =
-        "function abs(clone int32 value): clone int32 from \"stdlib.h\";\n"
-        "function main(): clone int32 {\n"
-        "    return abs(-7);\n"
-        "}";
+    const char *const _source_k = "function abs(clone int32 value): clone int32;\n"
+                                  "function main(): clone int32 {\n"
+                                  "    return abs(-7);\n"
+                                  "}";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "#include <stdlib.h>") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "return abs(zlang_neg_i32(7));") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "app_fn_abs") == NULL);
 }
 
 static void rejects_bridge_function_body(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k =
-        "function bad(clone int32 value): clone int32 from \"stdlib.h\" { return value; }";
+    const char *const _source_k = "function bad(clone int32 value): clone int32 from \"stdlib.h\";";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-}
-
-static void emits_local_bridge_include(zlang_test_context_t *const context) {
-    zlang_spec_session_t _session;
-    const char *const _source_k =
-        "function my_add(clone int32 left, clone int32 right): clone int32 "
-        "from \"native/my_math.h\";\n"
-        "function main(): clone int32 {\n"
-        "    return my_add(2, 3);\n"
-        "}";
-
-    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "#include \"native/my_math.h\"") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "return my_add(2, 3);") != NULL);
 }
 
 static void emits_view_parameter(zlang_test_context_t *const context) {
@@ -3251,6 +3234,36 @@ static void rejects_shared_lock_on_plain_mutex(zlang_test_context_t *const conte
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
                 zlang_spec_count_diagnostics(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) > 0U);
+}
+
+static void emits_spawn_and_join(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function work(clone int32 value) { return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack int32 value = 7;\n"
+                                  "    stack thread_handle worker = spawn work(value);\n"
+                                  "    join worker;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_t") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_gen_thread_ctx_") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_start(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_join(&app_local_worker)") != NULL);
+}
+
+static void rejects_unjoined_thread(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function work() { return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack thread_handle worker = spawn work();\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNJOINED_THREAD));
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

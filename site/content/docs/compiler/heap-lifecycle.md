@@ -7,9 +7,10 @@ navigation:
 
 # Heap lifecycle
 
-There is no interactive heap lifecycle explorer in this release. The observable surface is the
-emitted C from `zlang <source> --emit-c`, plus stable diagnostics from semantic analysis and the
-lifetime pass. The compiler does not print a separate lifetime plan.
+The heap lifecycle can be inspected with `zlang <source> --dump-lifetime`. The output lists each
+owner, its scope, transfer state, ownership mask and every planned release. The emitted C from
+`--emit-c` remains the authoritative trace of allocation, transfer and release order. There is no
+interactive graphical explorer.
 
 ## Phases
 

@@ -1,6 +1,5 @@
 import { write } from "@std/io";
-
-function my_add(clone int32 left, clone int32 right): clone int32 from "@native/my_math";
+import { my_add } from "@native/my_math";
 
 function main(): clone int32 {
     write(my_add(2, 3));

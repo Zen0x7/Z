@@ -443,6 +443,37 @@ static const char *zlang_modules_relative_path(const zlang_modules_t *modules, c
     return _relative_k;
 }
 
+static zlang_native_t *zlang_modules_find_native_mutable(zlang_modules_t *modules,
+                                                         const char *alias) {
+    if (modules == NULL || alias == NULL) {
+        return NULL;
+    }
+    for (size_t _index = 0U; _index < modules->native_count_; ++_index) {
+        if (strcmp(modules->natives_[_index].alias_, alias) == 0) {
+            return &modules->natives_[_index];
+        }
+    }
+    return NULL;
+}
+
+static bool zlang_modules_resolve_native_src(const zlang_modules_t *modules,
+                                             const zlang_native_t *native, size_t index,
+                                             char *output, size_t capacity) {
+    if (native == NULL || index >= native->src_count_) {
+        return false;
+    }
+    char _joined_k[ZLANG_MODULE_PATH_CAPACITY];
+    char _full_k[ZLANG_MODULE_PATH_CAPACITY];
+    if (!zlang_modules_join(native->base_path_[0] != '\0' ? native->base_path_ : ".",
+                            native->src_[index], _joined_k, sizeof(_joined_k)) ||
+        !zlang_modules_join(modules->root_, _joined_k, _full_k, sizeof(_full_k)) ||
+        !zlang_modules_normalize(_full_k, output, capacity) ||
+        !zlang_modules_within_root(modules, output)) {
+        return false;
+    }
+    return true;
+}
+
 static bool zlang_modules_native_specifier_path(const zlang_modules_t *modules,
                                                 const zlang_native_t *native, const char *tail,
                                                 char *output, size_t capacity) {
@@ -1075,6 +1106,18 @@ static bool zlang_modules_load(zlang_modules_t *modules, const char *path, bool 
     }
     zlang_module_t *const _module_k = &modules->modules_[modules->module_count_++];
     memset(_module_k, 0, sizeof(*_module_k));
+    for (size_t _native = 0U; _native < modules->native_count_; ++_native) {
+        const zlang_native_t *const _native_k = &modules->natives_[_native];
+        for (size_t _source = 0U; _source < _native_k->src_count_; ++_source) {
+            char _source_path_k[ZLANG_MODULE_PATH_CAPACITY];
+            if (zlang_modules_resolve_native_src(modules, _native_k, _source, _source_path_k,
+                                                 sizeof(_source_path_k)) &&
+                strcmp(_source_path_k, _normalized_k) == 0) {
+                zlang_modules_copy(_module_k->native_alias_, ZLANG_MODULE_NAME_CAPACITY,
+                                   _native_k->alias_);
+            }
+        }
+    }
     _module_k->visiting_ = true;
     if (!zlang_modules_copy(_module_k->path_, sizeof(_module_k->path_), _normalized_k) ||
         !zlang_modules_read_file(_normalized_k, _module_k->source_, sizeof(_module_k->source_))) {
@@ -1127,6 +1170,18 @@ static bool zlang_modules_load(zlang_modules_t *modules, const char *path, bool 
                                      ZLANG_MODULE_NAME_CAPACITY)) {
             return false;
         }
+        if (_module_k->native_alias_[0] != '\0') {
+            zlang_native_t *const _native_k =
+                zlang_modules_find_native_mutable(modules, _module_k->native_alias_);
+            if (_native_k != NULL && _native_k->export_count_ < ZLANG_MODULE_DECLARATION_CAPACITY) {
+                zlang_modules_copy(_native_k->export_names_[_native_k->export_count_],
+                                   ZLANG_MODULE_NAME_CAPACITY,
+                                   _module_k->declaration_names_[_decl]);
+                zlang_modules_copy(_native_k->export_canonicals_[_native_k->export_count_],
+                                   ZLANG_MODULE_NAME_CAPACITY, _module_k->canonical_names_[_decl]);
+                ++_native_k->export_count_;
+            }
+        }
     }
     for (size_t _import = 0U; _import < _module_k->import_count_; ++_import) {
         const char *const _domain_k = _module_k->import_domains_[_import];
@@ -1151,9 +1206,43 @@ static bool zlang_modules_load(zlang_modules_t *modules, const char *path, bool 
             continue;
         }
         char _dependency_k[ZLANG_MODULE_PATH_CAPACITY];
-        if (!zlang_modules_resolve(modules, _module_k->path_, _domain_k, _dependency_k,
-                                   sizeof(_dependency_k)) ||
-            !zlang_modules_load(modules, _dependency_k, false, diagnostics)) {
+        const bool _native_import_k = strncmp(_domain_k, "@native/", 8U) == 0;
+        if (_native_import_k) {
+            zlang_native_t *const _native_k =
+                zlang_modules_find_native_mutable(modules, _domain_k + 8U);
+            if (_native_k == NULL) {
+                zlang_modules_diag(diagnostics, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER,
+                                   "unknown native library import");
+                return false;
+            }
+            _native_k->used_ = true;
+            bool _found_k = false;
+            for (size_t _source = 0U; _source < _native_k->src_count_; ++_source) {
+                char _source_path_k[ZLANG_MODULE_PATH_CAPACITY];
+                if (!zlang_modules_resolve_native_src(modules, _native_k, _source, _source_path_k,
+                                                      sizeof(_source_path_k)) ||
+                    !zlang_modules_load(modules, _source_path_k, false, diagnostics)) {
+                    zlang_modules_diag(diagnostics, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER,
+                                       "cannot load native library source");
+                    return false;
+                }
+                char _source_canonical_k[ZLANG_MODULE_NAME_CAPACITY];
+                if (zlang_modules_find_declaration(
+                        modules, _source_path_k, _module_k->import_names_[_import],
+                        _source_canonical_k, sizeof(_source_canonical_k))) {
+                    zlang_modules_copy(_dependency_k, sizeof(_dependency_k), _source_path_k);
+                    _found_k = true;
+                    break;
+                }
+            }
+            if (!_found_k) {
+                zlang_modules_diag(diagnostics, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER,
+                                   "imported name is not declared by native library");
+                return false;
+            }
+        } else if (!zlang_modules_resolve(modules, _module_k->path_, _domain_k, _dependency_k,
+                                          sizeof(_dependency_k)) ||
+                   !zlang_modules_load(modules, _dependency_k, false, diagnostics)) {
             zlang_modules_diag(diagnostics, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER,
                                "cannot resolve module import");
             return false;
@@ -1269,6 +1358,38 @@ bool zlang_modules_native_source(const zlang_modules_t *modules, const zlang_nat
                                  size_t index, char *output, size_t capacity) {
     return native != NULL && index < native->source_count_ &&
            zlang_modules_resolve_native_path(modules, native->sources_[index], output, capacity);
+}
+
+const zlang_native_t *zlang_modules_native_for_export(const zlang_modules_t *modules,
+                                                      const char *canonical_name) {
+    if (modules == NULL || canonical_name == NULL) {
+        return NULL;
+    }
+    for (size_t _native = 0U; _native < modules->native_count_; ++_native) {
+        const zlang_native_t *const _native_k = &modules->natives_[_native];
+        for (size_t _export = 0U; _export < _native_k->export_count_; ++_export) {
+            if (strcmp(_native_k->export_canonicals_[_export], canonical_name) == 0) {
+                return _native_k;
+            }
+        }
+    }
+    return NULL;
+}
+
+bool zlang_modules_native_export_name(const zlang_modules_t *modules, const char *canonical_name,
+                                      char *output, size_t capacity) {
+    if (modules == NULL || canonical_name == NULL || output == NULL || capacity == 0U) {
+        return false;
+    }
+    for (size_t _native = 0U; _native < modules->native_count_; ++_native) {
+        const zlang_native_t *const _native_k = &modules->natives_[_native];
+        for (size_t _export = 0U; _export < _native_k->export_count_; ++_export) {
+            if (strcmp(_native_k->export_canonicals_[_export], canonical_name) == 0) {
+                return zlang_modules_copy(output, capacity, _native_k->export_names_[_export]);
+            }
+        }
+    }
+    return false;
 }
 
 bool zlang_modules_assemble(zlang_modules_t *modules, const char *source_path,

@@ -1,6 +1,6 @@
 # Zlang roadmap
 
-Current version: **0.44**
+Current version: **0.45**
 
 This file is a compact record of delivered language levels, locked decisions and remaining work. The
 published specification at <https://z.iantorres.cl/docs/specification> is normative. Detailed design
@@ -196,3 +196,12 @@ removed after their decisions landed or were superseded by the site specificatio
   documentation — delivered.
 - Known analysis boundary: one assembled AST, fixed capacities, scalar bridge ABI and no
   interactive heap lifecycle explorer.
+
+## 0.45 native import model and threads
+
+- Native APIs are imported with `import { name } from "@native/alias";`; bodiless declarations live
+  in library `src` files and generate one bridge signature per export. — delivered.
+- `spawn` and explicit `join` with generated thread contexts. Unjoined handles are rejected. —
+  delivered.
+- `--dump-lifetime` prints the static lifetime plan. — delivered.
+- Fixed capacities raised for medium projects. — delivered.

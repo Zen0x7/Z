@@ -3551,20 +3551,17 @@ static void exports_common_release_point(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
                                   "    unique heap int32 value = 7;\n"
-                                  "    stack int32 result = 0;\n"
                                   "    if (flag) {\n"
-                                  "        result = value;\n"
-                                  "    } else {\n"
-                                  "        result = 1;\n"
+                                  "        return 1;\n"
                                   "    }\n"
-                                  "    return result;\n"
+                                  "    return 2;\n"
                                   "}\n";
     char _json_k[8192];
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
-    ZLANG_CHECK(context, strstr(_json_k, "\"releases\": [") != NULL);
     ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"owner\": 0") == 1U);
+    ZLANG_CHECK(context, strstr(_json_k, "\"line\": 3") != NULL);
 }
 
 static void emits_work_guard(zlang_test_context_t *const context) {

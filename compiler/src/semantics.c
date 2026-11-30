@@ -13,6 +13,11 @@ static const char *zlang_semantic_std_domain(const char *specifier) {
     if (specifier == NULL) {
         return NULL;
     }
+    const char *const _stdlib_prefix_k = "@stdlib/";
+    const size_t _stdlib_prefix_length_k = strlen(_stdlib_prefix_k);
+    if (strncmp(specifier, _stdlib_prefix_k, _stdlib_prefix_length_k) == 0) {
+        return specifier + _stdlib_prefix_length_k;
+    }
     const char *const _prefix_k = "@std/";
     const size_t _prefix_length_k = strlen(_prefix_k);
     return strncmp(specifier, _prefix_k, _prefix_length_k) == 0 ? specifier + _prefix_length_k
@@ -1847,7 +1852,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               statement, "executor worker count must be uint32");
             }
         }
-        return "executor";
+        return "result_type<executor,status_code>";
     }
     case zlang_expression_strand_:
     case zlang_expression_make_strand_: {
@@ -1863,7 +1868,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, index, statement,
                                           "make_strand requires an executor");
         }
-        return "strand";
+        return "result_type<strand,status_code>";
     }
     case zlang_expression_work_guard_: {
         if (_expression_k->argument_count_ != 0U) {
@@ -1871,7 +1876,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                           statement, "work_guard takes no arguments");
             return NULL;
         }
-        return "work_guard";
+        return "result_type<work_guard,status_code>";
     }
     case zlang_expression_timer_:
     case zlang_expression_submit_:
@@ -1981,7 +1986,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               "async argument does not match the parameter type");
             }
         }
-        return "void";
+        return "result_type<void,status_code>";
     }
     case zlang_expression_spawn_: {
         const zlang_symbol_t *_function_k = zlang_find_symbol(context, _expression_k->name_);
@@ -2050,7 +2055,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               "spawn argument does not match the parameter type");
             }
         }
-        return "thread";
+        return "result_type<thread,status_code>";
     }
     case zlang_expression_call_: {
         const zlang_symbol_t *_function_k = zlang_find_symbol(context, _expression_k->name_);
@@ -3437,21 +3442,21 @@ static const char *zlang_concurrent_return_type(const char *name) {
         return NULL;
     }
     if (strcmp(name, "thread") == 0) {
-        return "thread";
+        return "result_type<thread,status_code>";
     }
     if (strcmp(name, "executor") == 0) {
-        return "executor";
+        return "result_type<executor,status_code>";
     }
     if (strcmp(name, "strand") == 0 || strcmp(name, "make_strand") == 0) {
-        return "strand";
+        return "result_type<strand,status_code>";
     }
     if (strcmp(name, "work_guard") == 0) {
-        return "work_guard";
+        return "result_type<work_guard,status_code>";
     }
     if (strcmp(name, "timer") == 0) {
-        return "timer";
+        return "result_type<timer,status_code>";
     }
-    return "void";
+    return "result_type<void,status_code>";
 }
 
 static bool zlang_register_imports(const zlang_program_t *program,

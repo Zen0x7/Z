@@ -1,7 +1,8 @@
 function consume(clone int32 value) { return; }
 function main(): clone int32 {
     unique heap int32 value = 7;
-    stack thread worker = spawn consume(value);
+    stack result_type<thread, status_code> worker_result = spawn consume(value);
+    stack thread worker = worker_result.get();
     join worker;
     return 0;
 }

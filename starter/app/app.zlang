@@ -1,4 +1,5 @@
-import { thread, executor, strand, post, spawn, join, after, work_guard } from "@stdlib/concurrent";
+import { thread, executor, strand, make_strand, post, spawn, join, after, work_guard }
+    from "@stdlib/concurrent";
 import { write } from "@std/io";
 import { factorial } from "./math";
 import { scale_value } from "@native/mathutil";
@@ -41,14 +42,17 @@ function main(): clone int32 {
     write(heap_demo());
     write("\n");
 
-    stack executor engine = executor();
-    stack strand ordered = make_strand(engine);
+    stack result_type<executor, status_code> engine_result = executor();
+    stack executor engine = engine_result.get();
+    stack result_type<strand, status_code> ordered_result = make_strand(engine);
+    stack strand ordered = ordered_result.get();
     post(engine, report, 1U);
     post(ordered, report, 2U);
     post(ordered, report, 3U);
     after(engine, 5U, finish, engine, 0U);
 
-    stack thread driver = spawn drive(engine);
+    stack result_type<thread, status_code> driver_result = spawn drive(engine);
+    stack thread driver = driver_result.get();
     join driver;
     return 0;
 }

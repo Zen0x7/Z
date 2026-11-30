@@ -161,8 +161,8 @@ static void stream_backends_share_read_and_write_semantics(zlang_test_context_t 
     ZLANG_CHECK(context, zlang_std_io_stream_stderr().ops_ != NULL);
 }
 
-static const char *const uniform_domains_k[] = {"io", "math", "program_options", "random",
-                                                "strings"};
+static const char *const uniform_domains_k[] = {"concurrent",      "io",     "math",
+                                                "program_options", "random", "strings"};
 
 static bool zlang_contract_is_uniform_domain(const char *domain) {
     for (size_t _index = 0U; _index < sizeof(uniform_domains_k) / sizeof(uniform_domains_k[0]);
@@ -194,7 +194,7 @@ static void stdlib_registry_is_uniform(zlang_test_context_t *const context) {
 }
 
 static void native_result_registry_is_complete(zlang_test_context_t *const context) {
-    bool _complete_k = zlang_std_result_count() == 9U;
+    bool _complete_k = zlang_std_result_count() == 14U;
     for (size_t _index = 0U; _index < zlang_std_result_count(); ++_index) {
         const zlang_std_result_t *const _entry_k = zlang_std_result_at(_index);
         _complete_k = _complete_k && _entry_k != NULL && _entry_k->name_ != NULL &&
@@ -237,6 +237,10 @@ static bool zlang_contract_header_path(const zlang_std_function_t *entry, char *
     }
     if (strcmp(entry->domain_, "program_options") == 0) {
         return snprintf(path, capacity, "%s/include/zlang/standard/program/options.h",
+                        ZLANG_SOURCE_DIR) < (int)capacity;
+    }
+    if (strcmp(entry->domain_, "concurrent") == 0) {
+        return snprintf(path, capacity, "%s/include/zlang/standard/concurrent/concurrent.h",
                         ZLANG_SOURCE_DIR) < (int)capacity;
     }
     if (strcmp(entry->domain_, "random") == 0) {

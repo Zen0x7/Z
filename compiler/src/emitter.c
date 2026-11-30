@@ -74,6 +74,11 @@ static const char *zlang_std_domain(const char *specifier) {
     if (specifier == NULL) {
         return NULL;
     }
+    const char *const _stdlib_prefix_k = "@stdlib/";
+    const size_t _stdlib_prefix_length_k = strlen(_stdlib_prefix_k);
+    if (strncmp(specifier, _stdlib_prefix_k, _stdlib_prefix_length_k) == 0) {
+        return specifier + _stdlib_prefix_length_k;
+    }
     const char *const _prefix_k = "@std/";
     const size_t _prefix_length_k = strlen(_prefix_k);
     return strncmp(specifier, _prefix_k, _prefix_length_k) == 0 ? specifier + _prefix_length_k
@@ -2458,18 +2463,18 @@ static const char *zlang_expression_type(const zlang_program_t *program,
     case zlang_expression_or_:
         return "boolean";
     case zlang_expression_spawn_:
-        return "thread";
+        return "result_type<thread,status_code>";
     case zlang_expression_executor_:
-        return "executor";
+        return "result_type<executor,status_code>";
     case zlang_expression_strand_:
     case zlang_expression_make_strand_:
-        return "strand";
+        return "result_type<strand,status_code>";
     case zlang_expression_work_guard_:
-        return "work_guard";
+        return "result_type<work_guard,status_code>";
     case zlang_expression_timer_:
     case zlang_expression_submit_:
     case zlang_expression_post_:
-        return "void";
+        return "result_type<void,status_code>";
     case zlang_expression_call_: {
         const zlang_std_function_t *const _std_k =
             zlang_find_import_statement(program, _expression_k->name_) != NULL
@@ -4025,7 +4030,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 if (_expression_k->argument_count_ != 1U) {
                     return false;
                 }
-                return zlang_append_text(emitter, "zlang_work_guard_keep(") &&
+                return zlang_append_text(emitter, "zlang_work_guard_keep(&") &&
                        zlang_append_text(emitter, _receiver_k) &&
                        zlang_append_text(emitter, ", ") &&
                        zlang_emit_expression(program, _expression_k->argument_indices_[0],
@@ -4301,22 +4306,12 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
         if (_expression_k->argument_count_ > 1U) {
             return false;
         }
-        if (!zlang_append_text(emitter, "zlang_executor_create(")) {
-            return false;
-        }
-        if (_expression_k->argument_count_ == 1U) {
-            if (!zlang_emit_expression(program, _expression_k->argument_indices_[0], emitter)) {
-                return false;
-            }
-        } else if (!zlang_append_text(emitter, "0U")) {
-            return false;
-        }
-        return zlang_append_text(emitter, ")");
+        return zlang_append_text(emitter, "zlang_std_concurrent_executor()");
     }
     case zlang_expression_strand_:
     case zlang_expression_make_strand_: {
         if (_expression_k->argument_count_ != 1U ||
-            !zlang_append_text(emitter, "zlang_strand_create(") ||
+            !zlang_append_text(emitter, "zlang_std_concurrent_strand(") ||
             !zlang_emit_expression(program, _expression_k->argument_indices_[0], emitter) ||
             !zlang_append_text(emitter, ")")) {
             return false;
@@ -4324,7 +4319,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
         return true;
     }
     case zlang_expression_work_guard_:
-        return zlang_append_text(emitter, "zlang_work_guard_create()");
+        return zlang_append_text(emitter, "zlang_std_concurrent_work_guard()");
     case zlang_expression_timer_:
     case zlang_expression_submit_:
     case zlang_expression_post_: {
@@ -8024,20 +8019,8 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         if (_thread_name_k == NULL || _symbol_k == NULL) {
             return false;
         }
-        const char *const _type_k = _symbol_k->type_name_;
-        const char *_function_k = "zlang_thread_join";
-        if (_type_k != NULL && strcmp(_type_k, "executor") == 0) {
-            _function_k = "zlang_executor_join";
-        } else if (_type_k != NULL && strcmp(_type_k, "strand") == 0) {
-            _function_k = "zlang_strand_join";
-        } else if (_type_k != NULL && strcmp(_type_k, "timer") == 0) {
-            _function_k = "zlang_timer_join";
-        }
-        const bool _pointer_handle_k =
-            _type_k != NULL && (strcmp(_type_k, "executor") == 0 ||
-                                strcmp(_type_k, "strand") == 0 || strcmp(_type_k, "timer") == 0);
-        return zlang_append_indent(emitter, depth) && zlang_append_text(emitter, _function_k) &&
-               zlang_append_text(emitter, _pointer_handle_k ? "(" : "(&") &&
+        return zlang_append_indent(emitter, depth) &&
+               zlang_append_text(emitter, "zlang_std_concurrent_join(&") &&
                zlang_append_text(emitter, _thread_name_k) && zlang_append_text(emitter, ");\n");
     }
     case zlang_statement_synchronized_:
@@ -8682,6 +8665,35 @@ static bool zlang_activate_macro(zlang_emitter_t *emitter, const char *macro) {
 static bool zlang_activate_std_macros(const zlang_program_t *program, zlang_emitter_t *emitter) {
     emitter->emit_timing_ = emitter->force_timing_;
     emitter->emit_dump_ = emitter->force_dump_;
+    bool _uses_concurrent_k = false;
+    for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
+        const zlang_expression_kind_t _kind_k = program->expressions_[_index].kind_;
+        _uses_concurrent_k =
+            _uses_concurrent_k || _kind_k == zlang_expression_spawn_ ||
+            _kind_k == zlang_expression_executor_ || _kind_k == zlang_expression_strand_ ||
+            _kind_k == zlang_expression_make_strand_ || _kind_k == zlang_expression_work_guard_ ||
+            _kind_k == zlang_expression_timer_ || _kind_k == zlang_expression_submit_ ||
+            _kind_k == zlang_expression_post_;
+    }
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        _uses_concurrent_k =
+            _uses_concurrent_k || program->statements_[_index].kind_ == zlang_statement_join_;
+    }
+    if (_uses_concurrent_k) {
+        static const char *const _macros_k[] = {"ZLANG_STD_RESULT",
+                                                "ZLANG_STD_CONCURRENT_EXECUTOR",
+                                                "ZLANG_STD_CONCURRENT_STRAND",
+                                                "ZLANG_STD_CONCURRENT_WORK_GUARD",
+                                                "ZLANG_STD_CONCURRENT_POST",
+                                                "ZLANG_STD_CONCURRENT_TIMER",
+                                                "ZLANG_STD_CONCURRENT_SPAWN",
+                                                "ZLANG_STD_CONCURRENT_JOIN"};
+        for (size_t _macro = 0U; _macro < sizeof(_macros_k) / sizeof(_macros_k[0]); ++_macro) {
+            if (!zlang_activate_macro(emitter, _macros_k[_macro])) {
+                return false;
+            }
+        }
+    }
     for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
         if (_statement_k->type_name_ != NULL && zlang_std_is_view_type(_statement_k->type_name_) &&
@@ -8725,14 +8737,26 @@ static bool zlang_activate_std_macros(const zlang_program_t *program, zlang_emit
     }
     for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        if (_statement_k->kind_ != zlang_statement_import_ ||
-            (_statement_k->type_name_ != NULL &&
-             strcmp(_statement_k->type_name_, "@stdlib/concurrent") == 0)) {
+        if (_statement_k->kind_ != zlang_statement_import_) {
             continue;
         }
+        const bool _concurrent_k = _statement_k->type_name_ != NULL &&
+                                   strcmp(_statement_k->type_name_, "@stdlib/concurrent") == 0;
         const zlang_std_function_t *const _stdlib_k =
             zlang_std_find(zlang_std_domain(_statement_k->type_name_), _statement_k->name_);
-        if (_stdlib_k == NULL || !zlang_activate_macro(emitter, _stdlib_k->activation_macro_)) {
+        if (_stdlib_k == NULL) {
+            if (!_concurrent_k) {
+                return false;
+            }
+            continue;
+        }
+        if (_concurrent_k && !zlang_activate_macro(emitter, "ZLANG_STD_RESULT")) {
+            return false;
+        }
+        if (_concurrent_k && !zlang_activate_macro(emitter, "ZLANG_STD_CONCURRENT_JOIN")) {
+            return false;
+        }
+        if (!zlang_activate_macro(emitter, _stdlib_k->activation_macro_)) {
             return false;
         }
     }
@@ -10460,9 +10484,8 @@ static bool zlang_emit_spawn_declarations(const zlang_program_t *program,
                 return false;
             }
         }
-        if (!zlang_append_text(
-                emitter,
-                ");\n    ZLANG_RELEASE(_ctx);\n    return NULL;\n}\nstatic zlang_thread_t ") ||
+        if (!zlang_append_text(emitter, ");\n    ZLANG_RELEASE(_ctx);\n    return NULL;\n}\nstatic "
+                                        "zlang_std_result_thread_status_t ") ||
             !zlang_append_text(emitter, _helper_k) || !zlang_append_text(emitter, "(")) {
             return false;
         }
@@ -10497,9 +10520,10 @@ static bool zlang_emit_spawn_declarations(const zlang_program_t *program,
                 return false;
             }
         }
-        if (!zlang_append_text(emitter, "    return zlang_thread_start(") ||
+        if (!zlang_append_text(emitter,
+                               "    return zlang_std_concurrent_spawn(zlang_thread_start(") ||
             !zlang_append_text(emitter, _thunk_k) ||
-            !zlang_append_text(emitter, ", _ctx);\n}\n\n")) {
+            !zlang_append_text(emitter, ", _ctx));\n}\n\n")) {
             return false;
         }
     }
@@ -10595,8 +10619,8 @@ static bool zlang_emit_async_declarations(const zlang_program_t *program,
         }
         if (!zlang_append_text(emitter,
                                ");\n    ZLANG_RELEASE(_ctx);\n    return NULL;\n}\nstatic ") ||
-            !zlang_append_text(emitter, "void ") || !zlang_append_text(emitter, _helper_k) ||
-            !zlang_append_text(emitter, "(")) {
+            !zlang_append_text(emitter, "zlang_std_result_void_status_t ") ||
+            !zlang_append_text(emitter, _helper_k) || !zlang_append_text(emitter, "(")) {
             return false;
         }
         if (!zlang_append_text(emitter, "void *app_target, uint32_t app_target_kind")) {
@@ -10639,14 +10663,15 @@ static bool zlang_emit_async_declarations(const zlang_program_t *program,
             }
         }
         if (_async_k->kind_ == zlang_expression_timer_) {
-            if (!zlang_append_text(emitter, "    zlang_async_timer(app_target, app_target_kind, "
-                                            "app_delay, ") ||
+            if (!zlang_append_text(emitter, "    return zlang_std_concurrent_timer(app_target, "
+                                            "app_target_kind, app_delay, ") ||
                 !zlang_append_text(emitter, _thunk_k) ||
                 !zlang_append_text(emitter, ", _ctx);\n}\n\n")) {
                 return false;
             }
         } else {
-            if (!zlang_append_text(emitter, "    zlang_async_post(app_target, app_target_kind, ") ||
+            if (!zlang_append_text(emitter, "    return zlang_std_concurrent_post(app_target, "
+                                            "app_target_kind, ") ||
                 !zlang_append_text(emitter, _thunk_k) ||
                 !zlang_append_text(emitter, ", _ctx);\n}\n\n")) {
                 return false;

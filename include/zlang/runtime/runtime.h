@@ -1590,6 +1590,53 @@ ZLANG_STATIC_INLINE void zlang_array_append(void *data, uint32_t *length, uint32
 
 #if defined(ZLANG_STD_RESULT)
 #include "zlang/standard/result/result.h"
+
+typedef struct zlang_std_result_executor_status_t {
+    ZLANG_STD_RESULT_FIELDS_CODE
+    zlang_executor_t *value_;
+    ZLANG_STD_RESULT_FIELDS_WHAT
+    ZLANG_STD_RESULT_TIME_FIELD
+    ZLANG_STD_RESULT_DUMP_FIELD
+} zlang_std_result_executor_status_t;
+
+typedef struct zlang_std_result_strand_status_t {
+    ZLANG_STD_RESULT_FIELDS_CODE
+    zlang_strand_t *value_;
+    ZLANG_STD_RESULT_FIELDS_WHAT
+    ZLANG_STD_RESULT_TIME_FIELD
+    ZLANG_STD_RESULT_DUMP_FIELD
+} zlang_std_result_strand_status_t;
+
+typedef struct zlang_std_result_work_guard_status_t {
+    ZLANG_STD_RESULT_FIELDS_CODE
+    zlang_work_guard_t value_;
+    ZLANG_STD_RESULT_FIELDS_WHAT
+    ZLANG_STD_RESULT_TIME_FIELD
+    ZLANG_STD_RESULT_DUMP_FIELD
+} zlang_std_result_work_guard_status_t;
+
+typedef struct zlang_std_result_timer_status_t {
+    ZLANG_STD_RESULT_FIELDS_CODE
+    zlang_timer_t value_;
+    ZLANG_STD_RESULT_FIELDS_WHAT
+    ZLANG_STD_RESULT_TIME_FIELD
+    ZLANG_STD_RESULT_DUMP_FIELD
+} zlang_std_result_timer_status_t;
+
+typedef struct zlang_std_result_thread_status_t {
+    ZLANG_STD_RESULT_FIELDS_CODE
+    zlang_thread_t value_;
+    ZLANG_STD_RESULT_FIELDS_WHAT
+    ZLANG_STD_RESULT_TIME_FIELD
+    ZLANG_STD_RESULT_DUMP_FIELD
+} zlang_std_result_thread_status_t;
+#endif
+
+#if defined(ZLANG_STD_CONCURRENT_EXECUTOR) || defined(ZLANG_STD_CONCURRENT_STRAND) ||              \
+    defined(ZLANG_STD_CONCURRENT_WORK_GUARD) || defined(ZLANG_STD_CONCURRENT_POST) ||              \
+    defined(ZLANG_STD_CONCURRENT_TIMER) || defined(ZLANG_STD_CONCURRENT_SPAWN) ||                  \
+    defined(ZLANG_STD_CONCURRENT_JOIN)
+#include "zlang/standard/concurrent/concurrent.h"
 #endif
 
 #if defined(ZLANG_STD_IO_READ) || defined(ZLANG_STD_IO_READ_LINE) ||                               \

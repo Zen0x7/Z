@@ -3263,28 +3263,33 @@ static void rejects_shared_lock_on_plain_mutex(zlang_test_context_t *const conte
 
 static void emits_spawn_and_join(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function work(clone int32 value) { return; }\n"
-                                  "function main(): clone int32 {\n"
-                                  "    stack int32 value = 7;\n"
-                                  "    stack thread worker = spawn work(value);\n"
-                                  "    join worker;\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function work(clone int32 value) { return; }\n"
+        "function main(): clone int32 {\n"
+        "    stack int32 value = 7;\n"
+        "    stack result_type<thread, status_code> worker_result = spawn work(value);\n"
+        "    stack thread worker = worker_result.get();\n"
+        "    join worker;\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_t") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_gen_thread_ctx_") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_start(") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_join(&app_local_worker)") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_std_concurrent_join(&app_local_worker)") != NULL);
 }
 
 static void rejects_unjoined_thread(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function work() { return; }\n"
-                                  "function main(): clone int32 {\n"
-                                  "    stack thread worker = spawn work();\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function work() { return; }\n"
+        "function main(): clone int32 {\n"
+        "    stack result_type<thread, status_code> worker_result = spawn work();\n"
+        "    stack thread worker = worker_result.get();\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
@@ -3321,12 +3326,14 @@ static void rejects_invalid_lock_order(zlang_test_context_t *const context) {
 
 static void rejects_spawned_function_static_storage(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function work() { static int32 cached; return; }\n"
-                                  "function main(): clone int32 {\n"
-                                  "    stack thread worker = spawn work();\n"
-                                  "    join worker;\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function work() { static int32 cached; return; }\n"
+        "function main(): clone int32 {\n"
+        "    stack result_type<thread, status_code> worker_result = spawn work();\n"
+        "    stack thread worker = worker_result.get();\n"
+        "    join worker;\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
@@ -3350,39 +3357,47 @@ static void emits_storage_specific_function_body(zlang_test_context_t *const con
 
 static void emits_executor_strand_and_timer(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function work(clone int32 value) { return; }\n"
-                                  "function drive(reference executor e): clone int32 {\n"
-                                  "    e.run();\n"
-                                  "    return 0;\n"
-                                  "}\n"
-                                  "function main(): clone int32 {\n"
-                                  "    stack int32 value = 7;\n"
-                                  "    stack executor e = executor();\n"
-                                  "    stack strand ordered = make_strand(e);\n"
-                                  "    post(e, work, value);\n"
-                                  "    post(ordered, work, value);\n"
-                                  "    after(e, 10U, work, value);\n"
-                                  "    stack thread driver = spawn drive(e);\n"
-                                  "    join driver;\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function work(clone int32 value) { return; }\n"
+        "function drive(reference executor e): clone int32 {\n"
+        "    e.run();\n"
+        "    return 0;\n"
+        "}\n"
+        "function main(): clone int32 {\n"
+        "    stack int32 value = 7;\n"
+        "    stack result_type<executor, status_code> e_result = executor();\n"
+        "    stack executor e = e_result.get();\n"
+        "    stack result_type<strand, status_code> ordered_result = make_strand(e);\n"
+        "    stack strand ordered = ordered_result.get();\n"
+        "    post(e, work, value);\n"
+        "    post(ordered, work, value);\n"
+        "    after(e, 10U, work, value);\n"
+        "    stack result_type<thread, status_code> driver_result = spawn drive(e);\n"
+        "    stack thread driver = driver_result.get();\n"
+        "    join driver;\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_create(0U)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_strand_create(app_local_e)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_async_post(") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_async_timer(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_concurrent_executor()") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_std_concurrent_strand(app_local_e)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_concurrent_post(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_concurrent_timer(") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_run(app_param_e)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_join(&app_local_driver)") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_std_concurrent_join(&app_local_driver)") != NULL);
 }
 
 static void rejects_unjoined_executor(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function work() { return; }\n"
-                                  "function main(): clone int32 {\n"
-                                  "    stack thread worker = spawn work();\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function work() { return; }\n"
+        "function main(): clone int32 {\n"
+        "    stack result_type<thread, status_code> worker_result = spawn work();\n"
+        "    stack thread worker = worker_result.get();\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
@@ -3454,16 +3469,20 @@ static void accepts_weak_shared_cycle_break(zlang_test_context_t *const context)
 
 static void emits_work_guard(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function main(): clone int32 {\n"
-                                  "    stack executor e = executor();\n"
-                                  "    stack work_guard guard = work_guard();\n"
-                                  "    guard.keep(e);\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function main(): clone int32 {\n"
+        "    stack result_type<executor, status_code> e_result = executor();\n"
+        "    stack executor e = e_result.get();\n"
+        "    stack result_type<work_guard, status_code> guard_result = work_guard();\n"
+        "    stack work_guard guard = guard_result.get();\n"
+        "    guard.keep(e);\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_work_guard_create()") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_work_guard_keep(app_local_guard") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_concurrent_work_guard()") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_work_guard_keep(&app_local_guard") != NULL);
 }
 
 static void rejects_unannotated_recursion(zlang_test_context_t *const context) {
@@ -3495,13 +3514,15 @@ static void exports_cfg_identity_in_lifetime_json(zlang_test_context_t *const co
 
 static void rejects_borrowed_owner_in_spawned_domain(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function consume(clone int32 value) { return; }\n"
-                                  "function main(): clone int32 {\n"
-                                  "    unique heap int32 value = 7;\n"
-                                  "    stack thread worker = spawn consume(value);\n"
-                                  "    join worker;\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function consume(clone int32 value) { return; }\n"
+        "function main(): clone int32 {\n"
+        "    unique heap int32 value = 7;\n"
+        "    stack result_type<thread, status_code> worker_result = spawn consume(value);\n"
+        "    stack thread worker = worker_result.get();\n"
+        "    join worker;\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
@@ -3595,15 +3616,17 @@ static void propagates_borrowed_through_call_chain(zlang_test_context_t *const c
 
 static void marks_spawned_owner_domain(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function task(): clone int32 {\n"
-                                  "    unique heap int32 value = 1;\n"
-                                  "    return value;\n"
-                                  "}\n"
-                                  "function main(): clone int32 {\n"
-                                  "    stack thread worker = spawn task();\n"
-                                  "    join worker;\n"
-                                  "    return 0;\n"
-                                  "}\n";
+    const char *const _source_k =
+        "function task(): clone int32 {\n"
+        "    unique heap int32 value = 1;\n"
+        "    return value;\n"
+        "}\n"
+        "function main(): clone int32 {\n"
+        "    stack result_type<thread, status_code> worker_result = spawn task();\n"
+        "    stack thread worker = worker_result.get();\n"
+        "    join worker;\n"
+        "    return 0;\n"
+        "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     char _json_k[8192];
@@ -3620,25 +3643,31 @@ static void emits_stdlib_concurrent_api(zlang_test_context_t *const context) {
         "function stop(clone executor e): clone int32 { e.stop(); return 0; }\n"
         "function drive(clone executor e): clone int32 { e.run(); return 0; }\n"
         "function main(): clone int32 {\n"
-        "    stack executor e = executor();\n"
-        "    stack strand ordered = strand(e);\n"
-        "    stack work_guard guard = work_guard();\n"
+        "    stack result_type<executor, status_code> e_result = executor();\n"
+        "    stack executor e = e_result.get();\n"
+        "    stack result_type<strand, status_code> ordered_result = strand(e);\n"
+        "    stack strand ordered = ordered_result.get();\n"
+        "    stack result_type<work_guard, status_code> guard_result = work_guard();\n"
+        "    stack work_guard guard = guard_result.get();\n"
         "    guard.keep(e);\n"
         "    post(e, work, 1U);\n"
         "    post(ordered, work, 2U);\n"
         "    after(e, 5U, stop, e);\n"
-        "    stack thread driver = spawn(drive, e);\n"
+        "    stack result_type<thread, status_code> driver_result = spawn(drive, e);\n"
+        "    stack thread driver = driver_result.get();\n"
         "    join(driver);\n"
         "    return 0;\n"
         "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_create(0U)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_strand_create(app_local_e)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_concurrent_executor()") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_std_concurrent_strand(app_local_e)") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_shared_retain(app_local_first)") == NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_async_post(") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_async_timer(") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_join(&app_local_driver)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_concurrent_post(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_std_concurrent_timer(") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_std_concurrent_join(&app_local_driver)") != NULL);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

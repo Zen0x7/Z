@@ -126,6 +126,15 @@ ZLANG_STATIC_INLINE uint64_t zlang_clock_ns(void) {
 #endif
 
 #if defined(ZLANG_STD_RESULT_TIMING)
+#define ZLANG_STD_RESULT_TIME_INIT_FIELD(result) , 0ULL
+#define ZLANG_STD_RESULT_DUMP_INIT_FIELD(result)                                                   \
+    , { 0 }
+#else
+#define ZLANG_STD_RESULT_TIME_INIT_FIELD(result)
+#define ZLANG_STD_RESULT_DUMP_INIT_FIELD(result)
+#endif
+
+#if defined(ZLANG_STD_RESULT_TIMING)
 #define ZLANG_STD_RESULT_TIME_HELPERS(tag, type)                                                   \
     ZLANG_STATIC_INLINE type zlang_std_result_##tag##_timed(type result, uint64_t start_ns) {      \
         result.elapsed_ns_ = zlang_clock_ns() - start_ns;                                          \

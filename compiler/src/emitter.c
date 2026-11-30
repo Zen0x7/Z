@@ -7595,9 +7595,9 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                                                 ? " = zlang_shared_allocate(sizeof("
                                                 : " = zlang_heap_allocate(sizeof(") ||
                 !zlang_append_text(emitter, _emitted_type_k) ||
-                !zlang_append_text(emitter, "));\n") || !zlang_append_indent(emitter, depth) ||
-                !zlang_append_text(emitter, "(*") || !zlang_append_text(emitter, _name) ||
-                !zlang_append_text(emitter, ") = ")) {
+                !zlang_append_text(emitter, statement->is_shared_heap_ ? "), NULL);\n" : "));\n") ||
+                !zlang_append_indent(emitter, depth) || !zlang_append_text(emitter, "(*") ||
+                !zlang_append_text(emitter, _name) || !zlang_append_text(emitter, ") = ")) {
                 return false;
             }
             bool _initializer_ok_k = true;

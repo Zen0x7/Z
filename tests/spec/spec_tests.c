@@ -3440,7 +3440,7 @@ static void emits_shared_heap_control_block(zlang_test_context_t *const context)
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
-                strstr(_session.output_, "zlang_shared_allocate(sizeof(int32_t))") != NULL);
+                strstr(_session.output_, "zlang_shared_allocate(sizeof(int32_t), NULL)") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_shared_release(app_local_value)") != NULL);
 }
 

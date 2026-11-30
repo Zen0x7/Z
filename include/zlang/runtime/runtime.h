@@ -699,6 +699,9 @@ ZLANG_STATIC_INLINE void zlang_heap_release(void *const pointer) {
 typedef struct zlang_shared_block_t {
     atomic_uint strong_;
     atomic_uint weak_;
+    /* Runs once when the last strong owner drops, before the payload stops being reachable.
+       `unique heap` does not need it: its fields are released statically. */
+    void (*destroy_)(void *);
     max_align_t align_;
 } zlang_shared_block_t;
 
@@ -711,7 +714,13 @@ ZLANG_STATIC_INLINE zlang_shared_block_t *zlang_shared_block_of(void *const poin
     return (zlang_shared_block_t *)((unsigned char *)pointer - _offset_k);
 }
 
-ZLANG_STATIC_INLINE void *zlang_shared_allocate(const size_t size) {
+/**
+ * @brief Allocate a shared payload.
+ *
+ * `destroy` runs once when the last strong owner drops; pass `NULL` for a payload without owning
+ * fields. The payload memory itself is reclaimed with the block, after the last weak handle.
+ */
+ZLANG_STATIC_INLINE void *zlang_shared_allocate(const size_t size, void (*destroy)(void *)) {
     const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
     zlang_shared_block_t *const _block_k = (zlang_shared_block_t *)ZLANG_ALLOCATE(_offset_k + size);
     if (_block_k == NULL) {
@@ -720,6 +729,7 @@ ZLANG_STATIC_INLINE void *zlang_shared_allocate(const size_t size) {
     }
     atomic_init(&_block_k->strong_, 1U);
     atomic_init(&_block_k->weak_, 1U);
+    _block_k->destroy_ = destroy;
     return (void *)((unsigned char *)_block_k + _offset_k);
 }
 
@@ -738,6 +748,10 @@ ZLANG_STATIC_INLINE void zlang_shared_release(void *pointer) {
     zlang_shared_block_t *const _block_k = zlang_shared_block_of(pointer);
     if (atomic_fetch_sub_explicit(&_block_k->strong_, 1U, memory_order_acq_rel) != 1U) {
         return;
+    }
+    /* Exactly one thread observes the 1 -> 0 transition, so the destructor runs once. */
+    if (_block_k->destroy_ != NULL) {
+        _block_k->destroy_(pointer);
     }
     /* The last strong owner drops the implicit weak count; the block survives while weak handles
        still reference it. */

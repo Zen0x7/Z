@@ -388,7 +388,7 @@ static void streams_use_the_same_contract(zlang_test_context_t *const context) {
 
 static void
 shared_weak_upgrade_succeeds_while_the_owner_lives(zlang_test_context_t *const context) {
-    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t));
+    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t), NULL);
     *_owner_k = 7;
     int32_t *const _weak_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
     int32_t *const _upgraded_k = (int32_t *)zlang_shared_upgrade(_weak_k);
@@ -404,7 +404,7 @@ shared_weak_upgrade_succeeds_while_the_owner_lives(zlang_test_context_t *const c
 }
 
 static void shared_weak_upgrade_fails_after_the_last_owner(zlang_test_context_t *const context) {
-    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t));
+    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t), NULL);
     int32_t *const _weak_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
 
     zlang_shared_release(_owner_k);
@@ -414,8 +414,32 @@ static void shared_weak_upgrade_fails_after_the_last_owner(zlang_test_context_t 
     zlang_shared_weak_release(_weak_k);
 }
 
+static int32_t destructor_calls_k = 0;
+
+static void count_destroy(void *payload) {
+    (void)payload;
+    ++destructor_calls_k;
+}
+
+static void shared_destructor_runs_once_when_the_last_owner_drops(
+    zlang_test_context_t *const context) {
+    destructor_calls_k = 0;
+    int32_t *const _first_k =
+        (int32_t *)zlang_shared_allocate(sizeof(int32_t), count_destroy);
+    int32_t *const _second_k = (int32_t *)zlang_shared_retain_handle(_first_k);
+    int32_t *const _weak_k = (int32_t *)zlang_shared_weak_retain(_first_k);
+
+    zlang_shared_release(_first_k);
+    ZLANG_CHECK(context, destructor_calls_k == 0);
+    zlang_shared_release(_second_k);
+    ZLANG_CHECK(context, destructor_calls_k == 1);
+    ZLANG_CHECK(context, zlang_shared_upgrade(_weak_k) == NULL);
+    zlang_shared_weak_release(_weak_k);
+    ZLANG_CHECK(context, destructor_calls_k == 1);
+}
+
 static void shared_weak_handles_outlive_each_other(zlang_test_context_t *const context) {
-    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t));
+    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t), NULL);
     int32_t *const _first_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
     int32_t *const _second_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
 

@@ -61,12 +61,10 @@ ZLANG_STD_RESULT_CONCURRENT_DUMP(timer, zlang_std_result_timer_status_t)
 
 #if defined(ZLANG_STD_CONCURRENT_EXECUTOR)
 ZLANG_STATIC_INLINE zlang_std_result_executor_status_t zlang_std_concurrent_executor(void) {
-    zlang_std_result_executor_status_t _result_k;
-    _result_k.code_ = zlang_std_status_success_;
-    _result_k.value_ = zlang_executor_create(0U);
-    _result_k.what_ = zlang_std_status_message(_result_k.code_);
-    ZLANG_STD_RESULT_TIME_INIT
-    ZLANG_STD_RESULT_DUMP_INIT
+    const zlang_string_t _what_k = {"success", 7U};
+    const zlang_std_result_executor_status_t _result_k = {
+        zlang_std_status_success_, zlang_executor_create(0U),
+        _what_k ZLANG_STD_RESULT_TIME_INIT ZLANG_STD_RESULT_DUMP_INIT};
     return _result_k;
 }
 #endif
@@ -74,24 +72,20 @@ ZLANG_STATIC_INLINE zlang_std_result_executor_status_t zlang_std_concurrent_exec
 #if defined(ZLANG_STD_CONCURRENT_STRAND)
 ZLANG_STATIC_INLINE zlang_std_result_strand_status_t
 zlang_std_concurrent_strand(zlang_executor_t *const executor) {
-    zlang_std_result_strand_status_t _result_k;
-    _result_k.code_ = zlang_std_status_success_;
-    _result_k.value_ = zlang_strand_create(executor);
-    _result_k.what_ = zlang_std_status_message(_result_k.code_);
-    ZLANG_STD_RESULT_TIME_INIT
-    ZLANG_STD_RESULT_DUMP_INIT
+    const zlang_string_t _what_k = {"success", 7U};
+    const zlang_std_result_strand_status_t _result_k = {
+        zlang_std_status_success_, zlang_strand_create(executor),
+        _what_k ZLANG_STD_RESULT_TIME_INIT ZLANG_STD_RESULT_DUMP_INIT};
     return _result_k;
 }
 #endif
 
 #if defined(ZLANG_STD_CONCURRENT_WORK_GUARD)
 ZLANG_STATIC_INLINE zlang_std_result_work_guard_status_t zlang_std_concurrent_work_guard(void) {
-    zlang_std_result_work_guard_status_t _result_k;
-    _result_k.code_ = zlang_std_status_success_;
-    _result_k.value_ = *zlang_work_guard_create();
-    _result_k.what_ = zlang_std_status_message(_result_k.code_);
-    ZLANG_STD_RESULT_TIME_INIT
-    ZLANG_STD_RESULT_DUMP_INIT
+    const zlang_string_t _what_k = {"success", 7U};
+    const zlang_std_result_work_guard_status_t _result_k = {
+        zlang_std_status_success_, *zlang_work_guard_create(),
+        _what_k ZLANG_STD_RESULT_TIME_INIT ZLANG_STD_RESULT_DUMP_INIT};
     return _result_k;
 }
 #endif
@@ -116,12 +110,10 @@ zlang_std_concurrent_timer(void *const target, const uint32_t kind, const uint32
 #if defined(ZLANG_STD_CONCURRENT_SPAWN)
 ZLANG_STATIC_INLINE zlang_std_result_thread_status_t
 zlang_std_concurrent_spawn(zlang_thread_t thread) {
-    zlang_std_result_thread_status_t _result_k;
-    _result_k.code_ = zlang_std_status_success_;
-    _result_k.value_ = thread;
-    _result_k.what_ = zlang_std_status_message(_result_k.code_);
-    ZLANG_STD_RESULT_TIME_INIT
-    ZLANG_STD_RESULT_DUMP_INIT
+    const zlang_string_t _what_k = {"success", 7U};
+    const zlang_std_result_thread_status_t _result_k = {
+        zlang_std_status_success_, thread,
+        _what_k ZLANG_STD_RESULT_TIME_INIT ZLANG_STD_RESULT_DUMP_INIT};
     return _result_k;
 }
 #endif

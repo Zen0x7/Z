@@ -178,7 +178,7 @@ void app_fn_finish(zlang_executor_t * app_param_e_6, uint32_t app_param_value) {
 int32_t app_fn_heap_demo(void) {
     int32_t *app_local_owned = zlang_heap_allocate(sizeof(int32_t));
     (*app_local_owned) = 10;
-    int32_t *app_local_common = zlang_shared_allocate(sizeof(int32_t));
+    int32_t *app_local_common = zlang_shared_allocate(sizeof(int32_t), NULL);
     (*app_local_common) = 20;
 
     int32_t zlang_gen_return_7 = zlang_add_i32((*app_local_owned), (*app_local_common));

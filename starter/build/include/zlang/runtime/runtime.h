@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include <stdatomic.h>
+#include <time.h>
 
 #ifndef ZLANG_ALLOCATE
 #define ZLANG_ALLOCATE(size) malloc(size)
@@ -687,19 +688,48 @@ ZLANG_STATIC_INLINE void zlang_heap_release(void *const pointer) {
         ZLANG_RELEASE(pointer);
     }
 }
+/**
+ * @brief Control block shared by `shared heap` and `weak heap` handles.
+ *
+ * `strong_` counts owners that keep the payload alive. `weak_` counts weak handles plus one
+ * implicit count held by the strong owners, so the payload storage survives until the last weak
+ * handle is released, exactly like `std::weak_ptr`. The block never frees the payload separately:
+ * the payload is inline, so it is reclaimed with the block.
+ */
 typedef struct zlang_shared_block_t {
-    atomic_uint count_;
+    atomic_uint strong_;
+    atomic_uint weak_;
+    /* Runs once when the last strong owner drops, before the payload stops being reachable.
+       `unique heap` does not need it: its fields are released statically. */
+    void (*destroy_)(void *);
     max_align_t align_;
 } zlang_shared_block_t;
 
-ZLANG_STATIC_INLINE void *zlang_shared_allocate(const size_t size) {
+/* clang-analyzer assumes every fetch_sub reaches zero at the same time, so two weak owners look
+   like a use after free. The counts are atomic and the block outlives every weak handle by
+   construction. */
+ZLANG_STATIC_INLINE zlang_shared_block_t *zlang_shared_block_of(void *const pointer) {
+    const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    return (zlang_shared_block_t *)((unsigned char *)pointer - _offset_k);
+}
+
+/**
+ * @brief Allocate a shared payload.
+ *
+ * `destroy` runs once when the last strong owner drops; pass `NULL` for a payload without owning
+ * fields. The payload memory itself is reclaimed with the block, after the last weak handle.
+ */
+ZLANG_STATIC_INLINE void *zlang_shared_allocate(const size_t size, void (*destroy)(void *)) {
     const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
     zlang_shared_block_t *const _block_k = (zlang_shared_block_t *)ZLANG_ALLOCATE(_offset_k + size);
     if (_block_k == NULL) {
         zlang_trap(ZLANG_TRAP_CAPACITY);
         return NULL;
     }
-    atomic_init(&_block_k->count_, 1U);
+    atomic_init(&_block_k->strong_, 1U);
+    atomic_init(&_block_k->weak_, 1U);
+    _block_k->destroy_ = destroy;
     return (void *)((unsigned char *)_block_k + _offset_k);
 }
 
@@ -707,22 +737,96 @@ ZLANG_STATIC_INLINE void zlang_shared_retain(void *pointer) {
     if (pointer == NULL) {
         return;
     }
-    const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
-    zlang_shared_block_t *const _block_k =
-        (zlang_shared_block_t *)((unsigned char *)pointer - _offset_k);
-    (void)atomic_fetch_add_explicit(&_block_k->count_, 1U, memory_order_acq_rel);
+    (void)atomic_fetch_add_explicit(&zlang_shared_block_of(pointer)->strong_, 1U,
+                                    memory_order_acq_rel);
 }
 
 ZLANG_STATIC_INLINE void zlang_shared_release(void *pointer) {
     if (pointer == NULL) {
         return;
     }
-    const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
-    zlang_shared_block_t *const _block_k =
-        (zlang_shared_block_t *)((unsigned char *)pointer - _offset_k);
-    if (atomic_fetch_sub_explicit(&_block_k->count_, 1U, memory_order_acq_rel) == 1U) {
+    zlang_shared_block_t *const _block_k = zlang_shared_block_of(pointer);
+    if (atomic_fetch_sub_explicit(&_block_k->strong_, 1U, memory_order_acq_rel) != 1U) {
+        return;
+    }
+    /* Exactly one thread observes the 1 -> 0 transition, so the destructor runs once. */
+    if (_block_k->destroy_ != NULL) {
+        _block_k->destroy_(pointer);
+    }
+    /* The last strong owner drops the implicit weak count; the block survives while weak handles
+       still reference it. */
+    if (atomic_fetch_sub_explicit(&_block_k->weak_, 1U, memory_order_acq_rel) == 1U) {
         ZLANG_RELEASE(_block_k);
     }
+}
+
+/** @brief Create a weak handle for an existing shared handle, like `std::weak_ptr`. */
+ZLANG_STATIC_INLINE void *zlang_shared_weak_retain(void *pointer) {
+    if (pointer == NULL) {
+        return NULL;
+    }
+    (void)atomic_fetch_add_explicit(&zlang_shared_block_of(pointer)->weak_, 1U,
+                                    memory_order_acq_rel);
+    return pointer;
+}
+
+/** @brief Drop a weak handle; the block is freed when the last weak handle goes away. */
+ZLANG_STATIC_INLINE void zlang_shared_weak_release(void *pointer) {
+    if (pointer == NULL) {
+        return;
+    }
+    zlang_shared_block_t *const _block_k = zlang_shared_block_of(pointer);
+    if (atomic_fetch_sub_explicit(&_block_k->weak_, 1U, memory_order_acq_rel) == 1U) {
+        ZLANG_RELEASE(_block_k);
+    }
+}
+
+/** @brief Retain a shared handle and return it, for use in assignment helpers. */
+ZLANG_STATIC_INLINE void *zlang_shared_retain_handle(void *pointer) {
+    zlang_shared_retain(pointer);
+    return pointer;
+}
+
+/**
+ * @brief Assign a shared handle to a slot, releasing the previous handle.
+ *
+ * The new handle is retained before the old one is released, so assigning the handle a slot
+ * already holds keeps the count stable and never frees the payload through the old reference.
+ */
+ZLANG_STATIC_INLINE void zlang_shared_assign(void **slot, void *source) {
+    void *const _retained_k = zlang_shared_retain_handle(source);
+    void *const _previous_k = *slot;
+    *slot = _retained_k;
+    if (_previous_k != NULL) {
+        zlang_shared_release(_previous_k);
+    }
+}
+
+/** @brief Assign a weak handle to a slot, releasing the previous weak count. */
+ZLANG_STATIC_INLINE void zlang_shared_weak_assign(void **slot, void *source) {
+    void *const _retained_k = zlang_shared_weak_retain(source);
+    void *const _previous_k = *slot;
+    *slot = _retained_k;
+    if (_previous_k != NULL) {
+        zlang_shared_weak_release(_previous_k);
+    }
+}
+
+/** @brief Promote a weak handle to a shared one, or `NULL` when the payload is already gone. */
+ZLANG_STATIC_INLINE void *zlang_shared_upgrade(void *pointer) {
+    if (pointer == NULL) {
+        return NULL;
+    }
+    zlang_shared_block_t *const _block_k = zlang_shared_block_of(pointer);
+    unsigned int _expected_k = atomic_load_explicit(&_block_k->strong_, memory_order_acquire);
+    while (_expected_k != 0U) {
+        if (atomic_compare_exchange_weak_explicit(&_block_k->strong_, &_expected_k,
+                                                  _expected_k + 1U, memory_order_acq_rel,
+                                                  memory_order_acquire)) {
+            return pointer;
+        }
+    }
+    return NULL;
 }
 
 /**
@@ -1664,7 +1768,8 @@ typedef struct zlang_std_result_thread_status_t {
 #endif
 
 #if defined(ZLANG_STD_STRINGS_COMPARE) || defined(ZLANG_STD_STRINGS_CONTAINS) ||                   \
-    defined(ZLANG_STD_STRINGS_STARTS_WITH)
+    defined(ZLANG_STD_STRINGS_STARTS_WITH) || defined(ZLANG_STD_STRINGS_PARSE_INT32) ||            \
+    defined(ZLANG_STD_STRINGS_FORMAT_INT32)
 #include "zlang/standard/strings/strings.h"
 #endif
 

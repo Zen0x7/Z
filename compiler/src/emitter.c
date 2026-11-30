@@ -3962,7 +3962,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                    zlang_append_text(emitter, " *)") &&
                    zlang_append_array_data(emitter, _symbol_k) && zlang_append_text(emitter, "[") &&
                    zlang_append_unsigned(emitter, (uint32_t)_literal_index_k) &&
-                   zlang_append_text(emitter, "]))");
+                   zlang_append_text(emitter, "])");
         }
         if (_expression_k->argument_count_ > 1U) {
             return zlang_emit_array_typed_call(program, emitter, _symbol_k, _expression_k, false,

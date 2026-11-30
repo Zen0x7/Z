@@ -45,3 +45,19 @@ It never invokes the compiler and never trusts the certificate's own claim about
 
 - [Lifecycle explorer](/docs/compiler/lifecycle-explorer)
 - [Heap lifecycle](/docs/compiler/heap-lifecycle)
+
+## Coverage limits
+
+A certificate describes the releases the lifetime plan produced. A unit whose heap declarations live
+at the top level, outside any function, has no owners in the plan: those statements become the
+synthetic `main`, and the plan does not model that scope yet. Instead of writing a certificate that
+claims completeness while the emitted C still releases, the driver refuses:
+
+```console
+$ zlang top.zlang --emit-c --certificate top.cert
+error: cannot write the certificate top.cert: the emitted C performs more heap releases than the
+lifetime plan describes; declare heap values inside a function to certify this unit
+```
+
+Declaring the heap value inside a function makes the unit certifiable. `zlang.corpus.certificates`
+checks every corpus entry: each one verifies, and a tampered copy is rejected.

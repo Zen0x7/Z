@@ -5,13 +5,14 @@ import { runZlangCore } from '~/lib/zlangCore'
 interface RunRequest {
   id: number
   source: string
+  expectedVersion?: string
 }
 
 self.addEventListener('message', async (event: MessageEvent<RunRequest>) => {
-  const { id, source } = event.data
+  const { id, source, expectedVersion } = event.data
 
   try {
-    const result = await runZlangCore(source, stage => {
+    const result = await runZlangCore(source, expectedVersion ?? '', stage => {
       self.postMessage({ id, type: 'stage', stage })
     })
     self.postMessage(

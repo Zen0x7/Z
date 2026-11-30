@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onMounted, watch } from 'vue'
 import { downloadWasm, runZlang } from '~/lib/zlangRunner'
 
 const DEFAULT_SOURCE = `import { write } from "@std/io";
@@ -20,11 +21,72 @@ const panelOpen = ref(false)
 const hasResult = ref(false)
 const activeTab = ref<'output' | 'log' | 'c'>('output')
 const error = ref('')
+const stage = ref('')
+const staleArtifact = ref('')
+const copied = ref(false)
+
+const LINK_LIMIT = 6000
+
+function encodeSource(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function decodeSource(value: string): string {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/')
+  const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4))
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+
+function shareLink(): string {
+  return `${location.origin}${location.pathname}?code=${encodeSource(source.value)}`
+}
+
+/* The router owns the query string: during hydration the browser URL briefly carries the matched
+   route without its search parameters, so read the permalink from the route, not from `location`. */
+const route = useRoute()
+const languageVersion = useRuntimeConfig().public.zlangLanguageVersion
+
+let permalinkApplied = false
+
+/* The router resolves the query after the first render, so watch it instead of reading it once in
+   `onMounted`: a permalink is applied exactly once, and editing afterwards keeps the user's text. */
+watch(
+  () => route.query.code,
+  parameter => {
+    if (permalinkApplied || typeof parameter !== 'string' || parameter.length === 0) return
+    try {
+      const decoded = decodeSource(parameter)
+      if (decoded.length === 0 || decoded.length > LINK_LIMIT) return
+      source.value = decoded
+      permalinkApplied = true
+    } catch {
+      /* A malformed permalink keeps the default program. */
+    }
+  },
+  { immediate: true },
+)
+
+async function copyLink() {
+  const link = shareLink()
+  try {
+    await navigator.clipboard.writeText(link)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 1500)
+  } catch {
+    error.value = `Copy this link: ${link}`
+  }
+}
 
 async function run() {
   busy.value = true
   panelOpen.value = true
   error.value = ''
+  stage.value = 'Loading toolchain...'
+  staleArtifact.value = ''
   output.value = ''
   log.value = []
   wasmBytes.value = null
@@ -34,18 +96,24 @@ async function run() {
   activeTab.value = 'output'
 
   try {
-    const result = await runZlang(source.value)
+    const result = await runZlang(source.value, languageVersion,
+      (update: string) => { stage.value = update })
     output.value = result.output
     log.value = result.log
     wasmBytes.value = result.wasm
     cSource.value = result.cSource ?? ''
     mode.value = result.mode ?? 'run'
+    staleArtifact.value = result.staleArtifact ?? ''
     if (result.mode === 'c-only') activeTab.value = 'c'
     hasResult.value = true
+    if (source.value.length <= LINK_LIMIT) {
+      history.replaceState(null, '', `?code=${encodeSource(source.value)}`)
+    }
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : String(caught)
   } finally {
     busy.value = false
+    stage.value = ''
   }
 }
 
@@ -72,6 +140,15 @@ function download() {
           <button
             type="button"
             class="code-copy"
+            :disabled="busy"
+            aria-label="Copy a permalink to this program"
+            @click="copyLink"
+          >
+            {{ copied ? 'Copied' : 'Copy link' }}
+          </button>
+          <button
+            type="button"
+            class="code-copy"
             :disabled="!wasmBytes"
             aria-label="Download WebAssembly binary"
             @click="download"
@@ -89,10 +166,11 @@ function download() {
           <div class="playground-result__content">
             <Transition name="play-fade" mode="out-in">
               <div v-if="busy" key="status" class="playground-status" role="status" aria-live="polite">
-                <span class="playground-status__label playground-status__label--pulse">Compiling...</span>
+                <span class="playground-status__label playground-status__label--pulse">{{ stage || 'Compiling...' }}</span>
               </div>
 
               <div v-else key="result">
+                <p v-if="staleArtifact" class="mb-3 text-sm text-amber-700">{{ staleArtifact }}</p>
                 <p v-if="error" class="mb-3 whitespace-pre-line text-sm text-red-700">{{ error }}</p>
                 <template v-else>
                 <p v-if="mode === 'c-only'" class="mb-3 text-sm text-slate-600">

@@ -208,6 +208,9 @@ for target in "${fuzz_targets[@]}"; do
     "${target}" -max_total_time=5 -rss_limit_mb=2048 -timeout=5
 done
 
+step 'documentation site'
+"${root}/scripts/check_site.sh"
+
 step 'Doxygen API reference'
 "${root}/scripts/build_docs.sh"
 

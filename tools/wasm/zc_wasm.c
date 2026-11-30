@@ -150,4 +150,8 @@ int zlang_wasm_compile(const char *source, const int optimize, char *output,
     return ZLANG_WASM_OK;
 }
 
-const char *zlang_wasm_version(void) { return "zc-wasm"; }
+#ifndef ZLANG_WASM_VERSION
+#define ZLANG_WASM_VERSION "unknown"
+#endif
+
+const char *zlang_wasm_version(void) { return ZLANG_WASM_VERSION; }

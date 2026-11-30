@@ -18,8 +18,11 @@
 
 uint64_t zlang_certificate_hash(const char *bytes, size_t length);
 
+/* Writes the certificate and reports why it refused on `message` (may be NULL).
+   The writer refuses when the emitted C performs more heap releases than the lifetime plan
+   describes: the certificate would otherwise claim completeness for a release it does not cover. */
 bool zlang_certificate_write(const char *path, const char *source_file, const char *c_source,
-                             const zlang_lifetime_plan_t *plan);
+                             const zlang_lifetime_plan_t *plan, char *message, size_t capacity);
 
 bool zlang_certificate_verify(const char *certificate_path, const char *source_path,
                               const char *c_path, char *message, size_t capacity);

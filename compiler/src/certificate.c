@@ -82,9 +82,34 @@ static bool zlang_certificate_write_string(FILE *stream, const char *value) {
            fputc('"', stream) != EOF;
 }
 
+static size_t zlang_certificate_count_releases(const char *c_source) {
+    static const char *const markers[] = {"zlang_heap_release(", "zlang_shared_release("};
+    size_t _count_k = 0U;
+    for (size_t _marker = 0U; _marker < sizeof(markers) / sizeof(markers[0U]); ++_marker) {
+        const char *_cursor_k = c_source;
+        const size_t _length_k = strlen(markers[_marker]);
+        while ((_cursor_k = strstr(_cursor_k, markers[_marker])) != NULL) {
+            ++_count_k;
+            _cursor_k += _length_k;
+        }
+    }
+    return _count_k;
+}
+
 bool zlang_certificate_write(const char *path, const char *source_file, const char *c_source,
-                             const zlang_lifetime_plan_t *plan) {
+                             const zlang_lifetime_plan_t *plan, char *message, size_t capacity) {
     if (path == NULL || source_file == NULL || c_source == NULL || plan == NULL) {
+        return false;
+    }
+    /* A unit whose heap declarations live outside a function (top-level statements that become the
+       synthetic main) has no owners in the plan, so the certificate would claim completeness while
+       the emitted C still releases. Refuse instead of proving nothing. */
+    const size_t _emitted_k = zlang_certificate_count_releases(c_source);
+    if (_emitted_k > 0U && plan->release_count_ == 0U) {
+        (void)zlang_certificate_set_message(
+            message, capacity,
+            "the emitted C performs more heap releases than the lifetime plan describes; "
+            "declare heap values inside a function to certify this unit");
         return false;
     }
     FILE *const _stream_k = fopen(path, "wb");

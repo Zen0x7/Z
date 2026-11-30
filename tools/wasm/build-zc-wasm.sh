@@ -8,6 +8,12 @@ source "$SCRIPT_DIR/common.sh"
 wasm_paths
 
 REPO="$ZLANG_REPO"
+LANGUAGE_VERSION="$(sed -n 's/^set(ZLANG_LANGUAGE_VERSION \(.*\))$/\1/p' \
+  "$REPO/cmake/ZlangVersion.cmake")"
+if [[ -z "$LANGUAGE_VERSION" ]]; then
+  echo "cannot read ZLANG_LANGUAGE_VERSION from cmake/ZlangVersion.cmake" >&2
+  exit 1
+fi
 DIST="$ZLANG_WASM_ROOT/dist"
 
 # Keep this list identical to the zlang_compiler_core sources in
@@ -34,6 +40,7 @@ build_with_emscripten() {
   wasm_emsdk_env
   mkdir -p "$DIST"
   emcc -std=c11 -O2 \
+    -DZLANG_WASM_VERSION=\"$LANGUAGE_VERSION\" \
     -I"$REPO/compiler/include" \
     -s MODULARIZE \
     -s EXPORT_ES6 \
@@ -82,6 +89,7 @@ build_with_clang() {
     --target=wasm32-wasi \
     --sysroot="$ZLANG_WASI_SYSROOT" \
     -std=c11 -O2 \
+    -DZLANG_WASM_VERSION=\"$LANGUAGE_VERSION\" \
     -I"$REPO/compiler/include" \
     -mexec-model=reactor \
     -Wl,-z,stack-size=4194304 \

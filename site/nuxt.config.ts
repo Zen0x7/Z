@@ -13,6 +13,11 @@ function readZlangVersion(): string {
   return source.match(/set\(ZLANG_PROJECT_VERSION\s+([^\s)]+)\)/)?.[1] ?? '0.0.0'
 }
 
+function readZlangLanguageVersion(): string {
+  const source = readFileSync(versionFile, 'utf8')
+  return source.match(/set\(ZLANG_LANGUAGE_VERSION\s+([^\s)]+)\)/)?.[1] ?? '0.0'
+}
+
 function collectContentRoutes(directory: string, base = '/docs'): string[] {
   const routes: string[] = []
 
@@ -47,6 +52,20 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       zlangVersion: readZlangVersion(),
+      zlangLanguageVersion: readZlangLanguageVersion(),
+    },
+  },
+
+  app: {
+    head: {
+      /* Captured before hydration: the router normalizes the route and drops the query, so reading
+         `location.search` from a component would miss the permalink. */
+      script: [
+        {
+          innerHTML: "window.__zlangPermalink=(new URLSearchParams(location.search)).get('code')||''",
+          tagPosition: 'head',
+        },
+      ],
     },
   },
 

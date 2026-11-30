@@ -1501,8 +1501,12 @@ int main(int argc, char **argv) {
             (void)fprintf(stderr, "error: cannot read the source file for the certificate\n");
             return 2;
         }
-        if (!zlang_certificate_write(_certificate_path_k, _source_file_k, _output, &_lifetime)) {
-            (void)fprintf(stderr, "error: cannot write the certificate %s\n", _certificate_path_k);
+        static char _certificate_message_k[256];
+        if (!zlang_certificate_write(_certificate_path_k, _source_file_k, _output, &_lifetime,
+                                     _certificate_message_k, sizeof(_certificate_message_k))) {
+            (void)fprintf(
+                stderr, "error: cannot write the certificate %s: %s\n", _certificate_path_k,
+                _certificate_message_k[0] != '\0' ? _certificate_message_k : "unknown reason");
             return 2;
         }
     }

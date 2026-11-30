@@ -27,7 +27,29 @@ function describeFetchFailure(path, detail) {
   return new Error(`cannot load ${path}: ${detail}. ${TOOLCHAIN_HINT}`)
 }
 
-async function fetchChecked(path, kind) {
+async function readWithProgress(response, onProgress) {
+  if (!onProgress || !response.body) return response.arrayBuffer()
+  const total = Number(response.headers.get('content-length') || 0)
+  const reader = response.body.getReader()
+  const chunks = []
+  let loaded = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    loaded += value.byteLength
+    onProgress(loaded, total)
+  }
+  const merged = new Uint8Array(loaded)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return merged.buffer
+}
+
+async function fetchChecked(path, kind, onProgress) {
   let response
   try {
     response = await fetch(path)
@@ -38,7 +60,7 @@ async function fetchChecked(path, kind) {
     throw describeFetchFailure(path, `HTTP ${response.status}`)
   }
   const type = (response.headers.get('content-type') || '').toLowerCase()
-  const buffer = await response.arrayBuffer()
+  const buffer = await readWithProgress(response, onProgress)
   if (type.includes('text/html')) {
     throw describeFetchFailure(path, `the server answered with HTML (${type})`)
   }
@@ -58,8 +80,8 @@ async function fetchChecked(path, kind) {
   return buffer
 }
 
-async function fetchBytes(path) {
-  return fetchChecked(path, 'wasm')
+async function fetchBytes(path, onProgress) {
+  return fetchChecked(path, 'wasm', onProgress)
 }
 
 /**
@@ -67,8 +89,8 @@ async function fetchBytes(path) {
  * browser decompress it in transit. Accept both: gzip bytes are expanded here, and a plain tar
  * response is used as delivered.
  */
-async function fetchSysroot(path) {
-  const payload = await fetchChecked(path, 'archive')
+async function fetchSysroot(path, onProgress) {
+  const payload = await fetchChecked(path, 'archive', onProgress)
   const probe = new Uint8Array(payload.slice(0, 2))
   if (payload.byteLength >= 2 && probe[0] === 0x1f && probe[1] === 0x8b) {
     const stream = new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -86,7 +108,7 @@ async function importToolchainModule(path) {
   }
 }
 
-async function load() {
+async function load(onProgress = () => {}) {
   if (loader) return loader
   loader = (async () => {
     const [zcModule, clangModule, lldModule, zclang] = await Promise.all([
@@ -96,11 +118,13 @@ async function load() {
       import('./zclang'),
     ])
 
+    const tracked = label => (loaded, total) =>
+      onProgress(total > 0 ? `${label} ${Math.floor((loaded / total) * 100)}%` : `loading ${label}`)
     const [zcWasm, clangWasm, lldWasm, sysroot] = await Promise.all([
-      fetchBytes(`${BASE}zc.wasm`),
-      fetchBytes(`${BASE}clang.wasm`),
-      fetchBytes(`${BASE}lld.wasm`),
-      fetchSysroot(`${BASE}sysroot.tar.gz`),
+      fetchBytes(`${BASE}zc.wasm`, tracked('compiler')),
+      fetchBytes(`${BASE}clang.wasm`, tracked('clang')),
+      fetchBytes(`${BASE}lld.wasm`, tracked('lld')),
+      fetchSysroot(`${BASE}sysroot.tar.gz`, tracked('sysroot')),
     ])
 
     const zlang = await zcModule.default({ wasmBinary: zcWasm })
@@ -113,7 +137,7 @@ async function load() {
       base: BASE,
     })
 
-    return { zlang, toolchain }
+    return { zlang, toolchain, version: zlang.version() }
   })()
   try {
     return await loader
@@ -154,11 +178,16 @@ function emitC(zlang, source) {
   return { cSource, messages }
 }
 
-export async function runZlangCore(source, onStage = () => {}) {
+export async function runZlangCore(source, expectedVersion = '', onStage = () => {}) {
   const startedAt = Date.now()
   onStage('compiling')
 
-  const { zlang, toolchain } = await load()
+  const { zlang, toolchain, version } = await load(onStage)
+  const versionLine = `compiler: ${version}`
+  const staleArtifact = expectedVersion && version !== expectedVersion
+    ? `toolchain mismatch: zc.wasm reports ${version}, this site documents ` +
+      `${expectedVersion}; rebuild with tools/wasm/build-zc-wasm.sh`
+    : ''
   const { cSource, messages } = emitC(zlang, source)
 
   const wait = async () => {
@@ -176,9 +205,12 @@ export async function runZlangCore(source, onStage = () => {}) {
       cSource,
       wasm: null,
       log: [
+        versionLine,
         ...(messages ? messages.split('\n') : []),
         'no main function: emitted a library translation unit',
       ],
+      version,
+      staleArtifact,
     }
   }
 
@@ -204,10 +236,11 @@ export async function runZlangCore(source, onStage = () => {}) {
   await wait()
 
   const log = [
+    versionLine,
     ...(messages ? messages.split('\n') : []),
     ...toolchain.log,
     `app.wasm: ${wasm.length} bytes`,
     `exit: ${code}`,
   ]
-  return { mode: 'run', output, cSource, log, wasm }
+  return { mode: 'run', output, cSource, log, wasm, version, staleArtifact }
 }

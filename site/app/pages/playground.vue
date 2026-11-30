@@ -33,6 +33,11 @@ useSeoMeta({
         and <code>synchronized</code> blocks run against the no-thread stubs and produce no
         concurrency.
       </p>
+      <p>
+        <strong>Copy link</strong> stores the program in the URL, so a snippet can be shared and
+        reopened. The build log reports the compiler version, and a banner appears when the shipped
+        compiler does not match the documented language version.
+      </p>
     </div>
 
     <p class="mx-auto mt-6 text-center text-xs text-slate-500">

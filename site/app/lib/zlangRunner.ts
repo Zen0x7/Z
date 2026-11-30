@@ -46,11 +46,15 @@ function getWorker(): Worker {
   return worker
 }
 
-export function runZlang(source: string, onStage: (stage: string) => void = () => {}): Promise<any> {
+export function runZlang(
+  source: string,
+  expectedVersion: string,
+  onStage: (stage: string) => void = () => {},
+): Promise<any> {
   return new Promise((resolve, reject) => {
     const id = ++nextId
     pending.set(id, { resolve, reject, onStage })
-    getWorker().postMessage({ id, source })
+    getWorker().postMessage({ id, source, expectedVersion })
   })
 }
 

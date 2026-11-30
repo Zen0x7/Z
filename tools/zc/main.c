@@ -569,12 +569,21 @@ static bool zlang_cli_self_path(const char *argv0, char *output, size_t capacity
     uint32_t _length_k = (uint32_t)capacity;
     return _NSGetExecutablePath(output, &_length_k) == 0;
 #elif defined(__linux__)
-    const ssize_t _length_k = readlink("/proc/self/exe", output, capacity - 1U);
-    if (_length_k < 0 || (size_t)_length_k >= capacity) {
+    FILE *const _stream_k = fopen("/proc/self/cmdline", "rb");
+    if (_stream_k == NULL) {
         return false;
     }
-    output[_length_k] = '\0';
-    return true;
+    char _command_k[ZLANG_CLI_PATH_CAPACITY];
+    const size_t _length_k = fread(_command_k, 1U, sizeof(_command_k) - 1U, _stream_k);
+    (void)fclose(_stream_k);
+    if (_length_k == 0U || _length_k >= sizeof(_command_k) || _command_k[0] == '\0') {
+        return false;
+    }
+    const size_t _argument_k = strlen(_command_k) + 1U;
+    if (_argument_k >= _length_k || strlen(_command_k + _argument_k) >= capacity) {
+        return false;
+    }
+    return zlang_cli_copy(output, capacity, _command_k + _argument_k);
 #else
     if (argv0 == NULL || argv0[0] == '\0' || strchr(argv0, '/') == NULL) {
         return false;
@@ -1000,37 +1009,37 @@ static bool zlang_cli_copy_file(const char *source, const char *destination) {
 }
 
 static bool zlang_cli_embed_runtime(const char *root, const char *source_root) {
-    static const char *const _headers_k[] = {"detail/inline.h",
-                                             "runtime/context.h",
-                                             "runtime/contract.h",
-                                             "runtime/runtime.h",
-                                             "standard/concurrent/concurrent.h",
-                                             "standard/io/io.h",
-                                             "standard/io/stream.h",
-                                             "standard/math/math.h",
-                                             "standard/program/options.h",
-                                             "standard/random/generate_float32.h",
-                                             "standard/random/generate_float64.h",
-                                             "standard/random/generate_int32.h",
-                                             "standard/random/generate_int64.h",
-                                             "standard/random/generate_uint32.h",
-                                             "standard/random/generate_uint64.h",
-                                             "standard/random/state.h",
-                                             "standard/result/result.h",
-                                             "standard/status/status.h",
-                                             "standard/strings/strings.h",
-                                             "zlang.h"};
+    static const char *const headers_k[] = {"detail/inline.h",
+                                            "runtime/context.h",
+                                            "runtime/contract.h",
+                                            "runtime/runtime.h",
+                                            "standard/concurrent/concurrent.h",
+                                            "standard/io/io.h",
+                                            "standard/io/stream.h",
+                                            "standard/math/math.h",
+                                            "standard/program/options.h",
+                                            "standard/random/generate_float32.h",
+                                            "standard/random/generate_float64.h",
+                                            "standard/random/generate_int32.h",
+                                            "standard/random/generate_int64.h",
+                                            "standard/random/generate_uint32.h",
+                                            "standard/random/generate_uint64.h",
+                                            "standard/random/state.h",
+                                            "standard/result/result.h",
+                                            "standard/status/status.h",
+                                            "standard/strings/strings.h",
+                                            "zlang.h"};
     const char *const _source_k = source_root;
-    for (size_t _index = 0U; _index < sizeof(_headers_k) / sizeof(_headers_k[0]); ++_index) {
+    for (size_t _index = 0U; _index < sizeof(headers_k) / sizeof(headers_k[0]); ++_index) {
         char _source_header_k[ZLANG_CLI_PATH_CAPACITY];
         char _source_path_k[ZLANG_CLI_PATH_CAPACITY];
         char _destination_path_k[ZLANG_CLI_PATH_CAPACITY];
         char _directory_k[ZLANG_CLI_PATH_CAPACITY];
-        if (!zlang_cli_path_join("zlang", _headers_k[_index], _source_header_k,
+        if (!zlang_cli_path_join("zlang", headers_k[_index], _source_header_k,
                                  sizeof(_source_header_k)) ||
             !zlang_cli_path_join(_source_k, _source_header_k, _source_path_k,
                                  sizeof(_source_path_k)) ||
-            !zlang_cli_path_join(root, _headers_k[_index], _destination_path_k,
+            !zlang_cli_path_join(root, headers_k[_index], _destination_path_k,
                                  sizeof(_destination_path_k)) ||
             !zlang_cli_dirname(_destination_path_k, _directory_k, sizeof(_directory_k))) {
             return false;

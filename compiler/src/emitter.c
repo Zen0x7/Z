@@ -8687,16 +8687,16 @@ static bool zlang_activate_std_macros(const zlang_program_t *program, zlang_emit
             _uses_concurrent_k || program->statements_[_index].kind_ == zlang_statement_join_;
     }
     if (_uses_concurrent_k) {
-        static const char *const _macros_k[] = {"ZLANG_STD_RESULT",
-                                                "ZLANG_STD_CONCURRENT_EXECUTOR",
-                                                "ZLANG_STD_CONCURRENT_STRAND",
-                                                "ZLANG_STD_CONCURRENT_WORK_GUARD",
-                                                "ZLANG_STD_CONCURRENT_POST",
-                                                "ZLANG_STD_CONCURRENT_TIMER",
-                                                "ZLANG_STD_CONCURRENT_SPAWN",
-                                                "ZLANG_STD_CONCURRENT_JOIN"};
-        for (size_t _macro = 0U; _macro < sizeof(_macros_k) / sizeof(_macros_k[0]); ++_macro) {
-            if (!zlang_activate_macro(emitter, _macros_k[_macro])) {
+        static const char *const macros_k[] = {"ZLANG_STD_RESULT",
+                                               "ZLANG_STD_CONCURRENT_EXECUTOR",
+                                               "ZLANG_STD_CONCURRENT_STRAND",
+                                               "ZLANG_STD_CONCURRENT_WORK_GUARD",
+                                               "ZLANG_STD_CONCURRENT_POST",
+                                               "ZLANG_STD_CONCURRENT_TIMER",
+                                               "ZLANG_STD_CONCURRENT_SPAWN",
+                                               "ZLANG_STD_CONCURRENT_JOIN"};
+        for (size_t _macro = 0U; _macro < sizeof(macros_k) / sizeof(macros_k[0]); ++_macro) {
+            if (!zlang_activate_macro(emitter, macros_k[_macro])) {
                 return false;
             }
         }

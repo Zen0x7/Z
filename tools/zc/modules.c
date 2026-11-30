@@ -439,6 +439,9 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
                     }
                     _native_k->src_count_ = 1U;
                 }
+                if (strcmp(_key_k, "src") == 0) {
+                    _list_k = 5;
+                }
                 if (strcmp(_key_k, "header") == 0 &&
                     !zlang_modules_unquote(_value_k, _native_k->bridge_header_,
                                            sizeof(_native_k->bridge_header_))) {
@@ -875,10 +878,12 @@ static bool zlang_modules_scan(zlang_module_t *module, zlang_diagnostics_t *diag
             }
             size_t _cursor_k = _index + 1U;
             while (_cursor_k < module->token_count_ &&
-                   module->tokens_[_cursor_k].kind_ != zlang_token_left_brace_) {
+                   module->tokens_[_cursor_k].kind_ != zlang_token_left_brace_ &&
+                   module->tokens_[_cursor_k].kind_ != zlang_token_semicolon_) {
                 ++_cursor_k;
             }
-            if (_enum_k && _cursor_k < module->token_count_) {
+            if (_enum_k && _cursor_k < module->token_count_ &&
+                module->tokens_[_cursor_k].kind_ == zlang_token_left_brace_) {
                 ++_cursor_k;
                 while (_cursor_k < module->token_count_ &&
                        module->tokens_[_cursor_k].kind_ != zlang_token_right_brace_) {
@@ -894,7 +899,8 @@ static bool zlang_modules_scan(zlang_module_t *module, zlang_diagnostics_t *diag
                     ++_cursor_k;
                 }
             }
-            if (_cursor_k < module->token_count_) {
+            if (_cursor_k < module->token_count_ &&
+                module->tokens_[_cursor_k].kind_ == zlang_token_left_brace_) {
                 ++_depth_k;
             }
             _index = _cursor_k;

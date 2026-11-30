@@ -4545,6 +4545,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             return false;
         }
         const bool _call_clone_storage_k =
+            !_call_function_k->is_extern_ &&
             _call_function_k->result_category_ == zlang_result_category_clone_ &&
             strcmp(_call_function_k->type_name_, "string") == 0 &&
             !_call_function_k->is_array_return_;

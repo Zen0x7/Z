@@ -704,7 +704,9 @@ static bool zlang_cli_bridge_prototype(const zlang_program_t *program,
         !zlang_cli_append(output, capacity, &_length_k, "(")) {
         return false;
     }
-    if (statement->parameter_count_ == 0U &&
+    const bool _string_return_k = statement->result_category_ == zlang_result_category_clone_ &&
+                                  strcmp(statement->type_name_, "string") == 0;
+    if (statement->parameter_count_ == 0U && !_string_return_k &&
         !zlang_cli_append(output, capacity, &_length_k, "void")) {
         return false;
     }
@@ -730,14 +732,11 @@ static bool zlang_cli_bridge_prototype(const zlang_program_t *program,
             return false;
         }
     }
-    if (statement->result_category_ == zlang_result_category_clone_ &&
-        strcmp(statement->type_name_, "string") == 0) {
-        if ((statement->parameter_count_ > 0U &&
-             !zlang_cli_append(output, capacity, &_length_k, ", ")) ||
-            !zlang_cli_append(output, capacity, &_length_k,
-                              "zlang_string_t *destination, uint32_t capacity")) {
-            return false;
-        }
+    if (_string_return_k && statement->parameter_count_ > 0U &&
+        (!zlang_cli_append(output, capacity, &_length_k, ", ") ||
+         !zlang_cli_append(output, capacity, &_length_k,
+                           "zlang_string_t *destination, uint32_t capacity"))) {
+        return false;
     }
     return zlang_cli_append(output, capacity, &_length_k, ");\n");
 }
@@ -914,17 +913,18 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
             _guard_k[_guard_length_k++] = (char)_upper_k;
         }
         _guard_k[_guard_length_k] = '\0';
-        if (!zlang_cli_append(
-                _content_k, sizeof(_content_k), &_length_k,
-                "/* Generated Zlang bridge declarations. */\n#ifndef ZLANG_BRIDGE_") ||
+        if (!zlang_cli_append(_content_k, sizeof(_content_k), &_length_k,
+                              "/* Generated Zlang bridge declarations. */\n"
+                              "#include <stdbool.h>\n"
+                              "#include <stdint.h>\n"
+                              "#include <zlang/runtime/runtime.h>\n\n"
+                              "#ifndef ZLANG_BRIDGE_") ||
             !zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, _guard_k) ||
             !zlang_cli_append(_content_k, sizeof(_content_k), &_length_k,
                               "_H\n#define ZLANG_BRIDGE_") ||
             !zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, _guard_k) ||
             !zlang_cli_append(_content_k, sizeof(_content_k), &_length_k,
-                              "_H\n\n#ifndef ZLANG_BRIDGE_SCAFFOLDING_DISABLED\n"
-                              "#include <stdbool.h>\n#include <stdint.h>\n"
-                              "#include <zlang/runtime/runtime.h>\n\n")) {
+                              "_H\n\n#ifndef ZLANG_BRIDGE_SCAFFOLDING_DISABLED\n")) {
             return false;
         }
         if (!zlang_cli_bridge_types(program, _content_k, sizeof(_content_k), &_length_k) ||

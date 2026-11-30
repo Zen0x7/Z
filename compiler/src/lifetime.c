@@ -9,6 +9,7 @@ void zlang_lifetime_plan_init(zlang_lifetime_plan_t *plan) {
         return;
     }
     memset(plan, 0, sizeof(*plan));
+    plan->cfg_edges_complete_ = true;
 }
 
 static const char *zlang_lifetime_identifier(const zlang_program_t *program, size_t index) {

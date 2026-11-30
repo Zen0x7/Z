@@ -19,7 +19,16 @@ plan used to produce it. It is emitted with `--certificate PATH` or `compiler.ce
 | C1 | `zlang_verify --certificate PATH --source PATH --c PATH` recomputes both hashes and exits zero only for a valid certificate. |
 | C2 | The verifier checks schema version, unique positive owner IDs, valid release owner indices, stable block/value IDs, unique specialization keys, valid summaries and CFG counts. |
 | C3 | Tampered certificates, mismatched sources, mismatched C and malformed JSON fail with stable messages. |
+| C3b | The verifier rebuilds the control-flow graph from `cfg.pairs` and rejects any plan that releases the same owner twice on one path. |
 | C4 | Positive and negative certificate tests run in CTest and inside `verify_all.sh`. |
+
+## Control-flow proof
+
+The certificate records every analyzed CFG edge as a `[from, to]` pair plus the node of each
+release. The verifier replays reachability from the entry node and rejects a certificate when one
+release of an owner can reach another release of the same owner: that path would release the handle
+twice. When the graph does not fit in the certificate capacity, `cfg.complete` is `0` and
+verification fails closed instead of accepting an unproven plan.
 
 ## Hash contract
 

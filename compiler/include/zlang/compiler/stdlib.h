@@ -67,6 +67,11 @@ bool zlang_std_is_status_constant(const char *name);
 const char *zlang_std_stream_constant_c_name(const char *name);
 bool zlang_std_is_stream_constant(const char *name);
 bool zlang_std_is_native_result_method(const zlang_std_result_t *result, const char *method_name);
+
+/* Standard helpers that take a caller-owned destination as `zlang_string_t *` followed by
+   `(char *storage, uint32_t capacity)`. The emitter appends that pair at the call site. */
+bool zlang_std_appends_destination_capacity(const zlang_std_function_t *function,
+                                            size_t parameter_index);
 const char *zlang_std_native_result_method_type(const zlang_std_result_t *result,
                                                 const char *method_name);
 

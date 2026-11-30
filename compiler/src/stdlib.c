@@ -790,6 +790,34 @@ static const zlang_std_function_t functions_k[] = {{"random",
                                                     zlang_std_return_result_,
                                                     "boolean",
                                                     "status_code"},
+                                                   {"strings",
+                                                    "parse_int32",
+                                                    "result_type<int32,status_code>",
+                                                    "zlang_std_strings_parse_int32",
+                                                    "ZLANG_STD_STRINGS_PARSE_INT32",
+                                                    1U,
+                                                    {"string"},
+                                                    false,
+                                                    true,
+                                                    {false, false},
+                                                    {false, false, false, false},
+                                                    zlang_std_return_result_,
+                                                    "int32",
+                                                    "status_code"},
+                                                   {"strings",
+                                                    "format_int32",
+                                                    "result_type<int32,status_code>",
+                                                    "zlang_std_strings_format_int32",
+                                                    "ZLANG_STD_STRINGS_FORMAT_INT32",
+                                                    2U,
+                                                    {"int32", "string"},
+                                                    false,
+                                                    true,
+                                                    {false, true},
+                                                    {false, false, false, false},
+                                                    zlang_std_return_result_,
+                                                    "int32",
+                                                    "status_code"},
                                                    {"program_options",
                                                     "argument_count",
                                                     "result_type<uint32,status_code>",
@@ -1340,4 +1368,21 @@ bool zlang_std_is_known_generic_argument(const char *name) {
                             strcmp(name, "int64") == 0 || strcmp(name, "uint64") == 0 ||
                             strcmp(name, "float") == 0 || strcmp(name, "double") == 0 ||
                             strcmp(name, "string") == 0 || zlang_std_is_native_type(name));
+}
+
+bool zlang_std_appends_destination_capacity(const zlang_std_function_t *function,
+                                            size_t parameter_index) {
+    if (function == NULL || function->name_ == NULL) {
+        return false;
+    }
+    if (parameter_index + 1U != function->parameter_count_) {
+        return false;
+    }
+    static const char *const names_k[] = {"format_int32", "read", "read_line"};
+    for (size_t _index_k = 0U; _index_k < sizeof(names_k) / sizeof(names_k[0]); ++_index_k) {
+        if (strcmp(function->name_, names_k[_index_k]) == 0) {
+            return true;
+        }
+    }
+    return false;
 }

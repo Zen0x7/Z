@@ -17,7 +17,8 @@ bootstrap compiler reaches a byte-identical fixed point.
 | SH0 | A `.zlang` compiler supports the bootstrap subset and emits C11 for it. Unsupported syntax is a stable diagnostic. |
 | SH1 | Production `zlang` compiles the bootstrap sources to `selfhost/build/selfhost.c`, and the host C compiler builds `selfhost/bin/zlang_selfhost`. |
 | SH2 | The bootstrap compiler compiles its own source to `stage1.c`; `stage1` compiles the same source to `stage2.c`; both C files are byte-identical. |
-| SH3 | Stage 1 compiles the self-host conformance corpus and generated executables match golden output. |
+| SH2b | The bootstrap compiler accepts several source files and emits one C translation unit; the bootstrap itself is split across `src/*.zlang`. |
+| SH3 | Stage 1 compiles the self-host conformance corpus and generated executables match golden output, including `file:line:column` diagnostics. |
 | SH4 | A script under `scripts/` runs SH1–SH3 inside `verify_all.sh`. |
 
 ## Bootstrap subset

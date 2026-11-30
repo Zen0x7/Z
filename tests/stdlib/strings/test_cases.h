@@ -1,1 +1,5 @@
 ZLANG_TEST_CASE(strings_helpers_compute)
+ZLANG_TEST_CASE(parse_int32_reads_decimal)
+ZLANG_TEST_CASE(parse_int32_rejects_malformed)
+ZLANG_TEST_CASE(format_int32_writes_decimal)
+ZLANG_TEST_CASE(format_int32_reports_capacity)

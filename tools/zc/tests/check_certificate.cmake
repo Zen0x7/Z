@@ -48,3 +48,26 @@ execute_process(
 if(malformed_result EQUAL 0)
     message(FATAL_ERROR "malformed certificate was accepted")
 endif()
+
+# A certificate whose plan releases the same owner twice on one path must be rejected even when
+# both hashes still match the unchanged source and C.
+file(READ "${WORK_DIR}/build/main.cert" _plan)
+string(FIND "${_plan}" "\"owner\": 0" _release_start)
+if(_release_start LESS 0)
+    message(FATAL_ERROR "certificate has no release to tamper with")
+endif()
+string(REGEX REPLACE "\"node\": ([0-9]+)}" "\"node\": \\1},\n    {\"owner\": 0, \"line\": 1, \"fallthrough\": 0, \"mask\": 0, \"block\": 1, \"value\": 1, \"node\": 1}"
+       _double_plan "${_plan}")
+file(WRITE "${WORK_DIR}/build/double.cert" "${_double_plan}")
+execute_process(
+    COMMAND "${ZLANG_VERIFY}" --certificate build/double.cert --source main.zlang
+            --c build/main.c
+    WORKING_DIRECTORY "${WORK_DIR}"
+    RESULT_VARIABLE double_result OUTPUT_VARIABLE double_output ERROR_VARIABLE double_error)
+if(double_result EQUAL 0)
+    message(FATAL_ERROR "certificate with a duplicate release was accepted")
+endif()
+string(FIND "${double_error}${double_output}" "twice" _twice_position)
+if(_twice_position LESS 0)
+    message(FATAL_ERROR "duplicate release was rejected for the wrong reason: ${double_error}${double_output}")
+endif()

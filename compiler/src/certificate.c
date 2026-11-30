@@ -124,14 +124,14 @@ bool zlang_certificate_write(const char *path, const char *source_file, const ch
     _ok_k = _ok_k && fprintf(_stream_k, "  ], \"releases\": [\n") >= 0;
     for (size_t _index_k = 0U; _ok_k && _index_k < plan->release_count_; ++_index_k) {
         const zlang_lifetime_release_t *const _release_k = &plan->releases_[_index_k];
-        _ok_k =
-            fprintf(_stream_k,
-                    "    {\"owner\": %zu, \"line\": %u, \"fallthrough\": %d, \"mask\": %u, "
-                    "\"block\": %u, \"value\": %u}%s\n",
-                    _release_k->owner_index_,
-                    _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
-                    (int)_release_k->is_fallthrough_, _release_k->mask_, _release_k->block_id_,
-                    _release_k->value_id_, _index_k + 1U < plan->release_count_ ? "," : "") >= 0;
+        _ok_k = fprintf(_stream_k,
+                        "    {\"owner\": %zu, \"line\": %u, \"fallthrough\": %d, \"mask\": %u, "
+                        "\"block\": %u, \"value\": %u, \"node\": %u}%s\n",
+                        _release_k->owner_index_,
+                        _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
+                        (int)_release_k->is_fallthrough_, _release_k->mask_, _release_k->block_id_,
+                        _release_k->value_id_, _release_k->block_id_,
+                        _index_k + 1U < plan->release_count_ ? "," : "") >= 0;
     }
     _ok_k = _ok_k && fprintf(_stream_k, "  ], \"summaries\": [\n") >= 0;
     for (size_t _index_k = 0U; _ok_k && _index_k < plan->summary_count_; ++_index_k) {
@@ -155,13 +155,19 @@ bool zlang_certificate_write(const char *path, const char *source_file, const ch
         _ok_k = _ok_k && fprintf(_stream_k, "}%s\n",
                                  _index_k + 1U < plan->specialization_key_count_ ? "," : "") >= 0;
     }
-    char _cfg[160];
+    char _cfg[192];
     (void)snprintf(_cfg, sizeof(_cfg),
                    "  ], \"cfg\": {\"nodes\": %zu, \"edges\": %zu, \"postdominators\": %zu, "
-                   "\"exits\": %zu}\n}\n",
+                   "\"exits\": %zu, \"complete\": %d, \"pairs\": [",
                    plan->cfg_node_count_, plan->cfg_edge_count_, plan->postdominator_count_,
-                   plan->exit_count_);
+                   plan->exit_count_, (int)plan->cfg_edges_complete_);
     _ok_k = _ok_k && fputs(_cfg, _stream_k) != EOF;
+    for (size_t _edge_k = 0U; _ok_k && _edge_k < plan->cfg_edge_record_count_; ++_edge_k) {
+        _ok_k = fprintf(_stream_k, "%s[%u,%u]", _edge_k == 0U ? "" : ",",
+                        (unsigned int)plan->cfg_edges_[_edge_k][0U],
+                        (unsigned int)plan->cfg_edges_[_edge_k][1U]) >= 0;
+    }
+    _ok_k = _ok_k && fputs("]}\n}\n", _stream_k) != EOF;
     return fclose(_stream_k) == 0 && _ok_k;
 }
 
@@ -393,6 +399,152 @@ static bool zlang_certificate_ok_keys(const char *document, size_t count) {
     return _seen_count_k == count;
 }
 
+#define ZLANG_CERTIFICATE_MAX_PAIRS 640U
+#define ZLANG_CERTIFICATE_MAX_RELEASE_NODES 256U
+
+typedef struct zlang_certificate_cfg_t {
+    uint16_t pairs_[ZLANG_CERTIFICATE_MAX_PAIRS][2U];
+    size_t pair_count_;
+    size_t node_count_;
+    bool complete_;
+} zlang_certificate_cfg_t;
+
+static bool zlang_certificate_reachable(const zlang_certificate_cfg_t *cfg, size_t from,
+                                        size_t to) {
+    if (!cfg->complete_ || from >= cfg->node_count_ || to >= cfg->node_count_) {
+        return false;
+    }
+    bool _seen_k[ZLANG_LIFETIME_MAX_CFG_EDGES];
+    memset(_seen_k, 0, sizeof(_seen_k));
+    size_t _stack_k[ZLANG_LIFETIME_MAX_CFG_EDGES];
+    size_t _count_k = 0U;
+    _stack_k[_count_k++] = from;
+    _seen_k[from] = true;
+    while (_count_k > 0U) {
+        const size_t _node_k = _stack_k[--_count_k];
+        if (_node_k == to) {
+            return true;
+        }
+        for (size_t _pair_k = 0U; _pair_k < cfg->pair_count_; ++_pair_k) {
+            if (cfg->pairs_[_pair_k][0U] != _node_k) {
+                continue;
+            }
+            const size_t _next_k = cfg->pairs_[_pair_k][1U];
+            if (_next_k >= cfg->node_count_ || _next_k >= ZLANG_LIFETIME_MAX_CFG_EDGES ||
+                _seen_k[_next_k]) {
+                continue;
+            }
+            _seen_k[_next_k] = true;
+            _stack_k[_count_k++] = _next_k;
+        }
+    }
+    return false;
+}
+
+static bool zlang_certificate_read_cfg(const char *document, zlang_certificate_cfg_t *cfg) {
+    uint64_t _nodes_k = 0U;
+    uint64_t _complete_k = 0U;
+    if (!zlang_certificate_field_u64(document, "nodes", &_nodes_k) ||
+        !zlang_certificate_field_u64(document, "complete", &_complete_k) || _nodes_k == 0U ||
+        _nodes_k > ZLANG_LIFETIME_MAX_CFG_EDGES) {
+        return false;
+    }
+    cfg->node_count_ = (size_t)_nodes_k;
+    cfg->complete_ = _complete_k != 0U;
+    cfg->pair_count_ = 0U;
+    const char *_cursor_k = strstr(document, "\"pairs\": [");
+    if (_cursor_k == NULL) {
+        return false;
+    }
+    _cursor_k += strlen("\"pairs\": [");
+    while (*_cursor_k == '[') {
+        ++_cursor_k;
+        uint64_t _from_k = 0U;
+        uint64_t _to_k = 0U;
+        size_t _digits_k = 0U;
+        while (*_cursor_k >= '0' && *_cursor_k <= '9') {
+            _from_k = _from_k * 10U + (uint64_t)(*_cursor_k - '0');
+            ++_cursor_k;
+            ++_digits_k;
+        }
+        if (_digits_k == 0U || *_cursor_k != ',') {
+            return false;
+        }
+        ++_cursor_k;
+        _digits_k = 0U;
+        while (*_cursor_k >= '0' && *_cursor_k <= '9') {
+            _to_k = _to_k * 10U + (uint64_t)(*_cursor_k - '0');
+            ++_cursor_k;
+            ++_digits_k;
+        }
+        if (_digits_k == 0U || *_cursor_k != ']' || _from_k >= _nodes_k || _to_k >= _nodes_k ||
+            cfg->pair_count_ >= ZLANG_CERTIFICATE_MAX_PAIRS) {
+            return false;
+        }
+        cfg->pairs_[cfg->pair_count_][0U] = (uint16_t)_from_k;
+        cfg->pairs_[cfg->pair_count_][1U] = (uint16_t)_to_k;
+        ++cfg->pair_count_;
+        ++_cursor_k;
+        if (*_cursor_k != ',') {
+            break;
+        }
+        ++_cursor_k;
+    }
+    return true;
+}
+
+static bool zlang_certificate_read_release_nodes(const char *document, uint16_t *nodes,
+                                                 size_t *count, size_t capacity) {
+    const char *_cursor_k = strstr(document, "\"releases\": [");
+    if (_cursor_k == NULL) {
+        return false;
+    }
+    *count = 0U;
+    _cursor_k = strstr(_cursor_k, "\"node\": ");
+    while (_cursor_k != NULL) {
+        _cursor_k += strlen("\"node\": ");
+        uint64_t _node_k = 0U;
+        size_t _digits_k = 0U;
+        while (*_cursor_k >= '0' && *_cursor_k <= '9') {
+            _node_k = _node_k * 10U + (uint64_t)(*_cursor_k - '0');
+            ++_cursor_k;
+            ++_digits_k;
+        }
+        if (_digits_k == 0U || _node_k > UINT16_MAX || *count >= capacity) {
+            return false;
+        }
+        nodes[(*count)++] = (uint16_t)_node_k;
+        _cursor_k = strstr(_cursor_k, "\"node\": ");
+    }
+    return true;
+}
+
+static bool zlang_certificate_read_release_owners(const char *document, size_t *owners,
+                                                  size_t *count, size_t capacity) {
+    const char *_cursor_k = strstr(document, "\"releases\": [");
+    if (_cursor_k == NULL) {
+        return false;
+    }
+    *count = 0U;
+    _cursor_k = strstr(_cursor_k, "\"owner\": ");
+    while (_cursor_k != NULL) {
+        _cursor_k += strlen("\"owner\": ");
+        uint64_t _owner_k = 0U;
+        size_t _digits_k = 0U;
+        while (*_cursor_k >= '0' && *_cursor_k <= '9') {
+            _owner_k = _owner_k * 10U + (uint64_t)(*_cursor_k - '0');
+            ++_cursor_k;
+            ++_digits_k;
+        }
+        if (_digits_k == 0U || *count >= capacity) {
+            return false;
+        }
+        owners[(*count)++] = (size_t)_owner_k;
+        _cursor_k = strstr(_cursor_k, "\"owner\": ");
+    }
+    return true;
+}
+
 bool zlang_certificate_verify_buffers(const char *certificate, size_t certificate_length,
                                       const char *source, size_t source_length,
                                       const char *c_source, size_t c_length, char *message,
@@ -449,10 +601,59 @@ bool zlang_certificate_verify_buffers(const char *certificate, size_t certificat
             zlang_certificate_ok_summaries(_certificate_k, _summary_count_k) &&
             zlang_certificate_ok_keys(_certificate_k, _specialization_count_k);
     }
+    bool _specific_reason_k = false;
+    if (_valid_k) {
+        /* Re-derive the control-flow graph from the certificate and prove that no execution
+           path performs two releases of the same owner. */
+        zlang_certificate_cfg_t _cfg_k;
+        memset(&_cfg_k, 0, sizeof(_cfg_k));
+        uint16_t _release_nodes_k[ZLANG_CERTIFICATE_MAX_RELEASE_NODES];
+        size_t _release_node_count_k = 0U;
+        size_t _release_owner_of_k[ZLANG_CERTIFICATE_MAX_RELEASE_NODES];
+        size_t _release_owner_count_k = 0U;
+        _valid_k = zlang_certificate_read_cfg(_certificate_k, &_cfg_k) &&
+                   zlang_certificate_read_release_nodes(_certificate_k, _release_nodes_k,
+                                                        &_release_node_count_k,
+                                                        ZLANG_CERTIFICATE_MAX_RELEASE_NODES) &&
+                   zlang_certificate_read_release_owners(_certificate_k, _release_owner_of_k,
+                                                         &_release_owner_count_k,
+                                                         ZLANG_CERTIFICATE_MAX_RELEASE_NODES) &&
+                   _release_node_count_k == _release_owner_count_k;
+        for (size_t _index_k = 0U; _valid_k && _index_k < _release_node_count_k; ++_index_k) {
+            if (_release_nodes_k[_index_k] >= _cfg_k.node_count_) {
+                _valid_k = false;
+            }
+        }
+        for (size_t _left_k = 0U; _valid_k && _left_k < _release_node_count_k; ++_left_k) {
+            for (size_t _right_k = 0U; _right_k < _release_node_count_k; ++_right_k) {
+                if (_left_k == _right_k ||
+                    _release_owner_of_k[_left_k] != _release_owner_of_k[_right_k]) {
+                    continue;
+                }
+                if (zlang_certificate_reachable(&_cfg_k, _release_nodes_k[_left_k],
+                                                _release_nodes_k[_right_k])) {
+                    (void)zlang_certificate_set_message(message, capacity,
+                                                        "certificate releases an owner twice on "
+                                                        "one path");
+                    _specific_reason_k = true;
+                    _valid_k = false;
+                    break;
+                }
+            }
+        }
+        if (_valid_k && !_cfg_k.complete_) {
+            (void)zlang_certificate_set_message(message, capacity,
+                                                "certificate control-flow graph is incomplete");
+            _specific_reason_k = true;
+            _valid_k = false;
+        }
+    }
     if (_valid_k) {
         return zlang_certificate_set_message(message, capacity, "certificate verified");
     }
-    (void)zlang_certificate_set_message(message, capacity, "certificate verification failed");
+    if (!_specific_reason_k) {
+        (void)zlang_certificate_set_message(message, capacity, "certificate verification failed");
+    }
     return false;
 }
 

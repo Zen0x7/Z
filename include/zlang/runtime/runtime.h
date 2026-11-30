@@ -1664,7 +1664,8 @@ typedef struct zlang_std_result_thread_status_t {
 #endif
 
 #if defined(ZLANG_STD_STRINGS_COMPARE) || defined(ZLANG_STD_STRINGS_CONTAINS) ||                   \
-    defined(ZLANG_STD_STRINGS_STARTS_WITH)
+    defined(ZLANG_STD_STRINGS_STARTS_WITH) || defined(ZLANG_STD_STRINGS_PARSE_INT32) ||            \
+    defined(ZLANG_STD_STRINGS_FORMAT_INT32)
 #include "zlang/standard/strings/strings.h"
 #endif
 

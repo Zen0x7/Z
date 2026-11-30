@@ -15,6 +15,7 @@
 #define ZLANG_LIFETIME_MAX_OWNERS 512U
 #define ZLANG_LIFETIME_MAX_ACTIONS 1024U
 #define ZLANG_LIFETIME_MAX_SPECIALIZATIONS 64U
+#define ZLANG_LIFETIME_MAX_CFG_EDGES 1024U
 
 /* The lifetime plan records which heap handles are released at each exit point.
    It performs no allocation and emits no C; the emitter consumes it. */
@@ -90,6 +91,13 @@ typedef struct zlang_lifetime_plan_t {
     size_t exit_count_;
     zlang_lifetime_specialization_key_t specialization_keys_[ZLANG_LIFETIME_MAX_SPECIALIZATIONS];
     size_t specialization_key_count_;
+    /* Call-graph-free CFG edges of the analyzed variants, as (from, to) node pairs. The
+       certificate verifier rebuilds reachability and dominance from these. */
+    uint16_t cfg_edges_[ZLANG_LIFETIME_MAX_CFG_EDGES][2U];
+    size_t cfg_edge_record_count_;
+    size_t cfg_node_base_;
+    uint16_t release_nodes_[ZLANG_LIFETIME_MAX_ACTIONS];
+    bool cfg_edges_complete_;
 } zlang_lifetime_plan_t;
 
 void zlang_lifetime_plan_init(zlang_lifetime_plan_t *plan);

@@ -4475,8 +4475,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                     _std_k->parameter_is_reference_[_argument] &&
                     _std_k->parameter_types_[_argument] != NULL &&
                     strcmp(_std_k->parameter_types_[_argument], "string") == 0 &&
-                    (strcmp(_std_k->name_, "read") == 0 ||
-                     strcmp(_std_k->name_, "read_line") == 0)) {
+                    zlang_std_appends_destination_capacity(_std_k, _argument)) {
                     _destination_just_emitted_k = true;
                 }
                 if (_destination_just_emitted_k) {

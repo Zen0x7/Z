@@ -886,6 +886,24 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
             result->valid_ = false;
         }
     }
+    /* Record the CFG so the certificate can be re-derived independently. Node ids are
+       offset by the variant base so every stored edge and release node is absolute. */
+    for (size_t _edge_k = 0U; _edge_k < _cfg_k.edge_count_; ++_edge_k) {
+        if (plan->cfg_edge_record_count_ >= ZLANG_LIFETIME_MAX_CFG_EDGES) {
+            plan->cfg_edges_complete_ = false;
+            break;
+        }
+        const size_t _from_k = plan->cfg_node_base_ + _cfg_k.edges_[_edge_k][0U];
+        const size_t _to_k = plan->cfg_node_base_ + _cfg_k.edges_[_edge_k][1U];
+        if (_from_k > UINT16_MAX || _to_k > UINT16_MAX) {
+            plan->cfg_edges_complete_ = false;
+            break;
+        }
+        plan->cfg_edges_[plan->cfg_edge_record_count_][0U] = (uint16_t)_from_k;
+        plan->cfg_edges_[plan->cfg_edge_record_count_][1U] = (uint16_t)_to_k;
+        ++plan->cfg_edge_record_count_;
+    }
+    plan->cfg_node_base_ += _nodes_k;
     result->node_count_ += _nodes_k;
     result->edge_count_ += _nodes_k;
     plan->cfg_node_count_ += _nodes_k;

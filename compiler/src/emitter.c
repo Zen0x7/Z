@@ -336,6 +336,7 @@ static bool zlang_function_marked(const zlang_emitter_t *emitter, const char *na
 
 static bool zlang_is_nested(const zlang_program_t *program, size_t index);
 static bool zlang_is_generic_template(const zlang_ast_statement_t *statement);
+static bool zlang_names_top_level_declaration(const zlang_program_t *program, const char *name);
 
 static bool zlang_spec_extent_macro(const zlang_program_t *program, const zlang_emitter_t *emitter,
                                     const zlang_array_specialization_t *specialization,
@@ -3264,7 +3265,16 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             return zlang_append_text(emitter, _stream_k);
         }
         const char *const _enum_k = zlang_generated_enum_item(emitter, _expression_k->name_);
-        return _enum_k != NULL && zlang_append_text(emitter, _enum_k);
+        if (_enum_k != NULL) {
+            return zlang_append_text(emitter, _enum_k);
+        }
+        (void)zlang_diagnostics_add(
+            emitter->diagnostics_, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, _expression_k->line_,
+            _expression_k->column_,
+            zlang_names_top_level_declaration(program, _expression_k->name_)
+                ? "top-level declaration is not visible inside a function; declare it static"
+                : "identifier is not visible at this point");
+        return false;
     }
     case zlang_expression_enum_item_:
         return zlang_append_text(emitter, zlang_generated_enum_item(emitter, _expression_k->name_));
@@ -6649,6 +6659,27 @@ static bool zlang_emit_condition(const zlang_program_t *program, size_t index,
            zlang_append_text(emitter, ")");
 }
 
+/* A declaration that is not nested in a function body is visible to every function only when it is
+   static: a non-static top-level declaration becomes part of the generated main, so a declared
+   function cannot read it. The emitter names that case instead of failing without a diagnostic. */
+static bool zlang_names_top_level_declaration(const zlang_program_t *program, const char *name) {
+    if (name == NULL) {
+        return false;
+    }
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if ((_statement_k->kind_ != zlang_statement_declaration_ &&
+             _statement_k->kind_ != zlang_statement_array_declaration_) ||
+            _statement_k->name_ == NULL || strcmp(_statement_k->name_, name) != 0) {
+            continue;
+        }
+        if (!zlang_is_nested(program, _index)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool zlang_is_nested_in_body(const zlang_program_t *program, size_t index, size_t start,
                                     size_t count) {
     const size_t _end_k = start + count;
@@ -7625,7 +7656,8 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 program, statement, _symbol_k, emitter, depth, zlang_is_static(emitter, statement));
             emitter->current_return_storage_name_ = _previous_storage_k;
             emitter->current_return_capacity_ = _previous_capacity_k;
-            return _storage_ok_k;
+            return _storage_ok_k &&
+                   zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
         }
         if (!zlang_emit_static_prefix(emitter, statement)) {
             return false;

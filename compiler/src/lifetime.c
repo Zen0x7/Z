@@ -362,17 +362,19 @@ static void zlang_lifetime_collect_specializations(const zlang_program_t *progra
         }
         _key_k.result_category_ = (uint8_t)_owner_k->function_->result_category_;
         _key_k.line_ = _declaration_k->line_;
+        /* Compare the rendered key, not the underlying pointers: the certificate records text,
+           and the same function can reach this table through two declarations. */
+        char _candidate_k[512];
+        if (!zlang_lifetime_specialization_key_text(&_key_k, _candidate_k, sizeof(_candidate_k))) {
+            continue;
+        }
         bool _seen_k = false;
         for (size_t _index = 0U; _index < plan->specialization_key_count_; ++_index) {
-            const zlang_lifetime_specialization_key_t *const _existing_k =
-                &plan->specialization_keys_[_index];
-            if (_existing_k->function_ == _key_k.function_ && _existing_k->mask_ == _key_k.mask_ &&
-                _existing_k->type_ == _key_k.type_ &&
-                _existing_k->outer_storage_ == _key_k.outer_storage_ &&
-                _existing_k->element_storage_ == _key_k.element_storage_ &&
-                _existing_k->rank_ == _key_k.rank_ &&
-                _existing_k->result_category_ == _key_k.result_category_ &&
-                memcmp(_existing_k->extents_, _key_k.extents_, sizeof(_key_k.extents_)) == 0) {
+            char _existing_text_k[512];
+            if (zlang_lifetime_specialization_key_text(&plan->specialization_keys_[_index],
+                                                       _existing_text_k,
+                                                       sizeof(_existing_text_k)) &&
+                strcmp(_existing_text_k, _candidate_k) == 0) {
                 _seen_k = true;
                 break;
             }

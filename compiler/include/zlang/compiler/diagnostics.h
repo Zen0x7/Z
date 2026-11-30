@@ -10,6 +10,9 @@
 #include <stdint.h>
 
 /* Codes match the categories published in SPEC.md. */
+/* Reported only when the driver fails without a diagnostic: it marks a compiler bug, not a source
+   error, so it never describes user code. */
+#define ZLANG_DIAGNOSTIC_INTERNAL_FAILURE 1000U
 #define ZLANG_DIAGNOSTIC_UNEXPECTED_TOKEN 1001U
 #define ZLANG_DIAGNOSTIC_UNTERMINATED_STRING 1002U
 #define ZLANG_DIAGNOSTIC_INVALID_CHARACTER 1003U

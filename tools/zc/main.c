@@ -169,6 +169,18 @@ static bool zlang_cli_report_diagnostics(const zlang_diagnostics_t *diagnostics,
     return _reported_k;
 }
 
+/* Every non-zero exit passes through here. A failure without a diagnostic is a compiler bug, so the
+   driver reports one instead of returning an unexplained status. */
+static int zlang_cli_fail(const zlang_diagnostics_t *diagnostics, const char *source_path,
+                          const int reported_exit, const char *stage) {
+    if (zlang_cli_report_diagnostics(diagnostics, source_path)) {
+        return reported_exit;
+    }
+    (void)fprintf(stderr, "%s:0:0: error[ZLANG%04u]: internal compiler failure in %s\n",
+                  source_path, (unsigned int)ZLANG_DIAGNOSTIC_INTERNAL_FAILURE, stage);
+    return 5;
+}
+
 static bool zlang_cli_equals_ignore_case(const char *left, const char *right) {
     for (;; ++left, ++right) {
         unsigned char _left_k = (unsigned char)*left;
@@ -489,6 +501,13 @@ static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
 }
 
 static bool zlang_cli_path_join(const char *root, const char *name, char *output, size_t capacity) {
+    /* Documented behavior: relative paths resolve from the project root, absolute paths do not. */
+    const bool _absolute_k =
+        name[0] == '/' || name[0] == '\\' ||
+        (name[0] != '\0' && name[1] == ':' && (name[2] == '/' || name[2] == '\\'));
+    if (_absolute_k) {
+        return zlang_cli_append(output, capacity, &(size_t){0U}, name);
+    }
     const size_t _root_k = strlen(root);
     const bool _separator_k =
         _root_k > 0U && root[_root_k - 1U] != '/' && root[_root_k - 1U] != '\\';
@@ -1066,6 +1085,8 @@ typedef struct zlang_cli_explanation_t {
 } zlang_cli_explanation_t;
 
 static const zlang_cli_explanation_t explanations_k[] = {
+    {ZLANG_DIAGNOSTIC_INTERNAL_FAILURE, "internal compiler failure",
+     "Report this with the source file; the compiler failed without describing the input."},
     {ZLANG_DIAGNOSTIC_UNEXPECTED_TOKEN, "unexpected token",
      "Check the grammar for the construct at that position."},
     {ZLANG_DIAGNOSTIC_UNTERMINATED_STRING, "unterminated string literal",
@@ -1369,7 +1390,7 @@ int main(int argc, char **argv) {
     zlang_modules_init(&_modules);
     if (!zlang_modules_assemble(&_modules, _source_path_k, &_diagnostic_state, _source,
                                 sizeof(_source))) {
-        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 3 : 2;
+        return zlang_cli_fail(&_diagnostic_state, _source_path_k, 3, "module assembly");
     }
     zlang_parser_t _parser;
     zlang_parse_result_t _result;
@@ -1384,22 +1405,22 @@ int main(int argc, char **argv) {
                       sizeof(_comments) / sizeof(_comments[0]), &_diagnostic_state);
 
     if (!zlang_parse(&_parser, _source, _scratch, sizeof(_scratch), &_result)) {
-        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 3 : 2;
+        return zlang_cli_fail(&_diagnostic_state, _source_path_k, 3, "parser");
     }
     zlang_semantic_context_init(&_semantic, _symbols, sizeof(_symbols) / sizeof(_symbols[0]),
                                 &_diagnostic_state, &_result.program_);
     if (!zlang_analyze_program(&_result.program_, &_semantic)) {
-        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 4 : 2;
+        return zlang_cli_fail(&_diagnostic_state, _source_path_k, 4, "semantics");
     }
 
     if (!zlang_cli_bind_native_exports(&_modules, &_result.program_) ||
         !zlang_cli_write_bridges(&_modules, &_result.program_)) {
-        return 2;
+        return zlang_cli_fail(&_diagnostic_state, _source_path_k, 4, "native bridge");
     }
     if (_tto_k) {
         zlang_optimizer_context_init(&_optimizer);
         if (!zlang_optimize_program(&_result.program_, &_optimizer)) {
-            return 2;
+            return zlang_cli_fail(&_diagnostic_state, _source_path_k, 4, "optimizer");
         }
     }
 
@@ -1407,7 +1428,7 @@ int main(int argc, char **argv) {
                            ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
     zlang_lifetime_plan_init(&_lifetime);
     if (!zlang_plan_lifetime(&_result.program_, &_lifetime, &_diagnostic_state)) {
-        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 5 : 2;
+        return zlang_cli_fail(&_diagnostic_state, _source_path_k, 5, "lifetime plan");
     }
     if (_dump_lifetime_k) {
         if (_dump_lifetime_json_k) {
@@ -1418,10 +1439,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (!zlang_plan_memory(&_result.program_, &_plan)) {
-        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 5 : 2;
-    }
-    if (_check_only_k) {
-        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 4 : 0;
+        return zlang_cli_fail(&_diagnostic_state, _source_path_k, 5, "memory plan");
     }
     zlang_emitter_init(&_emitter, _output, sizeof(_output), &_diagnostic_state, &_plan);
     zlang_emitter_set_lifetime(&_emitter, &_lifetime);
@@ -1433,12 +1451,17 @@ int main(int argc, char **argv) {
     _emitter.force_timing_ = _timing_k;
     _emitter.force_dump_ = _dump_k;
     if (!zlang_emit_program(&_result.program_, &_emitter)) {
-        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 5 : 2;
+        return zlang_cli_fail(&_diagnostic_state, _source_path_k, 5, "emitter");
     }
     const bool _wrote_entry_point_k = _emitter.wrote_entry_point_;
-    (void)zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k);
+    const bool _emitted_errors_k = zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k);
 
     zlang_emitter_destroy(&_emitter);
+    if (_check_only_k) {
+        /* `check` runs every stage the emitter depends on, so it accepts exactly what --emit-c
+           accepts. */
+        return _emitted_errors_k ? 4 : 0;
+    }
     const char *const _configured_c_k =
         _c_output_k != NULL ? _c_output_k : zlang_modules_compiler_c_output(&_modules);
     if (_configured_c_k != NULL) {
@@ -1452,10 +1475,12 @@ int main(int argc, char **argv) {
     }
     char _c_dir_k[ZLANG_CLI_PATH_CAPACITY];
     if (!zlang_cli_dirname(_c_path, _c_dir_k, sizeof(_c_dir_k))) {
+        (void)fprintf(stderr, "error: cannot derive the output directory for %s\n", _c_path);
         return 2;
     }
     zlang_cli_ensure_dir(_c_dir_k);
     if (!zlang_cli_write_output(_c_path, _output)) {
+        (void)fprintf(stderr, "error: cannot write %s\n", _c_path);
         return 2;
     }
     const char *const _configured_certificate_k =
@@ -1467,12 +1492,17 @@ int main(int argc, char **argv) {
                                  sizeof(_certificate_path_k)) ||
             !zlang_cli_dirname(_certificate_path_k, _certificate_dir_k,
                                sizeof(_certificate_dir_k))) {
+            (void)fprintf(stderr, "error: cannot derive the certificate directory\n");
             return 2;
         }
         zlang_cli_ensure_dir(_certificate_dir_k);
         static char _source_file_k[ZLANG_CLI_SOURCE_CAPACITY];
-        if (!zlang_cli_read_source(_source_path_k, _source_file_k, sizeof(_source_file_k)) ||
-            !zlang_certificate_write(_certificate_path_k, _source_file_k, _output, &_lifetime)) {
+        if (!zlang_cli_read_source(_source_path_k, _source_file_k, sizeof(_source_file_k))) {
+            (void)fprintf(stderr, "error: cannot read the source file for the certificate\n");
+            return 2;
+        }
+        if (!zlang_certificate_write(_certificate_path_k, _source_file_k, _output, &_lifetime)) {
+            (void)fprintf(stderr, "error: cannot write the certificate %s\n", _certificate_path_k);
             return 2;
         }
     }
@@ -1499,6 +1529,7 @@ int main(int argc, char **argv) {
     }
     char _executable_dir_k[ZLANG_CLI_PATH_CAPACITY];
     if (!zlang_cli_dirname(_executable_path, _executable_dir_k, sizeof(_executable_dir_k))) {
+        (void)fprintf(stderr, "error: cannot derive the executable directory\n");
         return 2;
     }
     zlang_cli_ensure_dir(_executable_dir_k);

@@ -21,6 +21,7 @@ The compiler is a set of small stages. Each stage uses buffers owned by its call
 - [Logical modules](/docs/compiler/logical-modules)
 - [Emitted C](/docs/compiler/emitted-c)
 - [Diagnostics](/docs/compiler/diagnostics)
+- [Conformance corpus](/docs/compiler/conformance)
 - [Lifecycle explorer](/docs/compiler/lifecycle-explorer)
 - [Architecture decisions](/docs/compiler/architecture-decisions)
 - [Lifecycle certificates](/docs/compiler/certificates)

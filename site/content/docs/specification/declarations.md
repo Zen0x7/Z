@@ -10,10 +10,14 @@ navigation:
 ## Variables
 
 ```zlang
-stack int32 total = 1;
-static uint32 limit = 3U;
-heap string[8] name = "zlang";
-const boolean ready = true;
+function main(): clone int32 {
+    stack int32 total = 1;
+    static uint32 limit = 3U;
+    unique heap int32 counter = 7;
+    const stack boolean ready = true;
+    stack int32 bonus = ready ? 1 : 0;
+    return total + to_int32(limit) + counter + bonus;
+}
 ```
 
 Every local declaration states its storage explicitly. `auto` infers only the type, never the
@@ -21,8 +25,14 @@ storage. The compiler resolves the type before planning storage and emits the co
 `auto` declaration needs an initializer:
 
 ```zlang
-auto value = query();
-result_type<auto, status_code> result = query();
+import { abs } from "@std/math";
+
+function main(): clone int32 {
+    stack int32 seed = 7;
+    stack auto copy = seed;
+    stack result_type<auto, status_code> magnitude = abs(-7);
+    return copy + magnitude.get();
+}
 ```
 
 Scalars without an initializer are zero-initialized. A bounded string without an initializer is
@@ -34,7 +44,7 @@ inner scope are diagnostics. Assignment to a `const` declaration is rejected.
 ```zlang
 stack array[4] int32 values = {1, 2, 3};
 stack array[2] string[8] names = {"a", "b"};
-stack array[2][3] heap int32 slots;
+stack array[2][3] unique heap int32 slots;
 ```
 
 An unbounded array needs either an explicit extent or a non-empty initializer. A too-long
@@ -116,8 +126,12 @@ copying a shared handle increments the count and each scope exit decrements it. 
 frees the block.
 
 ```zlang
-unique heap int32 owned = 7;
-shared heap int32 shared = 7;
+function main(): clone int32 {
+    unique heap int32 owned = 7;
+    shared heap int32 counted = 7;
+    shared heap int32 alias = counted;
+    return owned + alias;
+}
 ```
 
 Writing `heap T value` without `unique` or `shared` is an error (`ZLANG3021`). The modifiers apply

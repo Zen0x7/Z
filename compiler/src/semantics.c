@@ -422,8 +422,16 @@ static bool zlang_type_accepts(const zlang_program_t *program, const char *expec
 }
 
 static bool zlang_is_user_type(const zlang_program_t *program, const char *name) {
-    return zlang_find_struct(program, name) != NULL || zlang_find_enum(program, name) != NULL ||
-           zlang_find_variant(program, name) != NULL;
+    const zlang_ast_statement_t *const _structure_k = zlang_find_struct(program, name);
+    if (_structure_k != NULL) {
+        /* A generic struct needs type arguments; the bare name would reach the planner without a
+           layout, which is a user error rather than an internal failure. */
+        if (_structure_k->is_generic_ && strchr(name, '<') == NULL) {
+            return false;
+        }
+        return true;
+    }
+    return zlang_find_enum(program, name) != NULL || zlang_find_variant(program, name) != NULL;
 }
 
 static bool zlang_is_builtin_type(const char *name) {
@@ -2700,8 +2708,12 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             break;
         }
         if (!zlang_is_known_type(context, statement->type_name_)) {
+            const zlang_ast_statement_t *const _generic_k =
+                zlang_find_struct(context->program_, statement->type_name_);
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, statement,
-                                     "declaration uses an unknown type");
+                                     _generic_k != NULL && _generic_k->is_generic_
+                                         ? "generic type requires type arguments"
+                                         : "declaration uses an unknown type");
             break;
         }
         const bool _previous_const_view_k = context->expected_const_view_;

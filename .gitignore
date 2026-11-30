@@ -13,3 +13,6 @@ compile_commands.json
 /site/public/compiler/sysroot.tar
 
 /dist/
+
+# Native bridge headers generated next to a bridge source. The starter ships one on purpose.
+**/bridge/*.h

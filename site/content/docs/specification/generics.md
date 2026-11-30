@@ -18,11 +18,13 @@ struct Pair<T, U> {
 function identity<T>(clone T value): clone T {
     return value;
 }
-```
 
-```zlang
-Pair<int32, boolean> pair;
-int32 value = identity<int32>(pair.first);
+function main(): clone int32 {
+    stack Pair<int32, boolean> pair;
+    pair.first = 7;
+    stack int32 value = identity<int32>(pair.first);
+    return value;
+}
 ```
 
 ## Interface constraints

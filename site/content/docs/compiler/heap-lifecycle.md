@@ -61,8 +61,8 @@ release for a return expression is emitted before the C `return`.
 ## Owning slots
 
 ```zlang
-stack array[2][3] heap string[8] names;
-names[1][2] = "ada";
+stack array[2][3] unique heap int32 slots;
+slots[1][2] = 7;
 ```
 
 Each live slot owns one allocation. Nested ranks use row-major flattening: `[1][2]` maps to slot

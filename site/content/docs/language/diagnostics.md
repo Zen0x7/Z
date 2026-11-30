@@ -29,6 +29,7 @@ Each line gives a file, line, column and code. `zlang` can print more than one d
 
 | Code | Meaning |
 | --- | --- |
+| `ZLANG1000` | Internal compiler failure |
 | `ZLANG1001` | Unexpected token |
 | `ZLANG1002` | Unterminated string |
 | `ZLANG1003` | Invalid character |

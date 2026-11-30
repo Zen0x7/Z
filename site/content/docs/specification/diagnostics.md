@@ -15,6 +15,8 @@ file:line:column: error[ZLANGxxxx]: message
 
 `warning[ZLANGxxxx]` is used for warnings. Line and column numbers are one-based and point at the source construct that caused the diagnostic.
 
+A non-zero exit always prints at least one diagnostic. `ZLANG1000` means the compiler failed without describing the source: it is a compiler bug, and its line and column are `0:0`.
+
 ## Classes
 
 | Range | Class |
@@ -27,6 +29,7 @@ file:line:column: error[ZLANGxxxx]: message
 
 | Code | Meaning |
 | --- | --- |
+| `ZLANG1000` | internal compiler failure (never describes user code) |
 | `ZLANG1001` | unexpected token |
 | `ZLANG1002` | unterminated string |
 | `ZLANG1003` | invalid character |

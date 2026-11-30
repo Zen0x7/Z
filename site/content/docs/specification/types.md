@@ -47,12 +47,15 @@ An array has no logical length and no append operation. `length(values)` returns
 There is no implicit conversion between numeric types, or between numeric types and `boolean`. Binary arithmetic and comparisons require both operands to have exactly the same type. Explicit conversion calls take exactly one numeric operand:
 
 ```zlang
-int32 a = to_int32(value);
-uint32 b = to_uint32(value);
-int64 c = to_int64(value);
-uint64 d = to_uint64(value);
-float e = to_float(value);
-double f = to_double(value);
+function main(): clone int32 {
+    stack int32 a = to_int32(3.75);
+    stack uint32 b = to_uint32(7);
+    stack int64 c = to_int64(9U);
+    stack uint64 d = to_uint64(9U);
+    stack float e = to_float(7);
+    stack double f = to_double(7);
+    return a + to_int32(b) + to_int32(c) + to_int32(d) + to_int32(e) + to_int32(f);
+}
 ```
 
 Conversions to signed integer types truncate floating-point input toward zero. They trap on non-finite input and when the result is out of range. Floating arithmetic follows IEEE-754, so division by zero produces infinity or NaN instead of a Zlang trap. The `%` operator accepts only integral types. Bitwise `&`, `|`, `^` and `~` accept integral operands. Shifts accept an integral left operand and a `uint32` count. Unary negation of `int32` and `int64` traps on the signed minimum value.
@@ -115,7 +118,11 @@ calls. `ZLANG_STD_RESULT_DUMP` adds bounded storage for `dump()`. Neither capabi
 ## Bounded views
 
 ```zlang
-view<int32> window = to_view(data, 1U, 4U);
+function main(): clone int32 {
+    stack array[8] int32 data = {1, 2, 3, 4};
+    stack view<int32> window = to_view(data, 1U, 3U);
+    return window[0];
+}
 ```
 
 `to_view(source, offset, count)` creates a bounded borrowed window over a rank-one array. The source

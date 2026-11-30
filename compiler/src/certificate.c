@@ -444,8 +444,10 @@ static bool zlang_certificate_reachable(const zlang_certificate_cfg_t *cfg, size
 static bool zlang_certificate_read_cfg(const char *document, zlang_certificate_cfg_t *cfg) {
     uint64_t _nodes_k = 0U;
     uint64_t _complete_k = 0U;
+    /* An empty graph is valid: a program without heap owners has no nodes and no releases to prove.
+       A graph that claims to be incomplete still fails closed below. */
     if (!zlang_certificate_field_u64(document, "nodes", &_nodes_k) ||
-        !zlang_certificate_field_u64(document, "complete", &_complete_k) || _nodes_k == 0U ||
+        !zlang_certificate_field_u64(document, "complete", &_complete_k) ||
         _nodes_k > ZLANG_LIFETIME_MAX_CFG_EDGES) {
         return false;
     }

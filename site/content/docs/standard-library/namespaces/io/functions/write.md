@@ -79,7 +79,7 @@ A `clone string` copies the bounded view descriptor only; buffer bytes are never
 `value` is the transferred byte count, `code` is a `status_code` (`STATUS_SUCCESS` on a complete write, `STATUS_IO_ERROR` when the stream fails), and `what` is a bounded read-only view of the fixed status message. The `message()` accessor reads `what`.
 
 ```zlang
-result_type<int32, status_code> response = write(STDOUT, 7);
+stack result_type<int32, status_code> response = write(STDOUT, 7);
 if (response.is_ok()) {
     write(response.value);
 } else {

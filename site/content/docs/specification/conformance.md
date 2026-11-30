@@ -49,4 +49,8 @@ These assertions keep the specification tied to the emitter. If the translation 
 | 0.50 certificates and self-hosting | `zlang.cli.certificate`, `zlang.cli.selfhost`, `zlang.cli.check`, `zlang.cli.check_rejects`, `zlang.cli.explain`, `zlang.cli.explain_unknown`, `zlang.cli.wasm_sources`, `rejects_weak_dangling_use`, `accepts_weak_indirect_cycle_break` |
 | generated C and golden examples | `zlang.cli.compiles_generated_c`, `zlang.cli.disable_comments.output`, `zlang.examples.*` |
 
+The executable counterpart of this page is the [conformance corpus](/docs/compiler/conformance): it
+replays every fixture in the repository, compiles each emitted translation unit with
+`-Wall -Wextra -Werror`, verifies every certificate and compares the native and browser compilers.
+
 The maintained matrix lives in `tests/spec/test_cases.h`. Every production in the [grammar](/docs/specification/grammar) and every stable diagnostic has a case in that file.

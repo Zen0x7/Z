@@ -386,9 +386,8 @@ static void streams_use_the_same_contract(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, _ops_ok_k);
 }
 
-
-static void shared_weak_upgrade_succeeds_while_the_owner_lives(
-    zlang_test_context_t *const context) {
+static void
+shared_weak_upgrade_succeeds_while_the_owner_lives(zlang_test_context_t *const context) {
     int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t));
     *_owner_k = 7;
     int32_t *const _weak_k = (int32_t *)zlang_shared_weak_retain(_owner_k);

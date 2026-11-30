@@ -3479,7 +3479,6 @@ static void emits_shared_retain_for_copy(zlang_test_context_t *const context) {
                 zlang_spec_count_occurrences(_session.output_, "zlang_shared_release(") == 2U);
 }
 
-
 static void emits_weak_handle_retain_and_release(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function main(): clone int32 {\n"
@@ -3497,18 +3496,17 @@ static void emits_weak_handle_retain_and_release(zlang_test_context_t *const con
 
 static void emits_shared_and_weak_field_assignment(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k =
-        "struct Pair {\n"
-        "    shared heap int32 strong;\n"
-        "    weak heap int32 weak_link;\n"
-        "}\n"
-        "function main(): clone int32 {\n"
-        "    stack Pair pair;\n"
-        "    shared heap int32 owner = 7;\n"
-        "    pair.strong = owner;\n"
-        "    pair.weak_link = owner;\n"
-        "    return 0;\n"
-        "}\n";
+    const char *const _source_k = "struct Pair {\n"
+                                  "    shared heap int32 strong;\n"
+                                  "    weak heap int32 weak_link;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Pair pair;\n"
+                                  "    shared heap int32 owner = 7;\n"
+                                  "    pair.strong = owner;\n"
+                                  "    pair.weak_link = owner;\n"
+                                  "    return 0;\n"
+                                  "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,

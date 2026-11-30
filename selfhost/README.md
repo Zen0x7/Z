@@ -1,0 +1,55 @@
+# Self-hosting worktree
+
+This directory is isolated from the production compiler. The C core in `compiler/` is not replaced
+by these files; `selfhost/` is a staged bootstrap target that must prove a fixed point before it is
+promoted anywhere.
+
+## Definition of done
+
+### SH0 — bootstrap subset
+
+A compiler written in `.zlang` under `selfhost/src/` supports exactly the subset needed to express
+itself:
+
+- `stack` scalars (`uint32`, `int32`, `boolean`) and bounded `string[N]`;
+- fixed arrays of scalars and bounded strings;
+- top-level functions with `clone`/`reference` scalar parameters and scalar returns;
+- `if`, `while`, assignment, compound assignment, calls, literals and checked scalar operators;
+- a single native host bridge for stdin/stdout byte I/O (`@native/hostio`);
+- line comments;
+- no generics, no concurrency, no modules and no heap.
+
+The host bridge is a bootstrap adapter, not part of the compiler logic. All lexer, parser and emitter
+logic stays in `selfhost/src/*.zlang`. Unsupported syntax is rejected by the production compiler
+before bootstrap; stage 1 never silently emits C for constructs outside SH0.
+
+### SH1 — bootstrap binary
+
+The production `zlang` driver compiles `selfhost/src/*.zlang` into
+`selfhost/build/selfhost.c`. The host C compiler builds `selfhost/bin/zlang_selfhost`.
+
+### SH2 — fixed point
+
+`zlang_selfhost` reads `selfhost/src/compiler.zlang` from standard input and writes C to standard
+output. The emitted C is built as `zlang_stage1`. Stage 1 compiles the same source into `stage2.c`;
+stage 2 builds `zlang_stage2`. `stage1.c` and `stage2.c` must be byte-identical. This point is
+verified by `zlang.cli.selfhost` in CTest.
+
+### SH3 — conformance
+
+Stage 1 compiles `selfhost/tests/*.zlang`; native compilation and execution must match the
+corresponding `selfhost/golden/*.expected` files. The corpus covers arithmetic, functions,
+declarations, loops, arrays and strings. Unsupported syntax is rejected by the production compiler
+before bootstrap, not silently miscompiled by stage 1.
+
+### SH4 — integration
+
+`selfhost/` has its own `zlang.yaml`, embedded runtime under `build/include/zlang`, and a script
+under `scripts/` used by `verify_all.sh`. A regression in the subset fails the normal gate.
+
+## Non-goals for this stage
+
+- Replacing `compiler/` with the self-hosted compiler.
+- Supporting the full 0.49 language in the self-hosted compiler.
+- Adding runtime reflection, dynamic growable containers or hidden state.
+- Pushing anything without explicit authorization.

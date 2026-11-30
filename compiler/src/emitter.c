@@ -1370,9 +1370,13 @@ static bool zlang_append_array_data(zlang_emitter_t *emitter,
     if (symbol == NULL) {
         return false;
     }
+    if (symbol->is_reference_) {
+        return zlang_append_text(emitter, "(*") &&
+               zlang_append_text(emitter, symbol->generated_name_) &&
+               zlang_append_text(emitter, ").data_");
+    }
     return zlang_append_text(emitter, symbol->generated_name_) &&
-           zlang_append_text(emitter, symbol->is_reference_ ? "->" : ".") &&
-           zlang_append_text(emitter, "data_");
+           zlang_append_text(emitter, ".data_");
 }
 
 static const zlang_emitted_sequence_t *zlang_find_shape_entry(const zlang_emitter_t *emitter,
@@ -3879,12 +3883,16 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             return _generated_k != NULL && zlang_append_text(emitter, "(*(") &&
                    zlang_append_text(emitter, _generated_k) &&
                    zlang_append_text(emitter, " *)zlang_array_get(") &&
-                   zlang_append_text(emitter, _name_k) && zlang_append_text(emitter, ".data_, ") &&
+                   zlang_append_array_data(emitter, _symbol_k) &&
+                   zlang_append_text(emitter, ", ") &&
                    zlang_emit_index_expression(program, _expression_k->right_, emitter) &&
-                   zlang_append_text(emitter, ", ") && zlang_append_text(emitter, _name_k) &&
-                   zlang_append_text(emitter, ".length_, ") &&
-                   zlang_append_text(emitter, _name_k) &&
-                   zlang_append_text(emitter, ".element_size_))");
+                   zlang_append_text(emitter, ", ") &&
+                   zlang_append_text(emitter, _symbol_k->generated_name_) &&
+                   zlang_append_text(emitter,
+                                     _symbol_k->is_reference_ ? "->length_, " : ".length_, ") &&
+                   zlang_append_text(emitter, _symbol_k->generated_name_) &&
+                   zlang_append_text(emitter, _symbol_k->is_reference_ ? "->element_size_))"
+                                                                       : ".element_size_))");
         }
         if (_symbol_k->is_element_heap_) {
             const char *const _generated_type_k =
@@ -3897,22 +3905,22 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 if (!zlang_append_text(emitter, "(*(*(") ||
                     !zlang_append_text(emitter, _generated_type_k) ||
                     !zlang_append_text(emitter, " **)zlang_array_get(") ||
-                    !zlang_append_text(emitter, _name_k) ||
-                    !zlang_append_text(emitter, ".data_, ") ||
+                    !zlang_append_array_data(emitter, _symbol_k) ||
+                    !zlang_append_text(emitter, ", ") ||
                     !zlang_emit_owning_slot_index(program, _expression_k, _symbol_k, emitter) ||
                     !zlang_append_text(emitter, ", ") ||
                     !zlang_append_unsigned(emitter, _symbol_k->capacity_) ||
                     !zlang_append_text(emitter, ", sizeof(") ||
-                    !zlang_append_text(emitter, _name_k) ||
-                    !zlang_append_text(emitter, ".data_[0]))))")) {
+                    !zlang_append_array_data(emitter, _symbol_k) ||
+                    !zlang_append_text(emitter, "[0]))))")) {
                     return false;
                 }
                 return true;
             }
             return zlang_append_text(emitter, "(*(") &&
                    zlang_append_text(emitter, _generated_type_k) &&
-                   zlang_append_text(emitter, " *)") && zlang_append_text(emitter, _name_k) &&
-                   zlang_append_text(emitter, ".data_[") &&
+                   zlang_append_text(emitter, " *)") &&
+                   zlang_append_array_data(emitter, _symbol_k) && zlang_append_text(emitter, "[") &&
                    zlang_append_unsigned(emitter, (uint32_t)_literal_index_k) &&
                    zlang_append_text(emitter, "]))");
         }
@@ -3921,7 +3929,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                                                ZLANG_NO_EXPRESSION);
         }
         if (_expression_k->is_proven_ && _symbol_k->is_sequence_) {
-            return zlang_append_text(emitter, _name_k) && zlang_append_text(emitter, ".data_[") &&
+            return zlang_append_array_data(emitter, _symbol_k) && zlang_append_text(emitter, "[") &&
                    zlang_emit_index_expression(program, _expression_k->right_, emitter) &&
                    zlang_append_text(emitter, "]");
         }
@@ -3938,18 +3946,19 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             if (_generated_type_k == NULL || !zlang_append_text(emitter, "(*((") ||
                 !zlang_append_text(emitter, _generated_type_k) ||
                 !zlang_append_text(emitter, " *)zlang_array_get(") ||
-                !zlang_append_text(emitter, _name_k) || !zlang_append_text(emitter, ".data_, ") ||
+                !zlang_append_array_data(emitter, _symbol_k) || !zlang_append_text(emitter, ", ") ||
                 !zlang_emit_index_expression(program, _expression_k->right_, emitter) ||
                 !zlang_append_text(emitter, ", ") ||
                 !zlang_append_array_extent(emitter, _symbol_k) ||
-                !zlang_append_text(emitter, ", sizeof(") || !zlang_append_text(emitter, _name_k) ||
-                !zlang_append_text(emitter, ".data_[0]))))")) {
+                !zlang_append_text(emitter, ", sizeof(") ||
+                !zlang_append_array_data(emitter, _symbol_k) ||
+                !zlang_append_text(emitter, "[0]))))")) {
                 return false;
             }
             return true;
         }
-        if (!zlang_append_text(emitter, _function_k) || !zlang_append_text(emitter, _name_k) ||
-            !zlang_append_text(emitter, ".data_, ") ||
+        if (!zlang_append_text(emitter, _function_k) ||
+            !zlang_append_array_data(emitter, _symbol_k) || !zlang_append_text(emitter, ", ") ||
             !zlang_emit_index_expression(program, _expression_k->right_, emitter) ||
             !zlang_append_text(emitter, ", ") || !zlang_append_array_extent(emitter, _symbol_k) ||
             !zlang_append_text(emitter, ")")) {

@@ -1,0 +1,10 @@
+function add(clone uint32 left, clone uint32 right): clone uint32 {
+    return left + right;
+}
+
+function main(): clone int32 {
+    stack uint32 total = add(3U, 4U);
+    host_write_i32(total);
+    host_write("\n");
+    return 0;
+}

@@ -72,6 +72,17 @@ if(ZLANG_BUILD_TESTS)
     set_tests_properties(zlang.cli.init.compiles PROPERTIES LABELS module:cli
                                                             DEPENDS zlang.cli.init)
 
+    add_test(NAME zlang.cli.selfhost
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DC_COMPILER=${CMAKE_C_COMPILER}
+                     -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
+                     -DC_COMPILER_FRONTEND=${CMAKE_C_COMPILER_FRONTEND_VARIANT}
+                     -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/../../selfhost
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/selfhost_project
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_selfhost.cmake)
+    set_tests_properties(zlang.cli.selfhost PROPERTIES LABELS module:cli)
+
     add_test(NAME zlang.cli.certificate
              COMMAND ${CMAKE_COMMAND}
                      -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>

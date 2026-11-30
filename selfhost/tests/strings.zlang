@@ -1,0 +1,7 @@
+function main(): clone int32 {
+    stack string[16] text;
+    text = "hello";
+    host_write(text);
+    host_write("\n");
+    return 0;
+}

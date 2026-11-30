@@ -1,0 +1,15 @@
+function main(): clone int32 {
+    stack array[4] uint32 values;
+    stack uint32 index = 0U;
+    while (index < 4U) {
+        values[index] = index + 1U;
+        index = index + 1U;
+    }
+    index = 0U;
+    while (index < 4U) {
+        host_write_i32(values[index]);
+        index = index + 1U;
+    }
+    host_write("\n");
+    return 0;
+}

@@ -24,8 +24,8 @@ bootstrap compiler reaches a byte-identical fixed point.
 
 The subset is deliberately smaller than the current language: `stack` scalars, bounded strings,
 fixed arrays, top-level functions, assignments, `if`, `while`, calls, literals and checked scalar
-operators. Standard `write` and `read_line` results are available through `.get()`. Generics,
-concurrency, modules, heap and native bridges are out of scope for SH0–SH4.
+operators. A single native host bridge provides stdin/stdout byte I/O for the bootstrap; all compiler logic is
+written in Zlang. Generics, concurrency, modules and heap are out of scope for SH0–SH4.
 
 ## Why staged
 

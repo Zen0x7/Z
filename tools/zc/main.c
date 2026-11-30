@@ -720,10 +720,6 @@ static bool zlang_cli_bridge_prototype(const zlang_program_t *program,
         if (_index > 0U && !zlang_cli_append(output, capacity, &_length_k, ", ")) {
             return false;
         }
-        if (_parameter_k->is_reference_ &&
-            !zlang_cli_append(output, capacity, &_length_k, "const ")) {
-            return false;
-        }
         if (!zlang_cli_append(output, capacity, &_length_k, _type_k) ||
             (_parameter_k->is_reference_ &&
              !zlang_cli_append(output, capacity, &_length_k, " *")) ||

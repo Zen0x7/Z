@@ -1,0 +1,19 @@
+compiler:
+  c_output: "build/selfhost.c"
+  executable_output: "bin/zlang_selfhost"
+  bootstrap_header: "build/include/zlang/bootstrap.h"
+  include_dirs:
+    - "build/include"
+    - "."
+  sources:
+    - "host/hostio.c"
+
+modules:
+  selfhost:
+    base_path: "./src"
+  hostio:
+    base_path: "./host"
+    bridge:
+      api: "api.zlang"
+      header: "hostio.h"
+      source: "hostio_bridge.c"

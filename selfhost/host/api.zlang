@@ -1,0 +1,5 @@
+function host_read_line(reference string destination, clone uint32 capacity): clone int32;
+function host_write(clone string value): clone int32;
+function host_write_i32(clone int32 value): clone int32;
+function host_write_range(clone string value, clone uint32 offset, clone uint32 count): clone int32;
+function host_byte(clone string value, clone uint32 index): clone int32;

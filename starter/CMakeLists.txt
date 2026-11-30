@@ -13,7 +13,7 @@ add_custom_target(zlang_app ALL
     SOURCES
         app/app.zlang
         app/math.zlang
-        mathutil/api.zlang
+        mathutil/bridge/api.zlang
         mathutil/bridge/mathutil.c
         bootstrap/bootstrap.h
         bootstrap/bootstrap.c

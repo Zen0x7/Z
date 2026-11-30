@@ -19,6 +19,6 @@ modules:
   mathutil:
     base_path: "./mathutil"
     bridge:
-      api: "api.zlang"
+      api: "bridge/api.zlang"
       header: "mathutil.h"
       source: "mathutil.c"

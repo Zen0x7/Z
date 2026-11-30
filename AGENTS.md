@@ -97,6 +97,7 @@ The runner covers:
 - GCC gcovr coverage build and report generation. Never combine coverage with a sanitizer.
 - Standalone compilation of every public header with Clang and GCC.
 - Install into an isolated prefix and build/run the standalone package consumer.
+- Release bundle creation and installation from `scripts/package_release.sh` and `scripts/install.sh`.
 - Clang libFuzzer smoke runs for every fuzz target.
 - Doxygen API reference generation with the pinned tool.
 

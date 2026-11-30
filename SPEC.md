@@ -182,19 +182,18 @@ small descriptor with a borrowed data pointer and a runtime length. It can be pa
 function declaring a `view<T>` parameter. It cannot be stored in a struct or returned from a
 function. Accesses are bounds-checked.
 
-A bodiless function declaration is a native bridge export. It has a quoted `from` header and no body:
+A bodiless function declaration is a native bridge export listed by `modules.<name>.bridge.api`:
 
 ```zlang
-function abs(clone int32 value): int32 from "stdlib.h";
+function abs(clone int32 value): int32;
 ```
 
-The call lowers directly to the named C function. A bare header name emits an angle-bracket
-include; a header containing a path separator emits a quoted include. Project headers and C
-sources are declared in `zlang.yaml` under `libraries.<alias>` and referenced with
-`"@native/<alias>"`. Zlang adds the configured include dirs, native sources, generated bridge
-source, libraries and link flags for used aliases. Paths must exist inside the module root, and
-repeated native flags are emitted once. Bridge declarations have no Zlang body, no variadics, no
-function pointers and no implicit conversion to `status_code`.
+The consumer imports it with `import { abs } from "@native/math";`. Zlang reads the configured
+bridge source, generates `<base_path>/bridge/<header>` and `<base_path>/bridge/<source>`, and adds
+`compiler` include dirs, sources, libraries and link flags for used aliases. The generated native
+source is user-owned and is never overwritten. Paths must exist inside the module root, and repeated
+flags are emitted once. Bridge declarations have no Zlang body, no variadics, no function pointers
+and no implicit conversion to `status_code`.
 
 ## 0.41 tagged variants
 
@@ -244,12 +243,14 @@ elements, and releases are path-safe, scope-aware and null-safe after transfer.
 
 ## Native bridge
 
-`zlang.yaml` describes project libraries with `libraries`. A library can declare `base_path`, a
-`bridge` header and output, `src` Zlang sources, native `include_dirs`, `sources`, `libraries` and
-`link_flags`. `from` always takes a quoted string. `@app/...` is built in; `@foo/...` resolves
-through `libraries.foo.base_path`, and `@native/foo` resolves to that library's bridge header.
-Bodiless Zlang functions are bridge exports. `zlang` generates C declarations into `bridge.header`
-and a bridge source into `bridge.output`; native `.c` files implement those declarations.
+`zlang.yaml` has `compiler` and `modules` sections. `compiler` records `c_output`,
+`executable_output`, `bootstrap_header`, `include_dirs`, `sources`, `link_libraries`, `link_flags`,
+`max_specializations` and `specialization_growth`. `modules` records `base_path` and an optional
+`bridge` with `api`, `header` and `source`. `@app/...` is built in; `@foo/...` resolves through
+`modules.foo.base_path`; `@native/foo` resolves through `modules.foo.bridge.api`. Bodiless Zlang
+functions are bridge exports. `zlang` generates C declarations into `<base_path>/bridge/<header>`
+and a source scaffold into `<base_path>/bridge/<source>`; native `.c` files implement those
+declarations.
 
 ## Concurrency and atomics
 
@@ -274,11 +275,10 @@ and `jump` inside a lock block are rejected. Locks are not reentrant.
 
 ## Heap lifecycle observability
 
-There is no interactive lifecycle explorer in this release. The emitted C from `--emit-c` is the
-observable lifetime trace: allocation, transfer, slot release and block release appear in C order.
-The compiler has a separate lifetime phase before planning and emission, but it does not print a
-standalone plan. Diagnostics `ZLANG3007`, `ZLANG3010` and `ZLANG3011` report rejected ownership
-shapes.
+The lifecycle explorer is `zlang <source> --dump-lifetime=json`. It emits a stable JSON plan with
+owners, releases, interprocedural summaries, specializations and CFG counts. The emitted C from
+`--emit-c` remains the authoritative allocation and release order. Diagnostics `ZLANG3007`,
+`ZLANG3010`, `ZLANG3011` and `ZLANG3014`–`ZLANG3023` report rejected ownership shapes.
 
 ## Analysis and module limits
 
@@ -295,9 +295,9 @@ parser accepts the documented line-oriented subset, not arbitrary YAML.
 
 ## Threads
 
-`thread_handle` is a built-in type. `stack thread_handle worker = spawn task(move payload);`
-starts a declared function on a new thread. `join worker;` waits and releases the generated
-context. Every handle must be joined in the same function (`ZLANG3012`). Spawn arguments are owned
+`thread` is the joinable handle. `stack result_type<thread, status_code> worker_result = spawn
+task(payload); stack thread worker = worker_result.get(); join worker;` starts a declared function
+on a new thread and joins it in the declaring function (`ZLANG3012`). Spawn arguments are owned
 scalar values; references, arrays, views, strings and structs are unsupported (`ZLANG3013`). There
 are no detached threads in this contract.
 
@@ -310,7 +310,8 @@ has a planned release or transfer on every CFG exit. Unsupported ownership paths
 
 ## 0.47 — Executors, strands and timers
 
-`executor`, `strand` and `timer` are opaque handles. `submit` enqueues a declared function with
-copied or moved scalar arguments. `after` schedules a one-shot task with an explicit millisecond
-delay. Every handle must be joined in the declaring function. The generated C packs arguments into
-a call-site context and releases it after completion.
+`executor`, `strand` and `timer` are opaque stdlib handles. `post` enqueues a declared function on
+an executor or strand. `after` schedules a one-shot task with an explicit millisecond delay. All
+constructors and operations return `result_type<T, status_code>`; borrowed main-domain owners cannot
+cross into executor, strand or spawned tasks without `move`. The generated C packs arguments into a
+call-site context and releases it after completion.

@@ -1084,11 +1084,21 @@ static bool zlang_cli_init(const char *root, const char *self_path) {
     static const char cmake_k[] =
         "cmake_minimum_required(VERSION 3.16)\n"
         "project(zlang_project C)\n\n"
-        "find_program(ZLANG_EXECUTABLE zlang REQUIRED)\n"
+        "if(NOT ZLANG_EXECUTABLE)\n"
+        "    find_program(ZLANG_EXECUTABLE zlang REQUIRED)\n"
+        "endif()\n"
         "add_custom_target(zlang_app ALL\n"
         "    COMMAND \"${ZLANG_EXECUTABLE}\" \"${CMAKE_CURRENT_SOURCE_DIR}/app/app.zlang\"\n"
         "    WORKING_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}\"\n"
-        "    COMMENT \"Compiling Zlang project\" VERBATIM)\n";
+        "    COMMENT \"Compiling Zlang project\" VERBATIM\n"
+        "    SOURCES app/app.zlang bootstrap/bootstrap.h bootstrap/bootstrap.c zlang.yaml)\n"
+        "file(GLOB_RECURSE ZLANG_RUNTIME_HEADERS CONFIGURE_DEPENDS\n"
+        "     \"${CMAKE_CURRENT_SOURCE_DIR}/build/include/zlang/*.h\")\n"
+        "add_library(zlang_project_ide INTERFACE)\n"
+        "target_include_directories(zlang_project_ide INTERFACE\n"
+        "    \"${CMAKE_CURRENT_SOURCE_DIR}\"\n"
+        "    \"${CMAKE_CURRENT_SOURCE_DIR}/build/include\")\n"
+        "target_sources(zlang_project_ide INTERFACE ${ZLANG_RUNTIME_HEADERS})\n";
     static const char ignore_k[] = "*\n!.gitignore\n";
     static const char build_ignore_k[] = "*\n!.gitignore\n!include/\n!include/**\n";
     char _path_k[ZLANG_CLI_PATH_CAPACITY];

@@ -1154,17 +1154,21 @@ static bool zlang_ownership_check_lock_order(const zlang_program_t *program,
         for (size_t _outer = 0U; _outer < _lock_count_k; ++_outer) {
             const size_t _outer_index_k = _locks_k[_outer];
             for (size_t _inner = 0U; _inner < _lock_count_k; ++_inner) {
-                if (_outer == _inner || _orders_k[_inner] <= _orders_k[_outer]) {
+                if (_outer == _inner || _orders_k[_inner] > _orders_k[_outer]) {
                     continue;
                 }
                 const size_t _inner_index_k = _locks_k[_inner];
-                const bool _nested_k =
-                    zlang_ownership_statement_reachable(program, _outer_index_k, _inner_index_k,
-                                                        _end_k) &&
-                    zlang_ownership_statement_reachable(
-                        program, _inner_index_k,
-                        _outer_index_k + 1U < _end_k ? _outer_index_k + 1U : _end_k, _end_k);
-                if (!_nested_k) {
+                if (!zlang_ownership_statement_reachable(program, _outer_index_k, _inner_index_k,
+                                                         _end_k)) {
+                    continue;
+                }
+                const zlang_ast_statement_t *const _outer_statement_k =
+                    &program->statements_[_outer_index_k];
+                const size_t _outer_scope_end_k =
+                    _outer_statement_k->body_start_ + _outer_statement_k->body_count_;
+                const bool _nested_k = _inner_index_k >= _outer_statement_k->body_start_ &&
+                                       _inner_index_k < _outer_scope_end_k;
+                if (!_nested_k && _orders_k[_inner] == _orders_k[_outer]) {
                     continue;
                 }
                 (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,

@@ -52,15 +52,19 @@ file:line:column: error[ZLANGxxxx]: message
 | `ZLANG3011` | heap control-flow lifetime violation |
 | `ZLANG3012` | unjoined thread handle |
 | `ZLANG3013` | unsupported spawn or async argument |
-| `ZLANG3014` | ownership leak on a CFG exit |
-| `ZLANG3015` | ownership double release |
-| `ZLANG3016` | ownership escape or invalid thread domain |
-| `ZLANG3017` | move into native bridge |
-| `ZLANG3018` | invalid nested lock order |
+| `ZLANG3014` | heap owner would leak on this return |
+| `ZLANG3015` | heap owner would be released twice |
+| `ZLANG3016` | borrowed owner crosses into spawned domain |
+| `ZLANG3017` | native move requires an owned heap handle |
+| `ZLANG3018` | nested lock order is not strictly increasing |
 | `ZLANG3019` | specialization capacity exceeded |
-| `ZLANG3020` | shared ownership cycle |
-| `ZLANG3021` | heap declaration requires `unique` or `shared` |
+| `ZLANG3020` | shared heap ownership cycle |
+| `ZLANG3021` | heap requires unique or shared ownership |
 | `ZLANG3022` | recursion requires the `recursive` annotation |
+| `ZLANG3023` | weak heap handle is used after its shared owner |
+
+`ZLANG3014`–`ZLANG3023` are produced by the CFG ownership pass. Exact messages are stable; the
+negative corpus checks both the code and the one-based line and column for every fixture.
 
 Legacy postfix array declarations and reserved identifiers use `ZLANG1004`. Invalid generic applications, duplicate type parameters and exhausted generic capacity are reported through the syntax, type and resource classes.
 

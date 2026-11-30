@@ -55,10 +55,23 @@ Then compile and run it:
 ./hello
 ```
 
-Use `--emit-c` to write only the generated C file:
+Use `--emit-c` to write only the generated C file, or configure output paths in `zlang.yaml`:
 
 ```sh
 ./build/tools/zc/zlang hello.zlang --emit-c
+./build/tools/zc/zlang hello.zlang --emit-c --c-output build/app.c
+./build/tools/zc/zlang hello.zlang --output bin/app
+```
+
+`zlang init [path]` scaffolds a self-contained project with `app/`, `bootstrap/`, embedded headers
+in `build/include/zlang`, generated C in `build/app.c`, an executable in `bin/app` and a CMake
+target for IDEs. See [starter/README.md](starter/README.md).
+
+Release bundles contain the driver, headers, `install.sh` and `starter.tar.gz`:
+
+```sh
+./scripts/package_release.sh
+./dist/zlang-0.49.0/install.sh --prefix /path/to/prefix
 ```
 
 ## Browser playground

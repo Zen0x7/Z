@@ -15,7 +15,9 @@ main.zlang:3:9: error[ZLANG3001]: unbounded array 'values' requires an explicit 
 
 Codes stay stable across releases. Scripts can match on them without parsing the message text.
 
-Warnings use the same format with a warning code. Tests compare the full diagnostic line.
+Warnings use the same format with a warning code. Tests compare the full diagnostic line. The
+complete code table, including `ZLANG3014`–`ZLANG3023`, is in
+[Specification diagnostics](/docs/specification/diagnostics).
 
 ## Verification
 

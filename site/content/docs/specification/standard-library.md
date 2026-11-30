@@ -26,6 +26,7 @@ User modules use relative paths or `@alias/...` paths declared in `zlang.yaml`. 
 | `@std/random` | deterministic generators |
 | `@std/strings` | bounded string views |
 | `@std/program_options` | host argument views |
+| `@stdlib/concurrent` | explicit execution handles and tasks |
 
 Output uses `write` from `@std/io`. There is no built-in `print`. `read` and `read_line` take a mutable bounded string and report transferred byte counts in a result. Standard stateful functions share one internal runtime context; Zlang source never exposes it.
 
@@ -33,7 +34,7 @@ Output uses `write` from `@std/io`. There is no built-in `print`. `read` and `re
 
 `result_type<T, status_code>` applications map to canonical C layouts in `<zlang/standard/result/result.h>`. The compiler registry, the public header and the documentation must agree for every native function. A change to one of the three requires a review of the other two.
 
-Native results introduce no allocation, formatting or reflection. In Zlang 0.37 every registered function in `@std/io`, `@std/math`, `@std/program_options`, `@std/random` and `@std/strings` returns `result_type<T, status_code>`. `T` is the function's obvious ideal value, `code` carries the `status_code`, and `what` is a bounded read-only message view. Pure and total functions return `STATUS_SUCCESS` on valid input. Programmer and resource errors remain traps; a trapped function does not return.
+Native results introduce no allocation, formatting or reflection. Every registered function in `@std/io`, `@std/math`, `@std/program_options`, `@std/random`, `@std/strings` and `@stdlib/concurrent` returns `result_type<T, status_code>`. `T` is the function's obvious ideal value, `code` carries the `status_code`, and `what` is a bounded read-only message view. Pure and total functions return `STATUS_SUCCESS` on valid input. Programmer and resource errors remain traps; a trapped function does not return.
 
 `read` and `read_line` have two overloads. The convenience overload reads from implicit `STDIN` at offset `0` into a caller-owned destination with its declared capacity. The explicit overload takes a borrowed stream and a bounded offset/count window. Both return `result_type<int32, status_code>` whose `value` is the number of bytes transferred. `read` copies raw bytes and keeps a newline when it fits the window; `read_line` stops at a newline and drops the delimiter. Neither overload copies buffer bytes into new storage.
 
@@ -52,3 +53,5 @@ library function exposes them without a second return shape. A user-defined `T` 
 `import { thread, spawn, executor, strand, post, work_guard, make_strand, after } from
 "@stdlib/concurrent";` exposes the explicit execution model. Executors are posting targets; threads
 are the only joinable handles; strands serialize posts; timers post handlers back to an executor.
+All concurrent constructors and operations return `result_type<T, status_code>`; `join`, `post` and
+`after` return `result_type<void, status_code>`.

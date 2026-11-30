@@ -1,0 +1,50 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: Release bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends cmake ninja-build clang
+      - name: Build bundle
+        run: |
+          version=$(sed -n 's/^set(ZLANG_PROJECT_VERSION \([^)]*\)).*/\1/p' cmake/ZlangVersion.cmake)
+          ZLANG_PACKAGE_OUTPUT="${GITHUB_WORKSPACE}/dist/zlang-${version}" \
+              ./scripts/package_release.sh
+          tar -czf "zlang-${version}-linux-amd64.tar.gz" \
+              -C "${GITHUB_WORKSPACE}/dist" "zlang-${version}"
+      - name: Publish assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(sed -n 's/^set(ZLANG_PROJECT_VERSION \([^)]*\)).*/\1/p' cmake/ZlangVersion.cmake)
+          bundle="${GITHUB_WORKSPACE}/dist/zlang-${version}"
+          tag="${GITHUB_REF_NAME}"
+          if [[ "${tag}" != "v${version}" ]]; then
+            printf 'tag %s does not match version %s\n' "${tag}" "${version}" >&2
+            exit 1
+          fi
+          gh release create "${tag}" \
+              "zlang-${version}-linux-amd64.tar.gz" \
+              "${bundle}/bin/zlang" \
+              "${bundle}/starter.tar.gz" \
+              "${bundle}/install.sh" \
+              --generate-notes --verify-tag

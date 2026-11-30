@@ -1,19 +1,19 @@
 ---
 title: Interoperability
-description: Native bridge declarations, zlang.yaml libraries and generated C signatures.
+description: Native bridge declarations, zlang.yaml modules and generated C signatures.
 navigation:
   title: Interoperability
 ---
 
 # Interoperability
 
-Zlang does not mirror C headers, structs or symbols directly in YAML. The user declares the
-Zlang-facing API in `.zlang`; `zlang` generates C signatures and a bridge source; native `.c` files
-implement those signatures. There is no `extern` or `bridge` keyword in the language.
+Zlang does not mirror C headers, structs or symbols directly in YAML. The project declares the
+Zlang-facing API in a `.zlang` bridge file; `zlang` generates C signatures and a bridge source;
+native `.c` files implement those signatures. There is no `extern` or `bridge` keyword.
 
 ## Native bridge declaration
 
-The library declares its exported API with bodiless functions in a configured `src` file:
+The native module declares its exports with bodiless functions:
 
 ```zlang
 function my_add(clone int32 left, clone int32 right): clone int32;
@@ -25,9 +25,10 @@ The consumer imports the export with a quoted alias:
 import { my_add } from "@native/my_math";
 ```
 
-`@app/...` is built in. `@foo/...` resolves through `libraries.foo.base_path`. `@native/foo`
-resolves through the `src` entries of `libraries.foo` and activates that library's bridge and build
-flags. `from` always takes a quoted string; function declarations do not have a `from` clause.
+`@app/...` is built in. `@foo/...` resolves through `modules.foo.base_path`. `@native/foo`
+resolves through the Zlang source listed by `modules.foo.bridge.api` and activates that module's
+bridge and build flags. The import parser accepts concurrent stdlib names such as `executor`,
+`strand` and `make_strand` as imported identifiers.
 
 ## Project configuration
 
@@ -35,84 +36,87 @@ flags. `from` always takes a quoted string; function declarations do not have a 
 subset of YAML, not a general YAML implementation.
 
 ```yaml
+compiler:
+  max_specializations: 512
+  c_output: "build/app.c"
+  executable_output: "bin/app"
+  bootstrap_header: "bootstrap/bootstrap.h"
+  include_dirs:
+    - "build/include"
+    - "."
+  sources:
+    - "bootstrap/bootstrap.c"
+  link_libraries:
+    - "m"
+  link_flags:
+    - "-pthread"
+
 modules:
+  app:
+    base_path: "./app"
   my_math:
     base_path: "./math"
     bridge:
-      header: "./native/my_math.h"
-      output: "./native/my_math_bridge.c"
-    bridge:
-      api: "api.zlang"
-      - api.zlang
-    include_dirs:
-      - "./native/my_math/include"
-    sources:
-      - "./native/my_math/api.c"
-    modules:
-      - "m"
-    link_flags:
-      - "-pthread"
+      api: "bridge/api.zlang"
+      header: "my_math.h"
+      source: "my_math.c"
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `base_path` | Root used by `@my_math/...` module imports. |
-| `bridge.header` | Generated C header containing exported prototypes. |
-| `bridge.output` | Generated bridge source. It includes the generated header. |
-| `src` | Zlang source files belonging to the library. |
-| `include_dirs` | Include flags added when the library is used. |
-| `sources` | Native C files added when the library is used. |
-| `libraries` | Linker libraries added when the library is used. |
-| `link_flags` | Linker flags added when the library is used. |
+| Section | Field | Meaning |
+| --- | --- | --- |
+| `compiler` | `max_specializations` | ceiling for generated ownership and storage variants |
+| `compiler` | `specialization_growth` | allow the variant table to grow when the ceiling is reached |
+| `compiler` | `c_output` | generated C path, relative to project root |
+| `compiler` | `executable_output` | executable path, relative to project root |
+| `compiler` | `bootstrap_header` | header included before the runtime; defines allocator hooks |
+| `compiler` | `include_dirs` | host compiler include paths |
+| `compiler` | `sources` | host C sources compiled with generated C |
+| `compiler` | `link_libraries` / `link_flags` | host linker inputs |
+| `modules` | `base_path` | root for `@name/...` imports; defaults to `./<name>` |
+| `bridge` | `api` | `.zlang` file with bodiless declarations, under `base_path` |
+| `bridge` | `header` | generated header name, under `<base_path>/bridge/` |
+| `bridge` | `source` | generated source name, under `<base_path>/bridge/` |
 
 Paths resolve relative to the project root and must stay inside it. Repeated include dirs, sources,
-libraries and link flags are emitted once. Only libraries reached through a quoted alias contribute
+libraries and link flags are emitted once. Only modules reached through a quoted alias contribute
 flags to the host compiler.
 
 ## Generated files
 
-For each used library with both `bridge.header` and `bridge.output`, `zlang` writes:
+For each used module with both `bridge.header` and `bridge.source`, `zlang` writes:
 
 - a header with declarations for matching bodiless functions;
 - a source file that includes that header and marks the implementation site.
 
-Generated files are overwritten on every compile. Implement the exported declarations in the
-configured native `sources`, not in `bridge.output`. The generated header includes `<stdbool.h>`,
-`<stdint.h>` and `<zlang/runtime/runtime.h>` so the Zlang ABI types are available.
+The header is regenerated on every compile. The source is user-owned and is never overwritten.
+Implement exported declarations in the configured native sources, not in `bridge.source`. The
+generated header includes `<stdbool.h>`, `<stdint.h>` and, unless scaffolding is disabled,
+`<zlang/runtime/runtime.h>`.
+
+## Native ownership contract
+
+Native calls use one C signature per exported function. `clone` passes a value copy; `reference`
+passes a call-scoped borrow; `move` transfers ownership to the native side. `move` into a native call
+uses an ownership-mask variant when one is generated.
+
+The compiler cannot observe what native code does after the call. Native code must not retain a
+`reference` argument beyond the call. A `move` argument becomes native-owned; the generated bridge
+declares `zlang_<alias>_release(void *handle)` so native code can implement the corresponding cleanup
+when needed. Native code owns its lifetime decisions after transfer. Retaining a borrowed pointer,
+double-releasing a moved handle or ignoring the release callback is a native implementation error.
+
+All registered stdlib functions return `result_type<T, status_code>`, including every function in
+`@stdlib/concurrent`. Native payloads use the canonical result layout; no bridge function returns a
+bare status or payload.
 
 ## Current limits
 
 - The bridge generator supports `void`, boolean, integer, floating and bounded-string signatures.
   Arrays, views, structs, variants and generic applications are not bridge ABI types yet.
-- `src` is recorded for library organization; module loading is still driven by imports in the
-  assembled program.
-- No C header is parsed and no C struct is generated. The YAML contains build facts only.
-- Native calls use one C signature per exported function. `clone` passes a value copy; `reference`
-  passes a borrowed pointer. `move` is not a native parameter mode and a moved call argument to a
-  bridge function is rejected. Native code owns its lifetime decisions: retaining a borrowed
-  pointer after the call is unsafe and is a native implementation error.
-- No automatic release callback is generated for native-owned memory.
+- `bridge.api` is recorded as a module source and loaded through native imports.
+- No C header is parsed and no C struct is generated automatically; the YAML contains build
+  facts only.
 - The config parser accepts the flat structure above with two-space indentation. It does not
   support anchors, flow collections or arbitrary YAML expressions.
 
 See [Modules and limits](/docs/compiler/modules) for assembly boundaries.
-
-## Generated bridge declarations
-
-A bridge library lists Zlang sources under `libraries.<name>.src`. Functions declared without a body
-become one C prototype each. Data declarations needed to implement those prototypes are emitted in
-the same generated header inside a `#ifndef ZLANG_BRIDGE_SCAFFOLDING_DISABLED` block. The generated
-application C defines that macro before including the header, so the scaffolding exists only for
-the native implementer.
-
-```zlang
-struct NativePoint {
-    stack int32 x;
-}
-
-function make_point(clone int32 x): clone NativePoint;
-```
-
-The native source includes the generated header and implements `make_point`. `move` is accepted in
-both directions under a no-retention contract: the native side must not keep ownership after the
-call.

@@ -20,3 +20,4 @@ The compiler is a set of small stages. Each stage uses buffers owned by its call
 - [Modules and limits](/docs/compiler/modules)
 - [Emitted C](/docs/compiler/emitted-c)
 - [Diagnostics](/docs/compiler/diagnostics)
+- [Architecture decisions](/docs/compiler/architecture-decisions)

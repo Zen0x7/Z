@@ -1,6 +1,6 @@
 ---
 title: Command line
-description: zlang invocation forms, project setup and output files.
+description: zlang invocation forms, project setup, output paths and release bundles.
 navigation:
   title: Command line
 ---
@@ -10,26 +10,49 @@ navigation:
 `zlang` is the universal driver: it compiles sources and scaffolds projects.
 
 ```console
-zlang init .                              # scaffold a project in the current directory
-zlang input.zlang --emit-c                # write input.c
-zlang input.zlang                         # write input.c and build a native executable
-zlang input.zlang --emit-c --disable-comments # omit source comments from input.c
-zlang input.zlang --timing                # instrument registered stdlib calls
-zlang input.zlang --dump                  # enable bounded result dump storage
-zlang input.zlang --dump-lifetime          # print the static lifetime plan
-zlang input.zlang --dump-lifetime=json  # machine-readable lifetime plan
+zlang init .                                      # scaffold a self-contained project
+zlang input.zlang --emit-c                        # write input.c next to the source
+zlang input.zlang --emit-c --c-output build/app.c # choose the generated C path
+zlang input.zlang --output bin/app                # choose the executable path
+zlang input.zlang --disable-comments              # omit source comments from generated C
+zlang input.zlang --tto                           # run the trusted transformation pass
+zlang input.zlang --timing                        # instrument registered stdlib calls
+zlang input.zlang --dump                          # enable bounded result dump storage
+zlang input.zlang --dump-lifetime                 # print the static lifetime plan
+zlang input.zlang --dump-lifetime=json            # machine-readable lifetime plan
 ```
 
-`init` creates `app/app.zlang`, `zlang.yaml`, `native/zlang/runtime.h`, `native/app/bootstrap.h`,
-`native/app/bootstrap.c`, and ignore files for `bin/` and `build/`. The bootstrap hooks are the
-replacement point for a custom allocator. The driver is `zlang` and new projects use the `.zlang` extension.
+`--c-output` and `--output` override `compiler.c_output` and `compiler.executable_output` in
+`zlang.yaml`. Relative paths resolve from the project root. Parent directories are created
+automatically.
 
-With `--emit-c`, `zlang` stops after the C emitter. Without it, the driver calls `$ZLANG_CC`, or `cc` on POSIX and `cl` on Windows.
+`init` creates `app/app.zlang`, `bootstrap/bootstrap.h`, `bootstrap/bootstrap.c`, `CMakeLists.txt`,
+`zlang.yaml`, the embedded runtime under `build/include/zlang`, and ignore files for `bin/` and
+`build/`. `bootstrap/` is outside `app/` and carries the replaceable allocator hooks. The runtime
+is copied into the project, so a generated project does not download headers.
 
-`--timing` defines `ZLANG_STD_RESULT_TIMING` and instruments registered standard library calls.
-Without it, `time()` returns `0` and no clock read is emitted. `--dump` defines
-`ZLANG_STD_RESULT_DUMP` and adds bounded storage for `dump()`. Without it, `dump()` returns the
-empty view. The flags are independent and can be combined.
+Without explicit output paths, an unconfigured source writes `<stem>.c` and the native executable
+next to the source. With `--emit-c`, the driver stops after C generation. Otherwise it calls
+`$ZLANG_CC`, or `cc` on POSIX and `cl` on Windows. The driver searches, in order, the project's
+`build/include`, `ZLANG_INCLUDE_DIR`, and the include directory relative to an installed driver.
+
+`--timing` defines `ZLANG_STD_RESULT_TIMING`; without it, `time()` returns `0` and emits no clock
+read. `--dump` defines `ZLANG_STD_RESULT_DUMP`; without it, `dump()` returns the empty view. The
+flags are independent and can be combined.
+
+## Release bundles
+
+`scripts/package_release.sh` creates a versioned bundle with the driver, public headers,
+`install.sh`, `starter.tar.gz` and a short README. From an extracted bundle:
+
+```console
+./install.sh --prefix /path/to/prefix
+export PATH="/path/to/prefix/bin:$PATH"
+zlang init hello
+```
+
+`install.sh` writes `bin/zlang`, `include/zlang` and `share/zlang/starter.tar.gz` under the prefix.
+Tag pushes produce these assets through the release workflow.
 
 ## Diagnostics
 
@@ -39,9 +62,11 @@ Errors use one form:
 main.zlang:3:9: error[ZLANG3001]: unbounded array 'values' requires an explicit capacity.
 ```
 
-The file, line and column point to the source construct. The code is stable and can be matched by scripts.
+The file, line and column point to the source construct. The code is stable and can be matched by
+scripts. See the [diagnostic table](/docs/specification/diagnostics) for the complete code list.
 
 ## See also
 
-- [Emit C](/docs/compiler/emitted-c)
+- [Start a project](/docs/quick-start/project)
+- [Emitted C](/docs/compiler/emitted-c)
 - [Diagnostics](/docs/compiler/diagnostics)

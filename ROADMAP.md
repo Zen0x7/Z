@@ -183,7 +183,7 @@ removed after their decisions landed or were superseded by the site specificatio
 
 ## 0.43 bridge, concurrency and owning slots
 
-- Quoted `from` clauses and the `libraries` bridge in `zlang.yaml`; no `extern` or `bridge` keyword. — delivered.
+- Native bridge configuration under `modules.<name>.bridge`; no `extern` or `bridge` keyword. — delivered.
 - `thread_local` storage replaces `concurrent`; heap in thread-local storage is rejected. — delivered.
 - C11 baseline with `atomic_int32`, `atomic_uint32`, `atomic_int64`, `atomic_uint64`,
   explicit memory orders and `synchronized(mutex)`. — delivered.
@@ -210,4 +210,18 @@ removed after their decisions landed or were superseded by the site specificatio
 
 - CFG ownership analysis, stable owner IDs, interprocedural summaries and lifetime JSON. — delivered.
 - Storage-shape specialization bodies derived from call sites. — delivered.
-- Explicit `spawn`/`join`, `executor`, `strand`, `submit`, `after` and `timer`. — delivered.
+- Explicit `spawn`/`join`, `executor`, `strand`, `post`, `after` and timer handles. — delivered.
+- Concurrency names imported from `@stdlib/concurrent`; every registered stdlib function returns
+  `result_type<T, status_code>`. — delivered.
+
+## 0.48–0.49 product and formal closure
+
+- `unique`, `shared` and `weak` heap ownership; recursive functions; native move callbacks. — delivered.
+- `modules:` and `compiler:` configuration; no `libraries:` compatibility alias. — delivered.
+- Starter with `app/`, `mathutil/bridge/`, `bootstrap/`, generated `build/` and `bin/`, plus CMake
+  IDE support. — delivered.
+- `install.sh`, versioned release bundle and GitHub release assets. — delivered.
+- Negative corpus with stable code, message, line and column. — delivered.
+- Weak dangling, arbitrary shared cycles, executor/strand domains, CFG lock graph and dominating
+  common release points. — delivered.
+- Formal lifecycle JSON schema and architecture decisions. — delivered.

@@ -11,3 +11,5 @@ compile_commands.json
 /install/
 
 /site/public/compiler/sysroot.tar
+
+/dist/

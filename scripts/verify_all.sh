@@ -166,6 +166,23 @@ cmake -Wdev --warn-uninitialized -S "${root}/tests/consumer" -B "${verify_root}/
 cmake --build "${verify_root}/consumer" --parallel "${jobs}"
 "${verify_root}/consumer/zlang_consumer"
 
+step 'release bundle and installer'
+release_build="${verify_root}/release-bundle-build"
+release_bundle="${verify_root}/release-bundle"
+release_install="${verify_root}/release-install"
+ZLANG_PACKAGE_BUILD="${release_build}" ZLANG_PACKAGE_OUTPUT="${release_bundle}" \
+    "${root}/scripts/package_release.sh"
+"${release_bundle}/install.sh" --prefix "${release_install}"
+release_starter="${verify_root}/release-starter"
+rm -rf "${release_starter}"
+mkdir -p "${release_starter}"
+tar -xzf "${release_install}/share/zlang/starter.tar.gz" -C "${release_starter}"
+(
+    cd "${release_starter}/starter"
+    PATH="${release_install}/bin:${PATH}" ZLANG_CC="${CMAKE_C_COMPILER:-clang}" zlang app/app.zlang
+    ./bin/app >/dev/null
+)
+
 step 'libFuzzer smoke'
 configure_and_build "${verify_root}/fuzz" \
     -DCMAKE_BUILD_TYPE=Debug \

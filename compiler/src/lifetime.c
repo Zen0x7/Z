@@ -332,47 +332,6 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
         zlang_lifetime_mark_transfers(program, plan, mask, _statement_k->expression_, 0U);
         zlang_lifetime_mark_transfers(program, plan, mask, _statement_k->update_expression_, 0U);
     }
-    for (size_t _index = function->body_start_;
-         _index < _end_k && _index < program->statement_count_; ++_index) {
-        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        if (_statement_k->kind_ != zlang_statement_return_) {
-            continue;
-        }
-        const char *const _moved_k =
-            _statement_k->is_move_expression_
-                ? zlang_lifetime_identifier(program, _statement_k->expression_)
-                : NULL;
-        for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
-            if (plan->owners_[_owner].mask_ != mask ||
-                plan->owners_[_owner].function_ != function ||
-                plan->owners_[_owner].declaration_index_ > _index ||
-                _index < plan->owners_[_owner].scope_start_ ||
-                _index >= plan->owners_[_owner].scope_end_) {
-                continue;
-            }
-            if (_moved_k != NULL && strcmp(plan->owners_[_owner].name_, _moved_k) == 0) {
-                continue;
-            }
-            if (!zlang_lifetime_add_release(plan, _statement_k, _owner, false, mask)) {
-                return false;
-            }
-        }
-    }
-    const bool _ends_with_return_k =
-        function->body_count_ > 0U && _end_k - 1U < program->statement_count_ &&
-        program->statements_[_end_k - 1U].kind_ == zlang_statement_return_;
-    if (!_ends_with_return_k) {
-        for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
-            if (plan->owners_[_owner].mask_ != mask ||
-                plan->owners_[_owner].function_ != function ||
-                plan->owners_[_owner].scope_end_ != _end_k) {
-                continue;
-            }
-            if (!zlang_lifetime_add_release(plan, function, _owner, true, mask)) {
-                return false;
-            }
-        }
-    }
     return true;
 }
 

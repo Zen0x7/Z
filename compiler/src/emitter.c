@@ -6613,7 +6613,12 @@ static bool zlang_emit_body(const zlang_program_t *program, size_t start, size_t
                               "body statement") ||
             !zlang_emit_move_source_nulls(program, _statement_k->expression_, emitter, depth) ||
             !zlang_emit_move_source_nulls(program, _statement_k->update_expression_, emitter,
-                                          depth)) {
+                                          depth) ||
+            ((_statement_k->kind_ != zlang_statement_return_ &&
+              _statement_k->kind_ != zlang_statement_jump_ &&
+              _statement_k->kind_ != zlang_statement_break_ &&
+              _statement_k->kind_ != zlang_statement_continue_) &&
+             !zlang_emit_lifetime_releases(emitter, _statement_k, false, depth))) {
             _result_k = false;
             break;
         }
@@ -7825,6 +7830,9 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         return zlang_append_text(emitter, ";\n");
     }
     case zlang_statement_break_:
+        if (!zlang_emit_lifetime_releases(emitter, statement, false, depth)) {
+            return false;
+        }
         if (statement->name_ != NULL) {
             char _label_k[ZLANG_EMITTED_NAME_CAPACITY];
             if (!zlang_lower_name(statement->name_, _label_k, sizeof(_label_k)) ||
@@ -7836,6 +7844,9 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         }
         return zlang_append_text(emitter, "break;\n");
     case zlang_statement_continue_:
+        if (!zlang_emit_lifetime_releases(emitter, statement, false, depth)) {
+            return false;
+        }
         if (statement->name_ != NULL) {
             char _label_k[ZLANG_EMITTED_NAME_CAPACITY];
             if (!zlang_lower_name(statement->name_, _label_k, sizeof(_label_k)) ||
@@ -7894,6 +7905,9 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         return true;
     }
     case zlang_statement_jump_: {
+        if (!zlang_emit_lifetime_releases(emitter, statement, false, depth)) {
+            return false;
+        }
         char _label_k[ZLANG_EMITTED_NAME_CAPACITY];
         if (!zlang_lower_name(statement->name_, _label_k, sizeof(_label_k)) ||
             !zlang_append_text(emitter, "goto zlang_label_") ||

@@ -100,3 +100,8 @@ Summaries are computed per specialization and propagated transitively through th
 function that calls itself must be annotated with `recursive`; otherwise `ZLANG3022` is emitted.
 Shared owners use an atomic control block: copying a shared handle emits `zlang_shared_retain` and
 each release decrements the count. A direct shared cycle is rejected with `ZLANG3020`.
+
+The CFG pass is now the sole author of release actions. It places a release at each reachable exit,
+at nested scope ends, and at a shared post-dominating exit when several exits need the same owner.
+The emitter only reads that plan. Release actions carry stable block and value IDs so the lifecycle
+explorer can reproduce the proof.

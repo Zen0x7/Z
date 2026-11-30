@@ -11,6 +11,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 #define ZLANG_TEST_CASE(name) static void name(zlang_test_context_t *const context);
@@ -3436,6 +3437,32 @@ static void rejects_unannotated_recursion(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_RECURSIVE_REQUIRED));
+}
+
+static void exports_cfg_identity_in_lifetime_json(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    unique heap int32 value = 7;\n"
+                                  "    return value;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    FILE *const _stream_k = tmpfile();
+    ZLANG_CHECK(context, _stream_k != NULL);
+    if (_stream_k == NULL) {
+        return;
+    }
+    zlang_lifetime_dump_json(&_session.lifetime_, _stream_k);
+    (void)fflush(_stream_k);
+    (void)rewind(_stream_k);
+    char _json_k[4096];
+    const size_t _length_k = fread(_json_k, 1U, sizeof(_json_k) - 1U, _stream_k);
+    _json_k[_length_k] = '\0';
+    (void)fclose(_stream_k);
+    ZLANG_CHECK(context, strstr(_json_k, "\"block\": 2") != NULL);
+    ZLANG_CHECK(context, strstr(_json_k, "\"value\": 1") != NULL);
+    ZLANG_CHECK(context, strstr(_json_k, "postdominators") != NULL);
+    ZLANG_CHECK(context, strstr(_json_k, "specializations") != NULL);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

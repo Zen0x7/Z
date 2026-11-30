@@ -298,9 +298,7 @@ ZLANG_STATIC_INLINE void zlang_sync_cond_broadcast(zlang_sync_cond_t *cond) {
 ZLANG_STATIC_INLINE void zlang_sync_cond_destroy(zlang_sync_cond_t *cond) {
     (void)pthread_cond_destroy(cond);
 }
-ZLANG_STATIC_INLINE uint64_t zlang_sync_now_ms(void) {
-    return (uint64_t)clock() * 1000U / (uint64_t)CLOCKS_PER_SEC;
-}
+ZLANG_STATIC_INLINE uint64_t zlang_sync_now_ms(void) { return (uint64_t)time(NULL) * 1000U; }
 #endif
 
 typedef struct zlang_executor_job_t {

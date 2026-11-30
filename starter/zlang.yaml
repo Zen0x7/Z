@@ -1,0 +1,19 @@
+# Zlang project configuration.
+compiler:
+  max_specializations: 512
+
+libraries:
+  app:
+    base_path: "./app"
+  mathutil:
+    base_path: "./app"
+    bridge:
+      header: "./native/mathutil.h"
+      output: "./native/mathutil_bridge.c"
+    src:
+      - "mathutil_api.zlang"
+    include_dirs:
+      - "."
+      - "./native"
+    sources:
+      - "./native/mathutil.c"

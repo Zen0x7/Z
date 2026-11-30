@@ -1,0 +1,53 @@
+import { write } from "@std/io";
+import { factorial } from "./math";
+import { scale_value } from "@native/mathutil";
+
+function report(clone uint32 value) {
+    write("task ");
+    write(value);
+    write("\n");
+    return;
+}
+
+function drive(clone executor e): clone int32 {
+    e.run();
+    return 0;
+}
+
+function finish(clone executor e, clone uint32 value) {
+    e.stop();
+    return;
+}
+
+function heap_demo(): clone int32 {
+    unique heap int32 owned = 10;
+    shared heap int32 common = 20;
+    return owned + common;
+}
+
+function main(): clone int32 {
+    stack uint32 count = 5U;
+    write("factorial(5) = ");
+    write(factorial(count));
+    write("\n");
+
+    stack int32 scaled = scale_value(7, 6);
+    write("scale_value(7, 6) = ");
+    write(scaled);
+    write("\n");
+
+    write("heap_demo() = ");
+    write(heap_demo());
+    write("\n");
+
+    stack executor engine = executor();
+    stack strand ordered = make_strand(engine);
+    post(engine, report, 1U);
+    post(ordered, report, 2U);
+    post(ordered, report, 3U);
+    after(engine, 5U, finish, engine, 0U);
+
+    stack thread driver = spawn drive(engine);
+    join driver;
+    return 0;
+}

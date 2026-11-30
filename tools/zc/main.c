@@ -276,6 +276,7 @@ static bool zlang_cli_add_native_flags(char *command, size_t capacity, size_t *l
         for (size_t _include = 0U; _include < _entry_k->include_dir_count_; ++_include) {
             if (!zlang_modules_native_include_dir(modules, _entry_k, _include, _path_k,
                                                   sizeof(_path_k)) ||
+                (_path_k[0] == '\0' && snprintf(_path_k, sizeof(_path_k), ".") < 0) ||
                 !zlang_cli_add_unique(_seen_includes, &_include_count_k, _path_k) ||
                 !zlang_cli_quote(_path_k, _quoted_k, sizeof(_quoted_k)) ||
                 !zlang_cli_append(command, capacity, length, msvc ? " /I " : " -I ") ||

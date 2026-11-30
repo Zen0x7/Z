@@ -1,0 +1,4 @@
+app/app.c
+app/app
+native/mathutil.h
+native/mathutil_bridge.c

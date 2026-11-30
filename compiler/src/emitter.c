@@ -725,6 +725,11 @@ void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t l
     }
 }
 
+static bool zlang_is_handle_type_name(const char *name) {
+    return name != NULL && (strcmp(name, "executor") == 0 || strcmp(name, "strand") == 0 ||
+                            strcmp(name, "work_guard") == 0 || strcmp(name, "timer") == 0);
+}
+
 static bool zlang_emit_lifetime_releases(zlang_emitter_t *emitter,
                                          const zlang_ast_statement_t *statement,
                                          bool is_fallthrough, uint32_t depth) {
@@ -8451,7 +8456,9 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                     _parameter_type_k =
                         zlang_generated_type(program, emitter, _parameter_type_name_k);
                 }
-                const bool _parameter_pointer_k = _parameter_k->is_reference_ || _moved_param_k;
+                const bool _parameter_pointer_k =
+                    (_parameter_k->is_reference_ || _moved_param_k) &&
+                    !zlang_is_handle_type_name(_parameter_type_name_k);
                 if (_parameter_type_k == NULL ||
                     (_index > 0U && !zlang_append_text(emitter, ", ")) ||
                     (_parameter_k->is_const_ && !zlang_append_text(emitter, "const ")) ||
@@ -10209,7 +10216,8 @@ static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_
         }
         const bool _moved_param_k =
             _index < 32U && (entry->move_mask_ & ((uint32_t)1U << (uint32_t)_index)) != 0U;
-        const bool _parameter_pointer_k = _parameter_k->is_reference_ || _moved_param_k;
+        const bool _parameter_pointer_k = (_parameter_k->is_reference_ || _moved_param_k) &&
+                                          !zlang_is_handle_type_name(_parameter_type_name_k);
         if (_parameter_type_k == NULL || (_index > 0U && !zlang_append_text(emitter, ", ")) ||
             (_parameter_k->is_const_ && !zlang_append_text(emitter, "const ")) ||
             !zlang_append_text(emitter, _parameter_type_k) ||

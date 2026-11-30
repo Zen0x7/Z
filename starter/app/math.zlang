@@ -1,0 +1,6 @@
+recursive function factorial(clone uint32 value): clone uint32 {
+    if (value == 0U) {
+        return 1U;
+    }
+    return value * factorial(value - 1U);
+}

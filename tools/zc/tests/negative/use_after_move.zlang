@@ -1,0 +1,5 @@
+function bad(): clone int32 {
+    unique heap int32 value = 7;
+    unique heap int32 other = move value;
+    return value;
+}

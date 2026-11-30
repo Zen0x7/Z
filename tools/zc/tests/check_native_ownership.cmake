@@ -1,0 +1,28 @@
+if(NOT ZLANG_COMPILE OR NOT SOURCE_DIR OR NOT EXPECTED OR NOT WORK_DIR OR NOT C_COMPILER)
+    message(FATAL_ERROR "check_native_ownership.cmake requires ZLANG_COMPILE, SOURCE_DIR, EXPECTED, WORK_DIR and C_COMPILER")
+endif()
+file(MAKE_DIRECTORY "${WORK_DIR}")
+file(COPY "${SOURCE_DIR}/" DESTINATION "${WORK_DIR}")
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" main.zlang
+    WORKING_DIRECTORY "${WORK_DIR}"
+    RESULT_VARIABLE compile_result OUTPUT_VARIABLE compile_output ERROR_VARIABLE compile_error)
+if(NOT compile_result EQUAL 0)
+    message(FATAL_ERROR "compile failed: ${compile_error}${compile_output}")
+endif()
+execute_process(COMMAND "${WORK_DIR}/main${EXECUTABLE_SUFFIX}" WORKING_DIRECTORY "${WORK_DIR}"
+                RESULT_VARIABLE run_result OUTPUT_VARIABLE actual ERROR_VARIABLE run_error)
+if(NOT run_result EQUAL 0)
+    message(FATAL_ERROR "run failed: ${run_error}")
+endif()
+file(READ "${EXPECTED}" expected)
+string(STRIP "${expected}" expected)
+string(STRIP "${actual}" actual)
+if(NOT actual STREQUAL expected)
+    message(FATAL_ERROR "native ownership output mismatch: '${actual}'")
+endif()
+file(READ "${WORK_DIR}/main.c" generated)
+string(FIND "${generated}" "zlang_heap_release(app_local_value)" release_position)
+if(NOT release_position EQUAL -1)
+    message(FATAL_ERROR "compiler released a value moved into native code")
+endif()

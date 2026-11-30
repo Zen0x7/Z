@@ -115,3 +115,7 @@ order (`ZLANG3018`), so the same analysis covers ownership, domains and locking.
 to shared cycles, so it can break `A -> B -> A` ownership graphs. Native ownership transfer uses a
 generated `<native>_release(void *handle)` callback: `move` gives ownership to the native side and
 `reference` remains a call-scoped borrow.
+
+The ownership solver now lives behind the public `zlang/compiler/cfg.h` API. It provides CFG
+construction, reachability, post-dominators and bitset algebra so the dataflow properties can be
+tested independently from Zlang programs.

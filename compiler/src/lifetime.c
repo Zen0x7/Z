@@ -62,6 +62,7 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     plan->owners_[plan->owner_count_].transferred_ = false;
     plan->owners_[plan->owner_count_].is_element_heap_ = false;
     plan->owners_[plan->owner_count_].is_shared_ = false;
+    plan->owners_[plan->owner_count_].native_transferred_ = false;
     ++plan->owner_count_;
     return true;
 }
@@ -504,6 +505,19 @@ bool zlang_lifetime_release_is_shared(const zlang_lifetime_plan_t *plan,
     return plan->owners_[_release_k->owner_index_].is_shared_;
 }
 
+bool zlang_lifetime_specialization_key_text(const zlang_lifetime_specialization_key_t *key,
+                                            char *output, size_t capacity) {
+    if (key == NULL || output == NULL || capacity < 128U) {
+        return false;
+    }
+    const int _written_k =
+        snprintf(output, capacity, "%s|%u|%s|%u|%u|%u|%u,%u|%u",
+                 key->function_ != NULL ? key->function_ : "", key->mask_,
+                 key->type_ != NULL ? key->type_ : "", key->outer_storage_, key->element_storage_,
+                 key->rank_, key->extents_[0U], key->extents_[1U], key->result_category_);
+    return _written_k >= 0 && (size_t)_written_k < capacity;
+}
+
 void zlang_lifetime_dump(const zlang_lifetime_plan_t *plan, FILE *stream) {
     if (plan == NULL || stream == NULL) {
         return;
@@ -544,7 +558,7 @@ void zlang_lifetime_dump_json(const zlang_lifetime_plan_t *plan, FILE *stream) {
         (void)fprintf(stream,
                       "    {\"id\": %u, \"name\": \"%s\", \"field\": \"%s\", \"function\": \"%s\", "
                       "\"scope\": [%zu, %zu], \"mask\": %u, \"transferred\": %d, "
-                      "\"element_heap\": %d, \"domain\": %d}%s\n",
+                      "\"element_heap\": %d, \"domain\": %d, \"native\": %d}%s\n",
                       _owner_k->id_, _owner_k->name_,
                       _owner_k->field_name_ != NULL ? _owner_k->field_name_ : "",
                       _owner_k->function_ != NULL && _owner_k->function_->name_ != NULL
@@ -552,7 +566,8 @@ void zlang_lifetime_dump_json(const zlang_lifetime_plan_t *plan, FILE *stream) {
                           : "",
                       _owner_k->scope_start_, _owner_k->scope_end_, _owner_k->mask_,
                       (int)_owner_k->transferred_, (int)_owner_k->is_element_heap_,
-                      (int)_owner_k->domain_, _index + 1U < plan->owner_count_ ? "," : "");
+                      (int)_owner_k->domain_, (int)_owner_k->native_transferred_,
+                      _index + 1U < plan->owner_count_ ? "," : "");
     }
     (void)fprintf(stream, "  ], \"releases\": [\n");
     for (size_t _index = 0U; _index < plan->release_count_; ++_index) {
@@ -583,14 +598,18 @@ void zlang_lifetime_dump_json(const zlang_lifetime_plan_t *plan, FILE *stream) {
     for (size_t _index = 0U; _index < plan->specialization_key_count_; ++_index) {
         const zlang_lifetime_specialization_key_t *const _key_k =
             &plan->specialization_keys_[_index];
+        char _key_text_k[512];
+        const bool _key_ok_k =
+            zlang_lifetime_specialization_key_text(_key_k, _key_text_k, sizeof(_key_text_k));
         (void)fprintf(stream,
                       "    {\"function\": \"%s\", \"mask\": %u, \"type\": \"%s\", "
                       "\"outer\": %u, \"element\": %u, \"rank\": %u, \"category\": %u, "
-                      "\"line\": %u}%s\n",
+                      "\"line\": %u, \"key\": \"%s\"}%s\n",
                       _key_k->function_ != NULL ? _key_k->function_ : "", _key_k->mask_,
                       _key_k->type_ != NULL ? _key_k->type_ : "", _key_k->outer_storage_,
                       _key_k->element_storage_, _key_k->rank_, _key_k->result_category_,
-                      _key_k->line_, _index + 1U < plan->specialization_key_count_ ? "," : "");
+                      _key_k->line_, _key_ok_k ? _key_text_k : "",
+                      _index + 1U < plan->specialization_key_count_ ? "," : "");
     }
     (void)fprintf(stream,
                   "  ], \"cfg\": {\"nodes\": %zu, \"edges\": %zu, "

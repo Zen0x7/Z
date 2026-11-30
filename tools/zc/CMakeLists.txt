@@ -354,6 +354,14 @@ if(ZLANG_BUILD_TESTS)
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_compile_generated_c.cmake)
     set_tests_properties(zlang.cli.compiles_stateful_calls PROPERTIES LABELS module:cli)
 
+    add_test(NAME zlang.cli.negative_corpus
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/negative
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/negative_corpus
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_negative.cmake)
+    set_tests_properties(zlang.cli.negative_corpus PROPERTIES LABELS module:cli)
+
     add_test(NAME zlang.cli.specialization_limit
              COMMAND ${CMAKE_COMMAND}
                      -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
@@ -371,6 +379,17 @@ if(ZLANG_BUILD_TESTS)
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_starter.cmake)
     set_tests_properties(zlang.cli.starter PROPERTIES LABELS module:cli)
+
+    add_test(NAME zlang.cli.native_ownership
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/native_ownership_project
+                     -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/native_ownership_project/expected.txt
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/native_ownership_project
+                     -DC_COMPILER=${CMAKE_C_COMPILER}
+                     -DEXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_native_ownership.cmake)
+    set_tests_properties(zlang.cli.native_ownership PROPERTIES LABELS module:cli)
 
     add_test(NAME zlang.cli.native
              COMMAND ${CMAKE_COMMAND}

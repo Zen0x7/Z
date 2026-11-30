@@ -1,0 +1,2 @@
+zlang_add_test_module(ownership)
+target_link_libraries(zlang_ownership_tests PRIVATE zlang::compiler_core)

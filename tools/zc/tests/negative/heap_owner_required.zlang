@@ -1,0 +1,4 @@
+function main(): clone int32 {
+    heap int32 value = 7;
+    return value;
+}

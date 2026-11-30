@@ -1,0 +1,3 @@
+function loop(clone uint32 value): clone uint32 {
+    return loop(value);
+}

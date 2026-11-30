@@ -1,0 +1,5 @@
+function work() { return; }
+function main(): clone int32 {
+    stack thread worker = spawn work();
+    return 0;
+}

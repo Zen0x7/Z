@@ -1,0 +1,1 @@
+function take(clone int32 value): clone int32;

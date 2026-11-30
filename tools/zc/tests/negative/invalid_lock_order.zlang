@@ -1,0 +1,7 @@
+function main(): clone int32 {
+    static mutex first;
+    static mutex second;
+    synchronized(first) { synchronized(second) { } }
+    synchronized(second) { synchronized(first) { } }
+    return 0;
+}

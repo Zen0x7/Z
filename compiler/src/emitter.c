@@ -4484,8 +4484,19 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             const char *const _export_k = _call_function_k->export_name_ != NULL
                                               ? _call_function_k->export_name_
                                               : _call_function_k->name_;
-            if (!zlang_copy_name(_export_k, _call_name_k, sizeof(_call_name_k))) {
-                return false;
+            if (_call_mask_k == 0U) {
+                if (!zlang_copy_name(_export_k, _call_name_k, sizeof(_call_name_k))) {
+                    return false;
+                }
+            } else {
+                char _suffix_k[16];
+                const int _written_k =
+                    snprintf(_suffix_k, sizeof(_suffix_k), "%u", (unsigned int)_call_mask_k);
+                if (_written_k < 0 || (size_t)_written_k >= sizeof(_suffix_k) ||
+                    !zlang_assemble_name(_export_k, "_m", _suffix_k, _call_name_k,
+                                         sizeof(_call_name_k))) {
+                    return false;
+                }
             }
         } else {
             if (_call_entry_k == NULL || !zlang_copy_name(_call_entry_k->generated_name_,

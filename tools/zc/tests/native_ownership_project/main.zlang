@@ -1,0 +1,9 @@
+import { write } from "@std/io";
+import { take } from "@native/own";
+
+function main(): clone int32 {
+    unique heap int32 value = 7;
+    write(take(move value));
+    write("\n");
+    return 0;
+}

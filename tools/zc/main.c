@@ -693,6 +693,49 @@ static bool zlang_cli_bind_native_exports(const zlang_modules_t *modules,
     return true;
 }
 
+static bool zlang_cli_bridge_move_prototypes(const zlang_program_t *program,
+                                             const zlang_ast_statement_t *statement, char *output,
+                                             size_t capacity, size_t *length) {
+    if (statement->export_name_ == NULL || statement->parameter_count_ == 0U ||
+        statement->parameter_count_ > 8U) {
+        return true;
+    }
+    const char *const _return_k = zlang_cli_c_type(program, statement->type_name_);
+    if (_return_k == NULL) {
+        return false;
+    }
+    const uint32_t _variant_count_k = (uint32_t)1U << (uint32_t)statement->parameter_count_;
+    for (uint32_t _mask = 1U; _mask < _variant_count_k; ++_mask) {
+        char _suffix_k[16];
+        const int _written_k = snprintf(_suffix_k, sizeof(_suffix_k), "%u", (unsigned int)_mask);
+        if (_written_k < 0 || (size_t)_written_k >= sizeof(_suffix_k) ||
+            !zlang_cli_append(output, capacity, length, _return_k) ||
+            !zlang_cli_append(output, capacity, length, " ") ||
+            !zlang_cli_append(output, capacity, length, statement->export_name_) ||
+            !zlang_cli_append(output, capacity, length, "_m") ||
+            !zlang_cli_append(output, capacity, length, _suffix_k) ||
+            !zlang_cli_append(output, capacity, length, "(")) {
+            return false;
+        }
+        for (size_t _argument = 0U; _argument < statement->parameter_count_; ++_argument) {
+            const zlang_parameter_t *const _parameter_k =
+                &program->parameters_[statement->parameter_start_ + _argument];
+            const char *const _type_k = zlang_cli_c_type(program, _parameter_k->type_name_);
+            if (_type_k == NULL ||
+                (_argument > 0U && !zlang_cli_append(output, capacity, length, ", ")) ||
+                !zlang_cli_append(output, capacity, length, _type_k) ||
+                ((_mask & ((uint32_t)1U << (uint32_t)_argument)) != 0U &&
+                 !zlang_cli_append(output, capacity, length, " *"))) {
+                return false;
+            }
+        }
+        if (!zlang_cli_append(output, capacity, length, ");\n")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
                                     const zlang_program_t *program) {
     for (size_t _native = 0U; _native < zlang_modules_native_count(modules); ++_native) {
@@ -782,7 +825,9 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
             char _prototype_k[ZLANG_CLI_PATH_CAPACITY];
             if (!zlang_cli_bridge_prototype(program, _statement_k, _prototype_k,
                                             sizeof(_prototype_k)) ||
-                !zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, _prototype_k)) {
+                !zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, _prototype_k) ||
+                !zlang_cli_bridge_move_prototypes(program, _statement_k, _content_k,
+                                                  sizeof(_content_k), &_length_k)) {
                 return false;
             }
         }

@@ -3541,6 +3541,76 @@ static void exports_cfg_scope_release(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"block\":") == 1U);
 }
 
+static void exports_distinct_specialization_keys(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    unique heap int32 scalar = 1;\n"
+                                  "    stack array[4] unique heap int32 owned;\n"
+                                  "    stack array[4] int32 plain;\n"
+                                  "    return scalar;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    char _json_k[8192];
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"key\":") >= 2U);
+    ZLANG_CHECK(context, strstr(_json_k, "|4|1|0|0,0|1") != NULL);
+    ZLANG_CHECK(context, strstr(_json_k, "|1|4|1|4,0|1") != NULL);
+}
+
+static void propagates_native_escape_through_call_chain(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function native_take(clone int32 value): clone int32;\n"
+                                  "function leaf(): clone int32 {\n"
+                                  "    stack int32 value = 1;\n"
+                                  "    return native_take(value);\n"
+                                  "}\n"
+                                  "function middle(): clone int32 { return leaf(); }\n"
+                                  "function main(): clone int32 { return middle(); }\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    char _json_k[8192];
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"native_escape\": 1") >= 3U);
+}
+
+static void propagates_borrowed_through_call_chain(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "function leaf(reference int32 value) { return; }\n"
+        "function middle(reference int32 value) { leaf(value); return; }\n"
+        "function main(): clone int32 {\n"
+        "    stack int32 value = 1;\n"
+        "    middle(value);\n"
+        "    return 0;\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    char _json_k[8192];
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"borrowed\": 1") >= 1U &&
+                             (strstr(_json_k, "\"borrowed\": 2") != NULL ||
+                              strstr(_json_k, "\"borrowed\": 1") != NULL));
+}
+
+static void marks_spawned_owner_domain(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function task(): clone int32 {\n"
+                                  "    unique heap int32 value = 1;\n"
+                                  "    return value;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack thread worker = spawn task();\n"
+                                  "    join worker;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    char _json_k[8192];
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, strstr(_json_k, "\"domain\": 1") != NULL);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

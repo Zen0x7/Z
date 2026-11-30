@@ -1,0 +1,4 @@
+struct Node { shared heap Node next; }
+function main(): clone int32 {
+    return 0;
+}

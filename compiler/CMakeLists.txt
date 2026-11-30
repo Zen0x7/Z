@@ -1,4 +1,5 @@
 add_library(zlang_compiler_core STATIC
+    src/cfg.c
     src/diagnostics.c
     src/emitter.c
     src/generics.c

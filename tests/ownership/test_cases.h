@@ -1,0 +1,11 @@
+/* Single source of truth for the ownership solver tests. */
+
+ZLANG_TEST_CASE(bitset_union_is_commutative)
+ZLANG_TEST_CASE(bitset_union_is_associative)
+ZLANG_TEST_CASE(bitset_union_is_idempotent)
+ZLANG_TEST_CASE(bitset_intersect_is_commutative)
+ZLANG_TEST_CASE(cfg_reachability_handles_branch)
+ZLANG_TEST_CASE(cfg_reachability_terminates_on_cycle)
+ZLANG_TEST_CASE(cfg_postdominators_include_exit)
+ZLANG_TEST_CASE(cfg_postdominators_branch_merge)
+ZLANG_TEST_CASE(cfg_postdominators_cycle_terminates)

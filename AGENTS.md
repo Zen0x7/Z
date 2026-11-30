@@ -117,6 +117,10 @@ yarn dev      # http://localhost:3000
 yarn build    # static Nuxt build for Vercel
 ```
 
+The development server snapshots `site/public/` at startup, so restart `yarn dev` after changing
+`site/public/compiler/`. A stale server answers `/compiler/*` with the HTML fallback, and the
+playground reports the file and the fix instead of a bare network error.
+
 The browser toolchain is built from upstream LLVM, Emscripten and wasi-sdk:
 
 ```sh

@@ -23,6 +23,18 @@ useSeoMeta({
       <PlaygroundPanel />
     </div>
 
+    <div class="mx-auto mt-8 max-w-2xl space-y-2 text-sm leading-6 text-slate-600">
+      <p>
+        The first run downloads clang, lld, the compiler and the sysroot (about 110 MB) once; later
+        runs reuse them from memory. Nothing leaves the browser.
+      </p>
+      <p>
+        The playground targets single-threaded WebAssembly, so <code>spawn</code>, <code>join</code>
+        and <code>synchronized</code> blocks run against the no-thread stubs and produce no
+        concurrency.
+      </p>
+    </div>
+
     <p class="mx-auto mt-6 text-center text-xs text-slate-500">
       Toolchain artifacts are distributed with their upstream notices in
       <code>site/THIRD_PARTY_NOTICES.md</code>.

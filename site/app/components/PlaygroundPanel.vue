@@ -93,8 +93,9 @@ function download() {
               </div>
 
               <div v-else key="result">
-                <p v-if="error" class="mb-3 text-sm text-red-700">{{ error }}</p>
-                <p v-else-if="mode === 'c-only'" class="mb-3 text-sm text-slate-600">
+                <p v-if="error" class="mb-3 whitespace-pre-line text-sm text-red-700">{{ error }}</p>
+                <template v-else>
+                <p v-if="mode === 'c-only'" class="mb-3 text-sm text-slate-600">
                   This snippet has no <code>main</code> function, so there is nothing to run.
                   The compiler emitted a library translation unit instead; read it in
                   <strong>Generated C</strong>.
@@ -139,6 +140,7 @@ function download() {
                     role="tabpanel"
                   >{{ activeTab === 'c' ? cSource : activeTab === 'output' ? output || 'Program finished without output.' : log.join('\n') }}</pre>
                 </Transition>
+                </template>
               </div>
             </Transition>
           </div>

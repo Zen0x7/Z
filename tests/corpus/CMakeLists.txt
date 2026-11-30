@@ -90,3 +90,12 @@ if(ZLANG_NODE_EXECUTABLE)
 else()
     message(STATUS "zlang corpus: node not found, the wasm differential check is skipped")
 endif()
+
+add_test(NAME zlang.corpus.check_matches_emit
+         COMMAND "${CMAKE_COMMAND}"
+                 -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                 -DSOURCE_ROOT=${CMAKE_SOURCE_DIR}
+                 -DMANIFEST=${_manifest}
+                 -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/check_matches_emit
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/check_check_matches_emit.cmake")
+set_tests_properties(zlang.corpus.check_matches_emit PROPERTIES LABELS "module:corpus")

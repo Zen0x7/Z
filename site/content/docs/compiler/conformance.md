@@ -50,6 +50,7 @@ Each entry is one CTest case (`zlang.corpus.*`). Besides the expected outcome, t
 | `zlang.corpus.compiles_c` | every emitted translation unit builds with `-std=c11 -Wall -Wextra -Werror` |
 | `zlang.corpus.certificates` | every certificate verifies, and a tampered copy is rejected |
 | `zlang.corpus.wasm_differential` | the native driver and `site/public/compiler/zc.wasm` emit identical C |
+| `zlang.corpus.check_matches_emit` | `zlang check` accepts and rejects exactly what `--emit-c` does |
 
 The differential test is the artifact-freshness guard: when the compiler core changes, the browser
 build must be rebuilt with `tools/wasm/build-zc-wasm.sh`, or the test fails. It needs `node`; without

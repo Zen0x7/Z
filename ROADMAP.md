@@ -264,4 +264,6 @@ No language surface changed; the release is the gate that keeps 0.50 honest.
 - Certificates: every accepted unit verifies, and a tampered copy is rejected. — delivered.
 - Differential check: the native driver and `zc.wasm` emit identical C for 155 entries; the
   concurrent-import divergence is listed and counted. — delivered.
+- `zlang check` and `--emit-c` agree on every entry: 256 programs accepted or rejected alike. —
+  delivered.
 - Documentation examples are compiled by `zlang.cli.doc_examples` before the corpus runs. — delivered.

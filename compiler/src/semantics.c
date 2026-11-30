@@ -3427,6 +3427,33 @@ static void zlang_report_unused_capacities(zlang_semantic_context_t *context) {
     }
 }
 
+static bool zlang_is_concurrent_import(const zlang_ast_statement_t *statement) {
+    return statement != NULL && statement->type_name_ != NULL &&
+           strcmp(statement->type_name_, "@stdlib/concurrent") == 0;
+}
+
+static const char *zlang_concurrent_return_type(const char *name) {
+    if (name == NULL) {
+        return NULL;
+    }
+    if (strcmp(name, "thread") == 0) {
+        return "thread";
+    }
+    if (strcmp(name, "executor") == 0) {
+        return "executor";
+    }
+    if (strcmp(name, "strand") == 0 || strcmp(name, "make_strand") == 0) {
+        return "strand";
+    }
+    if (strcmp(name, "work_guard") == 0) {
+        return "work_guard";
+    }
+    if (strcmp(name, "timer") == 0) {
+        return "timer";
+    }
+    return "void";
+}
+
 static bool zlang_register_imports(const zlang_program_t *program,
                                    zlang_semantic_context_t *context) {
     for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
@@ -3438,11 +3465,20 @@ static bool zlang_register_imports(const zlang_program_t *program,
             return zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _statement_k,
                                 "imports are only valid at file scope");
         }
-        const zlang_std_function_t *const _function_k = zlang_std_find(
-            zlang_semantic_std_domain(_statement_k->type_name_), _statement_k->name_);
-        if (_function_k == NULL) {
+        const bool _concurrent_k = zlang_is_concurrent_import(_statement_k);
+        const char *_return_type_k =
+            _concurrent_k ? zlang_concurrent_return_type(_statement_k->name_) : NULL;
+        const zlang_std_function_t *const _function_k =
+            _concurrent_k ? NULL
+                          : zlang_std_find(zlang_semantic_std_domain(_statement_k->type_name_),
+                                           _statement_k->name_);
+        if (!_concurrent_k && _function_k == NULL) {
             return zlang_report(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, _statement_k,
                                 "standard function is not in the registry");
+        }
+        if (_concurrent_k && _return_type_k == NULL) {
+            return zlang_report(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, _statement_k,
+                                "unknown concurrent import");
         }
         const zlang_symbol_t *const _symbol_k =
             zlang_find_mutable_symbol(context, _statement_k->name_);
@@ -3462,7 +3498,7 @@ static bool zlang_register_imports(const zlang_program_t *program,
         zlang_symbol_t *const _entry_k = &context->symbols_[context->symbol_count_++];
         memset(_entry_k, 0, sizeof(*_entry_k));
         _entry_k->name_ = _statement_k->name_;
-        _entry_k->type_name_ = _function_k->return_type_;
+        _entry_k->type_name_ = _concurrent_k ? _return_type_k : _function_k->return_type_;
         _entry_k->declaration_ = _statement_k;
         _entry_k->scope_depth_ = context->scope_depth_;
         _entry_k->is_function_ = true;

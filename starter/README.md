@@ -6,7 +6,7 @@ A small Zlang project built with the current compiler. It demonstrates:
 - a native bridge declared in `app/mathutil_api.zlang` and implemented in `native/mathutil.c`;
 - `compiler.max_specializations` in `zlang.yaml`;
 - `unique heap`, `shared heap` and `recursive function`;
-- explicit execution with `executor`, `make_strand`, `post`, `after`, `spawn` and `join`.
+- explicit execution imported from `@stdlib/concurrent`.
 
 Build from the repository root, then from this directory:
 

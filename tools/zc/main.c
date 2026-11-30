@@ -268,6 +268,32 @@ static bool zlang_cli_add_native_flags(char *command, size_t capacity, size_t *l
     memset(_seen_sources, 0, sizeof(_seen_sources));
     memset(_seen_libraries, 0, sizeof(_seen_libraries));
     memset(_seen_flags, 0, sizeof(_seen_flags));
+    for (size_t _include = 0U; _include < modules->include_dir_count_; ++_include) {
+        if (!zlang_modules_compiler_include_dir(modules, _include, _path_k, sizeof(_path_k)) ||
+            (_path_k[0] == '\0' && snprintf(_path_k, sizeof(_path_k), ".") < 0) ||
+            !zlang_cli_add_unique(_seen_includes, &_include_count_k, _path_k) ||
+            !zlang_cli_quote(_path_k, _quoted_k, sizeof(_quoted_k)) ||
+            !zlang_cli_append(command, capacity, length, msvc ? " /I " : " -I ") ||
+            !zlang_cli_append(command, capacity, length, _quoted_k)) {
+            return false;
+        }
+    }
+    for (size_t _library = 0U; _library < modules->library_count_; ++_library) {
+        if (!zlang_modules_compiler_library(modules, _library, _path_k, sizeof(_path_k)) ||
+            !zlang_cli_add_unique(_seen_libraries, &_library_count_k, _path_k) ||
+            !zlang_cli_append(command, capacity, length, msvc ? " " : " -l") ||
+            !zlang_cli_append(command, capacity, length, _path_k)) {
+            return false;
+        }
+    }
+    for (size_t _flag = 0U; _flag < modules->link_flag_count_; ++_flag) {
+        if (!zlang_modules_compiler_link_flag(modules, _flag, _path_k, sizeof(_path_k)) ||
+            !zlang_cli_add_unique(_seen_flags, &_flag_count_k, _path_k) ||
+            !zlang_cli_append(command, capacity, length, " ") ||
+            !zlang_cli_append(command, capacity, length, _path_k)) {
+            return false;
+        }
+    }
     for (size_t _native = 0U; _native < zlang_modules_native_count(modules); ++_native) {
         const zlang_native_t *const _entry_k = zlang_modules_native_at(modules, _native);
         if (_entry_k == NULL || !_entry_k->used_) {
@@ -849,8 +875,13 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
             break;
         }
         if (!zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, "#endif\n") ||
-            !zlang_cli_overwrite_file(_header_k, _content_k) ||
-            !zlang_cli_overwrite_file(_output_k, _source_k)) {
+            !zlang_cli_overwrite_file(_header_k, _content_k)) {
+            return false;
+        }
+        FILE *const _existing_k = fopen(_output_k, "rb");
+        if (_existing_k != NULL) {
+            (void)fclose(_existing_k);
+        } else if (!zlang_cli_overwrite_file(_output_k, _source_k)) {
             return false;
         }
     }
@@ -889,7 +920,7 @@ static bool zlang_cli_init(const char *root) {
         "    free(pointer);\n"
         "}\n";
     static const char yaml_k[] = "# Zlang project configuration.\n"
-                                 "libraries:\n  app:\n    base_path: \"./app\"\n";
+                                 "modules:\n  app:\n    base_path: \"./app\"\n";
     static const char ignore_k[] = "*\n!.gitignore\n";
 
     char _path_k[ZLANG_CLI_PATH_CAPACITY];

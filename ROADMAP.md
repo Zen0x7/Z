@@ -1,6 +1,6 @@
 # Zlang roadmap
 
-Current version: **0.48**
+Current version: **0.49**
 
 This file is a compact record of delivered language levels, locked decisions and remaining work. The
 published specification at <https://z.iantorres.cl/docs/specification> is normative. Detailed design

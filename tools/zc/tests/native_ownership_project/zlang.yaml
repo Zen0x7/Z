@@ -1,12 +1,11 @@
-libraries:
+compiler:
+  include_dirs:
+    - "."
+
+modules:
   own:
     base_path: "."
     bridge:
-      header: "./bridge.h"
-      output: "./bridge.c"
-    src:
-      - "api.zlang"
-    include_dirs:
-      - "."
-    sources:
-      - "./native.c"
+      api: "api.zlang"
+      header: "own.h"
+      source: "own_bridge.c"

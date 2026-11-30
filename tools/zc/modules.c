@@ -34,6 +34,22 @@ static char *zlang_modules_trim(char *text) {
     return text;
 }
 
+static bool zlang_modules_join_bridge_path(const char *base, const char *name, char *output,
+                                           size_t capacity) {
+    const size_t _base_k = strlen(base);
+    const size_t _name_k = strlen(name);
+    const size_t _needed_k = _base_k + 8U + _name_k + 1U;
+    if (output == NULL || capacity < _needed_k) {
+        return false;
+    }
+    // NOLINTNEXTLINE(bugprone-not-null-terminated-result)
+    memcpy(output, base, _base_k);
+    // NOLINTNEXTLINE(bugprone-not-null-terminated-result)
+    memcpy(output + _base_k, "/bridge/", 8U);
+    memcpy(output + _base_k + 8U, name, _name_k + 1U);
+    return true;
+}
+
 static bool zlang_modules_read_file(const char *path, char *buffer, size_t capacity) {
     FILE *const _stream_k = fopen(path, "rb");
     if (_stream_k == NULL) {
@@ -220,7 +236,7 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
     char *_line_k = strtok(_config_k, "\n");
     bool _in_aliases_k = false;
     bool _in_compiler_k = false;
-    bool _in_libraries_k = false;
+    bool _in_modules_k = false;
     bool _in_bridge_k = false;
     zlang_native_t *_native_k = NULL;
     int _list_k = 0; /* 0 none, 1 include_dirs, 2 sources, 3 libraries, 4 link_flags, 5 src */
@@ -237,7 +253,7 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
         if (_indent_k == 0U) {
             _in_aliases_k = strcmp(_trimmed_k, "aliases:") == 0;
             _in_compiler_k = strcmp(_trimmed_k, "compiler:") == 0;
-            _in_libraries_k = strcmp(_trimmed_k, "libraries:") == 0;
+            _in_modules_k = strcmp(_trimmed_k, "modules:") == 0;
             _in_bridge_k = false;
             _native_k = NULL;
             _list_k = 0;
@@ -262,6 +278,31 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
             continue;
         }
         if (_in_compiler_k) {
+            if (_trimmed_k[0] == '-' && _list_k >= 11) {
+                const char *const _value_k = zlang_modules_trim(_trimmed_k + 1);
+                char _path_k[ZLANG_MODULE_PATH_CAPACITY];
+                if (!zlang_modules_unquote(_value_k, _path_k, sizeof(_path_k))) {
+                    return false;
+                }
+                if (_list_k == 11 && modules->include_dir_count_ < ZLANG_NATIVE_PATH_MAX) {
+                    if (!zlang_modules_copy(modules->include_dirs_[modules->include_dir_count_++],
+                                            ZLANG_MODULE_PATH_CAPACITY, _path_k)) {
+                        return false;
+                    }
+                } else if (_list_k == 12 && modules->library_count_ < ZLANG_NATIVE_PATH_MAX) {
+                    if (!zlang_modules_copy(modules->libraries_[modules->library_count_++],
+                                            ZLANG_MODULE_NAME_CAPACITY, _path_k)) {
+                        return false;
+                    }
+                } else if (_list_k == 13 && modules->link_flag_count_ < ZLANG_NATIVE_PATH_MAX) {
+                    if (!zlang_modules_copy(modules->link_flags_[modules->link_flag_count_++],
+                                            ZLANG_MODULE_PATH_CAPACITY, _path_k)) {
+                        return false;
+                    }
+                }
+                _line_k = strtok(NULL, "\n");
+                continue;
+            }
             char *_separator_k = strchr(_trimmed_k, ':');
             if (_separator_k != NULL && _indent_k <= 2U) {
                 *_separator_k = '\0';
@@ -278,12 +319,18 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
                 } else if (strcmp(_key_k, "specialization_growth") == 0) {
                     modules->specialization_growth_ =
                         strcmp(_value_k, "true") == 0 || strcmp(_value_k, "yes") == 0;
+                } else if (strcmp(_key_k, "include_dirs") == 0) {
+                    _list_k = 11;
+                } else if (strcmp(_key_k, "link_libraries") == 0) {
+                    _list_k = 12;
+                } else if (strcmp(_key_k, "link_flags") == 0) {
+                    _list_k = 13;
                 }
             }
             _line_k = strtok(NULL, "\n");
             continue;
         }
-        if (!_in_libraries_k) {
+        if (!_in_modules_k) {
             _line_k = strtok(NULL, "\n");
             continue;
         }
@@ -300,6 +347,12 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
             _native_k = &modules->natives_[modules->native_count_++];
             memset(_native_k, 0, sizeof(*_native_k));
             if (!zlang_modules_copy(_native_k->alias_, ZLANG_MODULE_NAME_CAPACITY, _name_k)) {
+                return false;
+            }
+            char _default_base_k[ZLANG_MODULE_PATH_CAPACITY];
+            if (snprintf(_default_base_k, sizeof(_default_base_k), "./%s", _name_k) < 0 ||
+                !zlang_modules_copy(_native_k->base_path_, ZLANG_MODULE_PATH_CAPACITY,
+                                    _default_base_k)) {
                 return false;
             }
             _in_bridge_k = false;
@@ -331,16 +384,14 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
                                                sizeof(_native_k->header_))) {
                         return false;
                     }
-                } else if (strcmp(_key_k, "include_dirs") == 0) {
-                    _list_k = 1;
-                } else if (strcmp(_key_k, "sources") == 0) {
-                    _list_k = 2;
-                } else if (strcmp(_key_k, "libraries") == 0) {
-                    _list_k = 3;
-                } else if (strcmp(_key_k, "link_flags") == 0) {
-                    _list_k = 4;
-                } else if (strcmp(_key_k, "src") == 0) {
-                    _list_k = 5;
+                } else if (strcmp(_key_k, "api") == 0) {
+                    char _api_k[ZLANG_MODULE_PATH_CAPACITY];
+                    if (!zlang_modules_unquote(_value_k, _api_k, sizeof(_api_k)) ||
+                        !zlang_modules_copy(_native_k->src_[0U], ZLANG_MODULE_PATH_CAPACITY,
+                                            _api_k)) {
+                        return false;
+                    }
+                    _native_k->src_count_ = 1U;
                 }
             }
             _line_k = strtok(NULL, "\n");
@@ -352,12 +403,21 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
                 *_separator_k = '\0';
                 const char *const _key_k = zlang_modules_trim(_trimmed_k);
                 const char *const _value_k = zlang_modules_trim(_separator_k + 1);
+                if (strcmp(_key_k, "api") == 0) {
+                    char _api_k[ZLANG_MODULE_PATH_CAPACITY];
+                    if (!zlang_modules_unquote(_value_k, _api_k, sizeof(_api_k)) ||
+                        !zlang_modules_copy(_native_k->src_[0U], ZLANG_MODULE_PATH_CAPACITY,
+                                            _api_k)) {
+                        return false;
+                    }
+                    _native_k->src_count_ = 1U;
+                }
                 if (strcmp(_key_k, "header") == 0 &&
                     !zlang_modules_unquote(_value_k, _native_k->bridge_header_,
                                            sizeof(_native_k->bridge_header_))) {
                     return false;
                 }
-                if (strcmp(_key_k, "output") == 0 &&
+                if (strcmp(_key_k, "source") == 0 &&
                     !zlang_modules_unquote(_value_k, _native_k->bridge_output_,
                                            sizeof(_native_k->bridge_output_))) {
                     return false;
@@ -403,11 +463,27 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
     }
     for (size_t _index = 0U; _index < modules->native_count_; ++_index) {
         zlang_native_t *const _entry_k = &modules->natives_[_index];
-        if (_entry_k->bridge_header_[0] != '\0' && _entry_k->header_[0] == '\0') {
-            if (!zlang_modules_copy(_entry_k->header_, ZLANG_MODULE_PATH_CAPACITY,
-                                    _entry_k->bridge_header_)) {
+        if (_entry_k->bridge_header_[0] != '\0') {
+            char _header_path_k[ZLANG_MODULE_PATH_CAPACITY];
+            if (!zlang_modules_join_bridge_path(_entry_k->base_path_, _entry_k->bridge_header_,
+                                                _header_path_k, sizeof(_header_path_k)) ||
+                !zlang_modules_copy(_entry_k->bridge_header_, ZLANG_MODULE_PATH_CAPACITY,
+                                    _header_path_k) ||
+                !zlang_modules_copy(_entry_k->header_, ZLANG_MODULE_PATH_CAPACITY,
+                                    _header_path_k)) {
                 return false;
             }
+        }
+        if (_entry_k->bridge_output_[0] != '\0') {
+            char _source_path_k[ZLANG_MODULE_PATH_CAPACITY];
+            if (!zlang_modules_join_bridge_path(_entry_k->base_path_, _entry_k->bridge_output_,
+                                                _source_path_k, sizeof(_source_path_k)) ||
+                !zlang_modules_copy(_entry_k->bridge_output_, ZLANG_MODULE_PATH_CAPACITY,
+                                    _source_path_k)) {
+                return false;
+            }
+        }
+        if (_entry_k->header_[0] == '\0') {
         }
         if (_entry_k->base_path_[0] != '\0') {
             bool _exists_k = false;
@@ -1330,6 +1406,24 @@ size_t zlang_modules_native_count(const zlang_modules_t *modules) {
 
 const zlang_native_t *zlang_modules_native_at(const zlang_modules_t *modules, size_t index) {
     return modules != NULL && index < modules->native_count_ ? &modules->natives_[index] : NULL;
+}
+
+bool zlang_modules_compiler_include_dir(const zlang_modules_t *modules, size_t index, char *output,
+                                        size_t capacity) {
+    return modules != NULL && index < modules->include_dir_count_ && output != NULL &&
+           capacity > 0U && zlang_modules_copy(output, capacity, modules->include_dirs_[index]);
+}
+
+bool zlang_modules_compiler_library(const zlang_modules_t *modules, size_t index, char *output,
+                                    size_t capacity) {
+    return modules != NULL && index < modules->library_count_ && output != NULL && capacity > 0U &&
+           zlang_modules_copy(output, capacity, modules->libraries_[index]);
+}
+
+bool zlang_modules_compiler_link_flag(const zlang_modules_t *modules, size_t index, char *output,
+                                      size_t capacity) {
+    return modules != NULL && index < modules->link_flag_count_ && output != NULL &&
+           capacity > 0U && zlang_modules_copy(output, capacity, modules->link_flags_[index]);
 }
 
 bool zlang_modules_native_library(const zlang_native_t *native, size_t index, char *output,

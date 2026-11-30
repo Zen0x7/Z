@@ -35,19 +35,20 @@ flags. `from` always takes a quoted string; function declarations do not have a 
 subset of YAML, not a general YAML implementation.
 
 ```yaml
-libraries:
+modules:
   my_math:
     base_path: "./math"
     bridge:
       header: "./native/my_math.h"
       output: "./native/my_math_bridge.c"
-    src:
+    bridge:
+      api: "api.zlang"
       - api.zlang
     include_dirs:
       - "./native/my_math/include"
     sources:
       - "./native/my_math/api.c"
-    libraries:
+    modules:
       - "m"
     link_flags:
       - "-pthread"

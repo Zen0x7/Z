@@ -24,7 +24,7 @@ if(EXISTS "${PROJECT_DIR}/z.yaml")
 endif()
 
 file(READ "${PROJECT_DIR}/zlang.yaml" _config)
-if(NOT _config MATCHES "libraries:")
+if(NOT _config MATCHES "modules:")
     message(FATAL_ERROR "Generated zlang.yaml has no libraries section")
 endif()
 

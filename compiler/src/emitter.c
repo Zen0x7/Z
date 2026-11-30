@@ -8725,11 +8725,14 @@ static bool zlang_activate_std_macros(const zlang_program_t *program, zlang_emit
     }
     for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
         const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        if (_statement_k->kind_ == zlang_statement_import_ &&
-            !zlang_activate_macro(
-                emitter,
-                zlang_std_find(zlang_std_domain(_statement_k->type_name_), _statement_k->name_)
-                    ->activation_macro_)) {
+        if (_statement_k->kind_ != zlang_statement_import_ ||
+            (_statement_k->type_name_ != NULL &&
+             strcmp(_statement_k->type_name_, "@stdlib/concurrent") == 0)) {
+            continue;
+        }
+        const zlang_std_function_t *const _stdlib_k =
+            zlang_std_find(zlang_std_domain(_statement_k->type_name_), _statement_k->name_);
+        if (_stdlib_k == NULL || !zlang_activate_macro(emitter, _stdlib_k->activation_macro_)) {
             return false;
         }
     }

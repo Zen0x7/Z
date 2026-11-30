@@ -496,6 +496,51 @@ static bool zlang_parser_starts_label(const zlang_parser_t *parser) {
            parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_colon_;
 }
 
+static bool zlang_parser_has_concurrent_import(const zlang_parser_t *parser, const char *name) {
+    if (parser == NULL || name == NULL) {
+        return false;
+    }
+    for (size_t _index = 0U; _index < parser->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &parser->statements_[_index];
+        if (_statement_k->kind_ == zlang_statement_import_ && _statement_k->name_ != NULL &&
+            _statement_k->type_name_ != NULL && strcmp(_statement_k->name_, name) == 0 &&
+            strcmp(_statement_k->type_name_, "@stdlib/concurrent") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool zlang_parser_concurrent_expression_kind(const zlang_parser_t *parser, const char *name,
+                                                    zlang_expression_kind_t *kind) {
+    if (!zlang_parser_has_concurrent_import(parser, name) || kind == NULL) {
+        return false;
+    }
+    if (strcmp(name, "spawn") == 0) {
+        *kind = zlang_expression_spawn_;
+    } else if (strcmp(name, "post") == 0) {
+        *kind = zlang_expression_post_;
+    } else if (strcmp(name, "after") == 0 || strcmp(name, "timer") == 0) {
+        *kind = zlang_expression_timer_;
+    } else if (strcmp(name, "executor") == 0) {
+        *kind = zlang_expression_executor_;
+    } else if (strcmp(name, "strand") == 0 || strcmp(name, "make_strand") == 0) {
+        *kind = zlang_expression_make_strand_;
+    } else if (strcmp(name, "work_guard") == 0) {
+        *kind = zlang_expression_work_guard_;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static zlang_expression_kind_t program_expression_kind(const zlang_parser_t *parser, size_t index) {
+    if (parser == NULL || index >= parser->expression_count_) {
+        return zlang_expression_wildcard_;
+    }
+    return parser->expressions_[index].kind_;
+}
+
 static bool zlang_parser_starts_declaration(const zlang_parser_t *parser) {
     const zlang_token_t *const _token_k = zlang_parser_current(parser);
     if (_token_k->kind_ == zlang_token_const_ || _token_k->kind_ == zlang_token_stack_ ||
@@ -506,7 +551,9 @@ static bool zlang_parser_starts_declaration(const zlang_parser_t *parser) {
         _token_k->kind_ == zlang_token_work_guard_ || _token_k->kind_ == zlang_token_timer_ ||
         _token_k->kind_ == zlang_token_static_ || _token_k->kind_ == zlang_token_array_ ||
         _token_k->kind_ == zlang_token_view_ || _token_k->kind_ == zlang_token_auto_ ||
-        zlang_token_is_type(_token_k) || zlang_std_is_native_generic_base(_token_k->text_)) {
+        zlang_token_is_type(_token_k) || zlang_std_is_native_generic_base(_token_k->text_) ||
+        (_token_k->kind_ == zlang_token_identifier_ &&
+         zlang_parser_has_concurrent_import(parser, _token_k->text_))) {
         return true;
     }
     if (_token_k->kind_ != zlang_token_identifier_) {
@@ -939,24 +986,43 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
     }
     case zlang_token_spawn_: {
         zlang_parser_advance(parser);
-        const zlang_token_t *const _name_k = zlang_parser_current(parser);
-        if (!zlang_parser_expect(parser, zlang_token_identifier_,
-                                 "expected a function name after spawn")) {
-            return false;
-        }
+        const char *_name_k = NULL;
         size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
         bool _moves_k[ZLANG_CALL_ARGUMENT_CAPACITY];
         size_t _argument_count_k = 0U;
-        if (!zlang_parse_call_arguments_with_moves(
-                parser, _arguments_k, _moves_k, &_argument_count_k, ZLANG_CALL_ARGUMENT_CAPACITY)) {
-            return false;
+        if (zlang_parser_current(parser)->kind_ == zlang_token_left_paren_) {
+            if (!zlang_parse_call_arguments_with_moves(parser, _arguments_k, _moves_k,
+                                                       &_argument_count_k,
+                                                       ZLANG_CALL_ARGUMENT_CAPACITY) ||
+                _argument_count_k == 0U ||
+                parser->expressions_[_arguments_k[0U]].kind_ != zlang_expression_identifier_) {
+                zlang_parser_unsupported(parser, "spawn requires a function name");
+                return false;
+            }
+            _name_k = parser->expressions_[_arguments_k[0U]].name_;
+            for (size_t _argument = 1U; _argument < _argument_count_k; ++_argument) {
+                _arguments_k[_argument - 1U] = _arguments_k[_argument];
+                _moves_k[_argument - 1U] = _moves_k[_argument];
+            }
+            --_argument_count_k;
+        } else {
+            _name_k = zlang_parser_current(parser)->text_;
+            if (!zlang_parser_expect(parser, zlang_token_identifier_,
+                                     "expected a function name after spawn")) {
+                return false;
+            }
+            if (!zlang_parse_call_arguments_with_moves(parser, _arguments_k, _moves_k,
+                                                       &_argument_count_k,
+                                                       ZLANG_CALL_ARGUMENT_CAPACITY)) {
+                return false;
+            }
         }
         _expression_k = zlang_parser_add_expression(parser);
         if (_expression_k == ZLANG_NO_EXPRESSION) {
             return false;
         }
         parser->expressions_[_expression_k].kind_ = zlang_expression_spawn_;
-        parser->expressions_[_expression_k].name_ = _name_k->text_;
+        parser->expressions_[_expression_k].name_ = _name_k;
         for (size_t _argument = 0U; _argument < _argument_count_k; ++_argument) {
             parser->expressions_[_expression_k].argument_indices_[_argument] =
                 _arguments_k[_argument];
@@ -1010,6 +1076,44 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
                     _arguments_k[_argument];
             }
             parser->expressions_[_expression_k].argument_count_ = _argument_count_k;
+            break;
+        }
+        zlang_expression_kind_t _concurrent_kind_k = zlang_expression_call_;
+        if (parser->position_ + 1U < parser->token_count_ &&
+            parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_left_paren_ &&
+            zlang_parser_concurrent_expression_kind(parser, _token_k->text_, &_concurrent_kind_k)) {
+            zlang_parser_advance(parser);
+            size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+            bool _moves_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+            size_t _argument_count_k = 0U;
+            if (!zlang_parse_call_arguments_with_moves(parser, _arguments_k, _moves_k,
+                                                       &_argument_count_k,
+                                                       ZLANG_CALL_ARGUMENT_CAPACITY)) {
+                return false;
+            }
+            _expression_k = zlang_parser_add_expression(parser);
+            if (_expression_k == ZLANG_NO_EXPRESSION) {
+                return false;
+            }
+            zlang_ast_expression_t *const _concurrent_k = &parser->expressions_[_expression_k];
+            _concurrent_k->kind_ = _concurrent_kind_k;
+            size_t _start_k = 0U;
+            if (_concurrent_kind_k == zlang_expression_spawn_) {
+                if (_argument_count_k == 0U || program_expression_kind(parser, _arguments_k[0U]) !=
+                                                   zlang_expression_identifier_) {
+                    zlang_parser_unsupported(parser, "spawn requires a function name");
+                    return false;
+                }
+                _concurrent_k->name_ = parser->expressions_[_arguments_k[0U]].name_;
+                _start_k = 1U;
+            }
+            for (size_t _argument = _start_k; _argument < _argument_count_k; ++_argument) {
+                _concurrent_k->argument_indices_[_argument - _start_k] = _arguments_k[_argument];
+                _concurrent_k->argument_is_move_[_argument - _start_k] = _moves_k[_argument];
+            }
+            _concurrent_k->argument_count_ = _argument_count_k - _start_k;
+            _concurrent_k->line_ = _token_k->line_;
+            _concurrent_k->column_ = _token_k->column_;
             break;
         }
         if (parser->position_ + 1U < parser->token_count_ &&
@@ -1995,7 +2099,7 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     }
 
     if (_is_view_k && !_has_explicit_view_type_k && _has_element_type_k &&
-        strcmp(_element_type_k, "auto") != 0) {
+        _element_type_k != NULL && strcmp(_element_type_k, "auto") != 0) {
         if (!zlang_generic_build_name("view", &_element_type_k, 1U, _view_type_k,
                                       sizeof(_view_type_k))) {
             zlang_parser_unsupported(parser, "view type name is too long");
@@ -3300,6 +3404,17 @@ zlang_parse_for(zlang_parser_t *parser) { // NOLINT(misc-no-recursion)
     return true;
 }
 
+static bool zlang_parser_is_import_name(const zlang_token_t *token) {
+    if (token == NULL) {
+        return false;
+    }
+    return token->kind_ == zlang_token_identifier_ || token->kind_ == zlang_token_thread_ ||
+           token->kind_ == zlang_token_executor_ || token->kind_ == zlang_token_strand_ ||
+           token->kind_ == zlang_token_work_guard_ || token->kind_ == zlang_token_timer_ ||
+           token->kind_ == zlang_token_spawn_ || token->kind_ == zlang_token_post_ ||
+           token->kind_ == zlang_token_after_ || token->kind_ == zlang_token_join_;
+}
+
 static bool zlang_parse_import(zlang_parser_t *parser) {
     const zlang_token_t *const _start_k = zlang_parser_current(parser);
     if (!zlang_parser_expect(parser, zlang_token_import_, "expected 'import'")) {
@@ -3312,10 +3427,11 @@ static bool zlang_parse_import(zlang_parser_t *parser) {
     size_t _name_count_k = 0U;
     for (;;) {
         const zlang_token_t *const _name_k = zlang_parser_current(parser);
-        if (!zlang_parser_expect(parser, zlang_token_identifier_,
-                                 "expected imported function name")) {
+        if (!zlang_parser_is_import_name(zlang_parser_current(parser))) {
+            zlang_parser_unsupported(parser, "expected imported function name");
             return false;
         }
+        zlang_parser_advance(parser);
         if (_name_count_k >= ZLANG_CALL_ARGUMENT_CAPACITY) {
             zlang_parser_unsupported(parser, "too many imported names");
             return false;
@@ -3395,7 +3511,16 @@ static bool zlang_parse_join(zlang_parser_t *parser) {
     const zlang_token_t *const _keyword_k = zlang_parser_current(parser);
     zlang_parser_advance(parser);
     size_t _mutex_k = ZLANG_NO_EXPRESSION;
-    if (!zlang_parse_expression(parser, &_mutex_k)) {
+    if (zlang_parser_current(parser)->kind_ == zlang_token_left_paren_) {
+        size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+        size_t _argument_count_k = 0U;
+        if (!zlang_parse_call_arguments(parser, _arguments_k, &_argument_count_k,
+                                        ZLANG_CALL_ARGUMENT_CAPACITY) ||
+            _argument_count_k != 1U) {
+            return false;
+        }
+        _mutex_k = _arguments_k[0U];
+    } else if (!zlang_parse_expression(parser, &_mutex_k)) {
         return false;
     }
     const size_t _statement_k = zlang_parser_add_statement(parser);
@@ -3454,6 +3579,35 @@ static bool zlang_parse_statements(zlang_parser_t *parser) { // NOLINT(misc-no-r
             if (!zlang_parse_lock_statement(parser, zlang_statement_shared_lock_)) {
                 return false;
             }
+        } else if (_kind_k == zlang_token_identifier_ &&
+                   parser->position_ + 1U < parser->token_count_ &&
+                   parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_left_paren_ &&
+                   zlang_parser_has_concurrent_import(parser,
+                                                      parser->tokens_[parser->position_].text_) &&
+                   strcmp(parser->tokens_[parser->position_].text_, "join") == 0) {
+            const zlang_token_t *const _join_token_k = &parser->tokens_[parser->position_];
+            zlang_parser_advance(parser);
+            size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+            size_t _argument_count_k = 0U;
+            if (!zlang_parse_call_arguments(parser, _arguments_k, &_argument_count_k,
+                                            ZLANG_CALL_ARGUMENT_CAPACITY) ||
+                _argument_count_k != 1U) {
+                return false;
+            }
+            const size_t _statement_k = zlang_parser_add_statement(parser);
+            if (_statement_k == (size_t)-1) {
+                return false;
+            }
+            zlang_ast_statement_t *const _join_k = &parser->statements_[_statement_k];
+            memset(_join_k, 0, sizeof(*_join_k));
+            _join_k->kind_ = zlang_statement_join_;
+            _join_k->expression_ = _arguments_k[0U];
+            _join_k->initializer_statement_ = ZLANG_NO_STATEMENT;
+            _join_k->update_expression_ = ZLANG_NO_EXPRESSION;
+            _join_k->body_start_ = ZLANG_NO_STATEMENT;
+            _join_k->else_start_ = ZLANG_NO_STATEMENT;
+            _join_k->line_ = _join_token_k->line_;
+            _join_k->column_ = _join_token_k->column_;
         } else if (_kind_k == zlang_token_join_) {
             if (!zlang_parse_join(parser)) {
                 return false;
@@ -4386,6 +4540,35 @@ bool zlang_parse(zlang_parser_t *parser, const char *source, char *scratch, size
             if (!zlang_parse_lock_statement(parser, zlang_statement_shared_lock_)) {
                 return false;
             }
+        } else if (_kind_k == zlang_token_identifier_ &&
+                   parser->position_ + 1U < parser->token_count_ &&
+                   parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_left_paren_ &&
+                   zlang_parser_has_concurrent_import(parser,
+                                                      parser->tokens_[parser->position_].text_) &&
+                   strcmp(parser->tokens_[parser->position_].text_, "join") == 0) {
+            const zlang_token_t *const _join_token_k = &parser->tokens_[parser->position_];
+            zlang_parser_advance(parser);
+            size_t _arguments_k[ZLANG_CALL_ARGUMENT_CAPACITY];
+            size_t _argument_count_k = 0U;
+            if (!zlang_parse_call_arguments(parser, _arguments_k, &_argument_count_k,
+                                            ZLANG_CALL_ARGUMENT_CAPACITY) ||
+                _argument_count_k != 1U) {
+                return false;
+            }
+            const size_t _statement_k = zlang_parser_add_statement(parser);
+            if (_statement_k == (size_t)-1) {
+                return false;
+            }
+            zlang_ast_statement_t *const _join_k = &parser->statements_[_statement_k];
+            memset(_join_k, 0, sizeof(*_join_k));
+            _join_k->kind_ = zlang_statement_join_;
+            _join_k->expression_ = _arguments_k[0U];
+            _join_k->initializer_statement_ = ZLANG_NO_STATEMENT;
+            _join_k->update_expression_ = ZLANG_NO_EXPRESSION;
+            _join_k->body_start_ = ZLANG_NO_STATEMENT;
+            _join_k->else_start_ = ZLANG_NO_STATEMENT;
+            _join_k->line_ = _join_token_k->line_;
+            _join_k->column_ = _join_token_k->column_;
         } else if (_kind_k == zlang_token_join_) {
             if (!zlang_parse_join(parser)) {
                 return false;

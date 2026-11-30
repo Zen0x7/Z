@@ -6,7 +6,7 @@
 #include <stdint.h>
 #define ZLANG_BRIDGE_SCAFFOLDING_DISABLED
 
-#include "native/my_math.h"
+#include "bridge/my_math.h"
 #include <zlang/runtime/runtime.h>
 
 /* generated value constants */

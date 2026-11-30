@@ -1,3 +1,4 @@
+import { thread, executor, strand, post, spawn, join, after, work_guard } from "@stdlib/concurrent";
 import { write } from "@std/io";
 import { factorial } from "./math";
 import { scale_value } from "@native/mathutil";

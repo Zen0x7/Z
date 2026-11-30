@@ -1,6 +1,6 @@
 # Zlang working specification notes
 
-Current version: **0.48**
+Current version: **0.49**
 
 The normative specification is published at <https://z.iantorres.cl/docs/specification>. This file is
 a compact working note for agents: it records the current contract and the decisions that produced

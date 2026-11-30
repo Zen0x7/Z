@@ -1,12 +1,11 @@
-libraries:
+compiler:
+  include_dirs:
+    - "."
+
+modules:
   my_math:
     base_path: "."
-    src:
-      - "api.zlang"
     bridge:
-      header: "./native/my_math.h"
-      output: "./native/my_math_bridge.c"
-    include_dirs:
-      - "./native"
-    sources:
-      - "./native/my_math.c"
+      api: "api.zlang"
+      header: "my_math.h"
+      source: "my_math_bridge.c"

@@ -45,6 +45,7 @@ if(ZLANG_BUILD_TESTS)
     set_tests_properties(zlang.cli.emit_c.output PROPERTIES LABELS module:cli
                          DEPENDS zlang.cli.emit_c)
 
+    file(REMOVE_RECURSE "${CMAKE_CURRENT_BINARY_DIR}/init_project")
     add_test(NAME zlang.cli.init
              COMMAND $<TARGET_FILE:zlang_driver> init ${CMAKE_CURRENT_BINARY_DIR}/init_project)
     set_tests_properties(zlang.cli.init PROPERTIES LABELS module:cli)

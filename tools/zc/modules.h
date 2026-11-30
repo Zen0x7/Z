@@ -82,6 +82,12 @@ typedef struct zlang_modules_t {
     size_t native_count_;
     uint32_t max_specializations_;
     bool specialization_growth_;
+    char include_dirs_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
+    size_t include_dir_count_;
+    char libraries_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_NAME_CAPACITY];
+    size_t library_count_;
+    char link_flags_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
+    size_t link_flag_count_;
 } zlang_modules_t;
 
 void zlang_modules_init(zlang_modules_t *modules);
@@ -95,6 +101,12 @@ bool zlang_modules_native_include_dir(const zlang_modules_t *modules, const zlan
                                       size_t index, char *output, size_t capacity);
 bool zlang_modules_native_source(const zlang_modules_t *modules, const zlang_native_t *native,
                                  size_t index, char *output, size_t capacity);
+bool zlang_modules_compiler_include_dir(const zlang_modules_t *modules, size_t index, char *output,
+                                        size_t capacity);
+bool zlang_modules_compiler_library(const zlang_modules_t *modules, size_t index, char *output,
+                                    size_t capacity);
+bool zlang_modules_compiler_link_flag(const zlang_modules_t *modules, size_t index, char *output,
+                                      size_t capacity);
 bool zlang_modules_native_library(const zlang_native_t *native, size_t index, char *output,
                                   size_t capacity);
 bool zlang_modules_native_link_flag(const zlang_native_t *native, size_t index, char *output,

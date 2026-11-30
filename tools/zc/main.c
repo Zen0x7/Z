@@ -969,7 +969,7 @@ int main(int argc, char **argv) {
                            ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
     zlang_lifetime_plan_init(&_lifetime);
     if (!zlang_plan_lifetime(&_result.program_, &_lifetime, &_diagnostic_state)) {
-        return 2;
+        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 5 : 2;
     }
     if (_dump_lifetime_k) {
         if (_dump_lifetime_json_k) {

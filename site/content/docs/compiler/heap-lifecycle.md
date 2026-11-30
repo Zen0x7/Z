@@ -88,3 +88,15 @@ ownership is static: no refcount, no garbage collector and no runtime ownership 
 the handle decrements the count; the last decrement frees the block. Cross-thread sharing is allowed
 because the counter uses atomic operations. Cycles are rejected conservatively and require a manual
 `weak` design in a later version.
+
+## Formal ownership proof
+
+The ownership pass now computes the control-flow graph of each function variant, propagates owner
+state to a fixed point, computes post-dominators, and records every release with a stable owner ID,
+value ID and CFG block ID. The lifecycle explorer reports these facts through
+`--dump-lifetime=json`.
+
+Summaries are computed per specialization and propagated transitively through the call graph. A
+function that calls itself must be annotated with `recursive`; otherwise `ZLANG3022` is emitted.
+Shared owners use an atomic control block: copying a shared handle emits `zlang_shared_retain` and
+each release decrements the count. A direct shared cycle is rejected with `ZLANG3020`.

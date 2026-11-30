@@ -7293,6 +7293,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         }
         if (_heap_k) {
             _symbol_k->is_heap_handle_ = true;
+            _symbol_k->is_shared_heap_ = statement->is_shared_heap_;
             if (_heap_move_symbol_k != NULL) {
                 if (!zlang_copy_name(_heap_move_symbol_k->generated_name_,
                                      _symbol_k->generated_name_,
@@ -7327,6 +7328,28 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             }
             const char *const _emitted_type_k =
                 zlang_generated_type(program, emitter, statement->type_name_);
+            const char *_shared_source_k = NULL;
+            if (statement->is_shared_heap_ && _initializer_k != NULL &&
+                _initializer_k->kind_ == zlang_expression_identifier_) {
+                const zlang_emitted_symbol_t *const _source_symbol_k =
+                    zlang_find_active_symbol(emitter, _initializer_k->name_);
+                if (_source_symbol_k != NULL && _source_symbol_k->is_shared_heap_) {
+                    _shared_source_k = _source_symbol_k->generated_name_;
+                }
+            }
+            if (_shared_source_k != NULL) {
+                if (_emitted_type_k == NULL || !zlang_append_text(emitter, _emitted_type_k) ||
+                    !zlang_append_text(emitter, " *") || !zlang_append_text(emitter, _name) ||
+                    !zlang_append_text(emitter, " = ") ||
+                    !zlang_append_text(emitter, _shared_source_k) ||
+                    !zlang_append_text(emitter, ";\n") || !zlang_append_indent(emitter, depth) ||
+                    !zlang_append_text(emitter, "zlang_shared_retain(") ||
+                    !zlang_append_text(emitter, _shared_source_k) ||
+                    !zlang_append_text(emitter, ");\n")) {
+                    return false;
+                }
+                return zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
+            }
             if (_emitted_type_k == NULL || !zlang_append_text(emitter, _emitted_type_k) ||
                 !zlang_append_text(emitter, " *") || !zlang_append_text(emitter, _name) ||
                 !zlang_append_text(emitter, statement->is_shared_heap_

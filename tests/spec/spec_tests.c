@@ -3395,8 +3395,22 @@ static void rejects_shared_heap_self_reference(zlang_test_context_t *const conte
     const char *const _source_k = "struct Node { shared heap Node next; }\n";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
-                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_SHARED_CYCLE));
+}
+
+static void emits_shared_retain_for_copy(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    shared heap int32 first = 7;\n"
+                                  "    shared heap int32 second = first;\n"
+                                  "    return first + second;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_shared_retain(app_local_first)") != NULL);
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_shared_release(") == 2U);
 }
 
 static void emits_work_guard(zlang_test_context_t *const context) {
@@ -3411,6 +3425,17 @@ static void emits_work_guard(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_work_guard_create()") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_work_guard_keep(app_local_guard") != NULL);
+}
+
+static void rejects_unannotated_recursion(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function loop(clone uint32 value): clone uint32 {\n"
+                                  "    return loop(value);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_RECURSIVE_REQUIRED));
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

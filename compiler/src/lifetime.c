@@ -120,7 +120,22 @@ static bool zlang_lifetime_add_release(zlang_lifetime_plan_t *plan,
     plan->releases_[plan->release_count_].owner_index_ = owner_index;
     plan->releases_[plan->release_count_].is_fallthrough_ = is_fallthrough;
     plan->releases_[plan->release_count_].mask_ = mask;
+    plan->releases_[plan->release_count_].block_id_ = 0U;
+    plan->releases_[plan->release_count_].value_id_ = 0U;
     ++plan->release_count_;
+    return true;
+}
+
+bool zlang_lifetime_add_release_action(zlang_lifetime_plan_t *plan,
+                                       const zlang_ast_statement_t *statement, size_t owner_index,
+                                       bool is_fallthrough, uint32_t mask, uint32_t block_id,
+                                       uint32_t value_id) {
+    if (!zlang_lifetime_add_release(plan, statement, owner_index, is_fallthrough, mask)) {
+        return false;
+    }
+    zlang_lifetime_release_t *const _release_k = &plan->releases_[plan->release_count_ - 1U];
+    _release_k->block_id_ = block_id;
+    _release_k->value_id_ = value_id;
     return true;
 }
 
@@ -361,6 +376,50 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
     return true;
 }
 
+static void zlang_lifetime_collect_specializations(const zlang_program_t *program,
+                                                   zlang_lifetime_plan_t *plan) {
+    for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
+        const zlang_lifetime_owner_t *const _owner_k = &plan->owners_[_owner];
+        const zlang_ast_statement_t *const _declaration_k = _owner_k->declaration_;
+        if (_declaration_k == NULL || _owner_k->function_ == NULL ||
+            plan->specialization_key_count_ >= ZLANG_LIFETIME_MAX_SPECIALIZATIONS) {
+            continue;
+        }
+        zlang_lifetime_specialization_key_t _key_k;
+        memset(&_key_k, 0, sizeof(_key_k));
+        _key_k.function_ = _owner_k->function_->name_;
+        _key_k.mask_ = _owner_k->mask_;
+        _key_k.type_ = _declaration_k->type_name_;
+        _key_k.outer_storage_ = (uint8_t)_declaration_k->storage_;
+        _key_k.element_storage_ = _declaration_k->is_element_heap_ ? 4U : 1U;
+        _key_k.rank_ = _declaration_k->rank_;
+        for (size_t _axis = 0U; _axis < ZLANG_ARRAY_MAX_RANK; ++_axis) {
+            _key_k.extents_[_axis] = _declaration_k->extents_[_axis];
+        }
+        _key_k.result_category_ = (uint8_t)_owner_k->function_->result_category_;
+        _key_k.line_ = _declaration_k->line_;
+        bool _seen_k = false;
+        for (size_t _index = 0U; _index < plan->specialization_key_count_; ++_index) {
+            const zlang_lifetime_specialization_key_t *const _existing_k =
+                &plan->specialization_keys_[_index];
+            if (_existing_k->function_ == _key_k.function_ && _existing_k->mask_ == _key_k.mask_ &&
+                _existing_k->type_ == _key_k.type_ &&
+                _existing_k->outer_storage_ == _key_k.outer_storage_ &&
+                _existing_k->element_storage_ == _key_k.element_storage_ &&
+                _existing_k->rank_ == _key_k.rank_ &&
+                _existing_k->result_category_ == _key_k.result_category_ &&
+                memcmp(_existing_k->extents_, _key_k.extents_, sizeof(_key_k.extents_)) == 0) {
+                _seen_k = true;
+                break;
+            }
+        }
+        if (!_seen_k) {
+            plan->specialization_keys_[plan->specialization_key_count_++] = _key_k;
+        }
+    }
+    (void)program;
+}
+
 bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *plan,
                          zlang_diagnostics_t *diagnostics) {
     if (program == NULL || plan == NULL) {
@@ -382,7 +441,11 @@ bool zlang_plan_lifetime(const zlang_program_t *program, zlang_lifetime_plan_t *
         }
     }
     zlang_ownership_result_t _ownership_k;
-    return zlang_analyze_ownership(program, plan, &_ownership_k, diagnostics);
+    if (!zlang_analyze_ownership(program, plan, &_ownership_k, diagnostics)) {
+        return false;
+    }
+    zlang_lifetime_collect_specializations(program, plan);
+    return true;
 }
 
 size_t zlang_lifetime_release_count(const zlang_lifetime_plan_t *plan,
@@ -501,10 +564,12 @@ void zlang_lifetime_dump(const zlang_lifetime_plan_t *plan, FILE *stream) {
     (void)fprintf(stream, "# lifetime releases\n");
     for (size_t _index = 0U; _index < plan->release_count_; ++_index) {
         const zlang_lifetime_release_t *const _release_k = &plan->releases_[_index];
-        (void)fprintf(stream, "release %zu owner=%zu line=%u fallthrough=%d mask=%u\n", _index,
-                      _release_k->owner_index_,
+        (void)fprintf(stream,
+                      "release %zu owner=%zu line=%u fallthrough=%d mask=%u block=%u value=%u\n",
+                      _index, _release_k->owner_index_,
                       _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
-                      (int)_release_k->is_fallthrough_, _release_k->mask_);
+                      (int)_release_k->is_fallthrough_, _release_k->mask_, _release_k->block_id_,
+                      _release_k->value_id_);
     }
 }
 
@@ -532,11 +597,12 @@ void zlang_lifetime_dump_json(const zlang_lifetime_plan_t *plan, FILE *stream) {
     for (size_t _index = 0U; _index < plan->release_count_; ++_index) {
         const zlang_lifetime_release_t *const _release_k = &plan->releases_[_index];
         (void)fprintf(stream,
-                      "    {\"owner\": %zu, \"line\": %u, \"fallthrough\": %d, \"mask\": %u}%s\n",
+                      "    {\"owner\": %zu, \"line\": %u, \"fallthrough\": %d, \"mask\": %u, "
+                      "\"block\": %u, \"value\": %u}%s\n",
                       _release_k->owner_index_,
                       _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
-                      (int)_release_k->is_fallthrough_, _release_k->mask_,
-                      _index + 1U < plan->release_count_ ? "," : "");
+                      (int)_release_k->is_fallthrough_, _release_k->mask_, _release_k->block_id_,
+                      _release_k->value_id_, _index + 1U < plan->release_count_ ? "," : "");
     }
     (void)fprintf(stream, "  ], \"summaries\": [\n");
     for (size_t _index = 0U; _index < plan->summary_count_; ++_index) {
@@ -552,6 +618,22 @@ void zlang_lifetime_dump_json(const zlang_lifetime_plan_t *plan, FILE *stream) {
                       _summary_k->borrowed_, (int)_summary_k->escapes_native_,
                       (int)_summary_k->valid_, _index + 1U < plan->summary_count_ ? "," : "");
     }
-    (void)fprintf(stream, "  ], \"cfg\": {\"nodes\": %zu, \"edges\": %zu}\n}\n",
-                  plan->cfg_node_count_, plan->cfg_edge_count_);
+    (void)fprintf(stream, "  ], \"specializations\": [\n");
+    for (size_t _index = 0U; _index < plan->specialization_key_count_; ++_index) {
+        const zlang_lifetime_specialization_key_t *const _key_k =
+            &plan->specialization_keys_[_index];
+        (void)fprintf(stream,
+                      "    {\"function\": \"%s\", \"mask\": %u, \"type\": \"%s\", "
+                      "\"outer\": %u, \"element\": %u, \"rank\": %u, \"category\": %u, "
+                      "\"line\": %u}%s\n",
+                      _key_k->function_ != NULL ? _key_k->function_ : "", _key_k->mask_,
+                      _key_k->type_ != NULL ? _key_k->type_ : "", _key_k->outer_storage_,
+                      _key_k->element_storage_, _key_k->rank_, _key_k->result_category_,
+                      _key_k->line_, _index + 1U < plan->specialization_key_count_ ? "," : "");
+    }
+    (void)fprintf(stream,
+                  "  ], \"cfg\": {\"nodes\": %zu, \"edges\": %zu, "
+                  "\"postdominators\": %zu, \"exits\": %zu}\n}\n",
+                  plan->cfg_node_count_, plan->cfg_edge_count_, plan->postdominator_count_,
+                  plan->exit_count_);
 }

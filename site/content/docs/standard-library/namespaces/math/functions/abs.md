@@ -95,8 +95,8 @@ The header guards do not match the registry macros. `math.h` defines all `abs` h
 import { write } from "@std/io";
 import { abs } from "@std/math";
 
-function main(): int32 {
-    result_type<int32, status_code> result = abs(-7);
+function main(): clone int32 {
+    stack result_type<int32, status_code> result = abs(-7);
     write(result.get());
     write("\n");
     return 0;

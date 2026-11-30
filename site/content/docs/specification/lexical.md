@@ -23,9 +23,12 @@ A source file is UTF-8. Identifiers and keywords use ASCII characters. String li
 These words are reserved and cannot be used as identifiers:
 
 ```text
-arguments array auto boolean break clone const constructor continue double else enum false
-float for foreach from function if import in int32 int64 length reference repeat requires return
-after executor shared_lock shared_mutex static string struct synchronized thread_local trait true uint32 uint64 unique_lock uses view while submit strand timer
+after arguments array atomic_int32 atomic_int64 atomic_uint32 atomic_uint64 auto boolean break
+case clone const constructor continue default do double else enum executor false float for
+foreach from function heap if implements import in int32 int64 interface join jump length
+make_strand match move mutex post recursive reference repeat requires return shared shared_lock
+shared_mutex spawn stack static strand string struct switch synchronized thread thread_local
+timer trait true uint32 uint64 unique unique_lock use variant view weak while work_guard
 ```
 
 The generated-code namespace is also reserved. An identifier that begins with `zlang`, `_zlang` or `ZLANG` is rejected with `ZLANG1004`.

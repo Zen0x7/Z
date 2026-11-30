@@ -111,44 +111,43 @@ form. `compare_exchange` returns `boolean`; `load` and `exchange` return the sca
 ## Threads
 
 ```zlang
-stack thread_handle worker = spawn task(move payload);
+import { thread, spawn, join } from "@stdlib/concurrent";
+
+stack result_type<thread, status_code> started = spawn task(move payload);
+stack thread worker = started.get();
 join worker;
 ```
 
-`spawn` starts a declared function on a new thread and returns a `thread_handle`. Arguments are
-copied into a generated context or moved from heap handles. `join` waits for the thread and
-releases the context. Every `thread_handle` must be joined in the same function; an unjoined handle
-is `ZLANG3012`. Detached threads are not part of this contract. `parallel` may later be defined as
-sugar over explicit `spawn`/`join`, not as a separate model.
-
-## Executors, strands and timers
-
-```zlang
-stack executor pool = executor(2U);
-stack strand ordered = strand(pool);
-submit(pool, task, move payload);
-submit(ordered, task, move payload);
-stack timer alarm = after(100U, task, move payload);
-
-join(pool);
-join(ordered);
-join(alarm);
-```
-
-`executor` creates a fixed worker pool. `strand` is a serialized executor. `submit` enqueues a
-declared function with copied or moved scalar arguments. `after` creates a one-shot timer that
-submits the task after a `uint32` millisecond delay. The generated C packs arguments into a
-call-site context and releases it after the task completes. Every executor, strand and timer must
-be joined in the declaring function; an unjoined handle is `ZLANG3012`. Timers use a monotonic
-delay and provide no real-time guarantee.
+`spawn` starts a declared function on a new thread and returns `result_type<thread, status_code>`.
+Arguments are copied into a generated context or moved from heap handles. `join` waits for the thread
+and returns `result_type<void, status_code>`. `thread` is the only joinable execution handle. Every
+thread must be joined in the same function; an unjoined thread is `ZLANG3012`. Detached threads are
+not part of this contract.
 
 ## Execution domains
 
 `executor` is an `io_context`-like object. It does not create a thread. A thread calls `run()` on it;
-`stop()` asks that loop to return. `post()` publishes a task to an executor or to a strand made with
-`make_strand(executor)`. Two tasks posted to the same strand run in order. A `work_guard` keeps the
-executor polling while it is held. `after(executor, delay, task, ...)` posts a timer handler back to
-the executor.
+`stop()` asks that loop to return. `post(target, task, ...)` publishes a task to an executor or to a
+strand made with `make_strand(executor)`. Two tasks posted to the same strand run in order. A
+`work_guard` keeps the executor polling while it is held. `after(executor, delay, task, ...)` posts a
+timer handler back to the executor.
 
-Only a `thread` is joined. An executor, strand, work guard or timer is a posting target, not a
-thread handle. `join` on a non-thread is a type error.
+Every constructor and operation returns a result:
+
+```zlang
+import { executor, make_strand, post, after, work_guard } from "@stdlib/concurrent";
+
+stack result_type<executor, status_code> created = executor();
+stack executor pool = created.get();
+stack result_type<strand, status_code> ordered_result = make_strand(pool);
+stack strand ordered = ordered_result.get();
+stack result_type<work_guard, status_code> guard_result = work_guard();
+stack work_guard guard = guard_result.get();
+guard.keep(pool);
+post(pool, task, 1U);
+post(ordered, task, 2U);
+after(pool, 5U, stop_task, pool);
+```
+
+Executors and strands are posting targets, not threads. `join` accepts only a `thread`; a borrowed
+heap owner that crosses into an executor or strand task without `move` is `ZLANG3016`.

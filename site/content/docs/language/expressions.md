@@ -13,9 +13,12 @@ Supported operators:
 
 ```text
 + - * / % == != < > <= >= && || !
+& | ^ ~ << >>
+condition ? when_true : when_false
 ```
 
-Arithmetic operators also have compound forms such as `+=`, `-=` and `*=`.
+Arithmetic operators also have compound forms such as `+=`, `-=` and `*=`. Bitwise operators accept
+integral operands and shifts take a `uint32` count.
 
 Binary arithmetic and comparisons require both operands to have the same type. There is no implicit numeric conversion. Use `to_int32`, `to_uint32`, `to_int64`, `to_uint64`, `to_float` or `to_double`.
 
@@ -24,7 +27,7 @@ Binary arithmetic and comparisons require both operands to have the same type. T
 Inside a function with an array and a struct value, indexed reads and field writes use these forms:
 
 ```zlang
-int32 first = values[0];
+stack int32 first = values[0];
 point.x = 3;
 ```
 
@@ -35,7 +38,7 @@ String indexing reads one byte as `uint32`. String elements are read-only. Array
 String literals fold at compile time. Concatenation involving a variable needs an explicit string capacity and copies into caller-owned storage:
 
 ```zlang
-string[32] full = prefix + " value";
+stack string[32] full = prefix + " value";
 ```
 
 Here `prefix` is a declared `string`.
@@ -47,7 +50,7 @@ Here `prefix` is a declared `string`.
 ```zlang
 import { write } from "@std/io";
 
-function main(): int32 {
+function main(): clone int32 {
     write("Hello");
     return 0;
 }

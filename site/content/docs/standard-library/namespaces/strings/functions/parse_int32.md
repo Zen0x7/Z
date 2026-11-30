@@ -56,7 +56,7 @@ zlang_std_result_i32_status_t app_local_value =
 import { parse_int32 } from "@std/strings";
 import { write } from "@std/io";
 
-function main(): int32 {
+function main(): clone int32 {
     stack result_type<int32, status_code> parsed = parse_int32("42");
     write(parsed.get());
     return 0;

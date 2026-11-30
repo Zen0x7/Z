@@ -1156,7 +1156,7 @@ const char *zlang_std_native_c_type(const char *name) {
     if (name != NULL && strcmp(name, "mutex") == 0) {
         return "zlang_mutex_t";
     }
-    if (name != NULL && (strcmp(name, "thread_handle") == 0 || strcmp(name, "thread") == 0)) {
+    if (name != NULL && strcmp(name, "thread") == 0) {
         return "zlang_thread_t";
     }
     if (name != NULL && strcmp(name, "work_guard") == 0) {

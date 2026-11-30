@@ -55,11 +55,12 @@ zlang_std_result_i32_status_t app_local_result =
 
 ```zlang
 import { read } from "@std/io";
+import { write } from "@std/io";
 
-function main(): int32 {
-    string[32] line;
-    result_type<int32, status_code> count = read(line);
-    write(count.value);
+function main(): clone int32 {
+    stack string[32] line;
+    stack result_type<int32, status_code> count = read(line);
+    write(count.get());
     return 0;
 }
 ```

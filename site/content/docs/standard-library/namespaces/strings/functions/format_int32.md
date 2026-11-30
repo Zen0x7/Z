@@ -58,7 +58,7 @@ zlang_std_result_i32_status_t app_local_written =
 import { format_int32 } from "@std/strings";
 import { write } from "@std/io";
 
-function main(): int32 {
+function main(): clone int32 {
     stack string[16] text;
     stack result_type<int32, status_code> written = format_int32(42, text);
     write(written.get());

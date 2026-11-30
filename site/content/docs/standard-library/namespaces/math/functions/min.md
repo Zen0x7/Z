@@ -94,8 +94,8 @@ zlang_std_result_i32_status_t app_local_result = zlang_std_math_min_i32(2, 3);
 import { write } from "@std/io";
 import { min } from "@std/math";
 
-function main(): int32 {
-    result_type<int32, status_code> result = min(2, 3);
+function main(): clone int32 {
+    stack result_type<int32, status_code> result = min(2, 3);
     write(result.get());
     write("\n");
     return 0;

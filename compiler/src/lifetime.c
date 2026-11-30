@@ -160,11 +160,9 @@ static void zlang_lifetime_mark_transfers(const zlang_program_t *program,
     }
     if (_expression_k->kind_ == zlang_expression_call_ ||
         _expression_k->kind_ == zlang_expression_spawn_ ||
-        _expression_k->kind_ == zlang_expression_submit_ ||
         _expression_k->kind_ == zlang_expression_post_ ||
         _expression_k->kind_ == zlang_expression_timer_) {
-        const size_t _argument_start_k = (_expression_k->kind_ == zlang_expression_submit_ ||
-                                          _expression_k->kind_ == zlang_expression_post_ ||
+        const size_t _argument_start_k = (_expression_k->kind_ == zlang_expression_post_ ||
                                           _expression_k->kind_ == zlang_expression_timer_)
                                              ? 2U
                                              : 0U;
@@ -201,8 +199,7 @@ static size_t zlang_lifetime_collect_masks(const zlang_program_t *program,
     }
     for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
         const zlang_ast_expression_t *const _expression_k = &program->expressions_[_index];
-        const bool _async_call_k = _expression_k->kind_ == zlang_expression_submit_ ||
-                                   _expression_k->kind_ == zlang_expression_post_ ||
+        const bool _async_call_k = _expression_k->kind_ == zlang_expression_post_ ||
                                    _expression_k->kind_ == zlang_expression_timer_;
         const char *_target_name_k = _expression_k->name_;
         size_t _argument_start_k = 0U;

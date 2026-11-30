@@ -27,7 +27,7 @@ import { generate_uint64 } from "@std/random";
 ## Signature
 
 ```zlang
-function generate_uint64(clone uint64 from, clone uint64 to): result_type<uint64, status_code>
+function generate_uint64(clone uint64 low, clone uint64 high): result_type<uint64, status_code>
 ```
 
 Both parameters are passed by value.
@@ -36,14 +36,14 @@ Both parameters are passed by value.
 
 | Name | Type | Mode | Meaning |
 | --- | --- | --- | --- |
-| `from` | `uint64` | clone | Lower bound of the inclusive range |
-| `to` | `uint64` | clone | Upper bound of the inclusive range |
+| `low` | `uint64` | clone | Lower bound of the inclusive range |
+| `high` | `uint64` | clone | Upper bound of the inclusive range |
 
-`from` must not be greater than `to`. The full unsigned 64-bit range is allowed.
+`low` must not be greater than `high`. The full unsigned 64-bit range is allowed.
 
 ## Result
 
-`value`/`get()` holds one `uint64` in `[from, to]`. Both bounds are reachable. `code` is a `status_code` set to `STATUS_SUCCESS` for valid bounds, and `what` is a bounded read-only view of the fixed status message. The C helper returns `zlang_std_result_u64_status_t`, not a bare `uint64_t`. Do not expect a specific value or sequence.
+`value`/`get()` holds one `uint64` in `[low, high]`. Both bounds are reachable. `code` is a `status_code` set to `STATUS_SUCCESS` for valid bounds, and `what` is a bounded read-only view of the fixed status message. The C helper returns `zlang_std_result_u64_status_t`, not a bare `uint64_t`. Do not expect a specific value or sequence.
 
 ## Bounds and ownership
 
@@ -51,7 +51,7 @@ Both bounds are values. The generator changes the injected runtime context and d
 
 ## Errors and traps
 
-`from > to` traps with `ZLANG_TRAP_INVALID_ARGUMENT` (code 4), and generated C terminates through the runtime trap sink. A trapped call returns no result. There is no recoverable error status: every returned `code` is `STATUS_SUCCESS`.
+`low > high` traps with `ZLANG_TRAP_INVALID_ARGUMENT` (code 4), and generated C terminates through the runtime trap sink. A trapped call returns no result. There is no recoverable error status: every returned `code` is `STATUS_SUCCESS`.
 
 ## State and concurrency
 
@@ -93,8 +93,8 @@ int main(void) {
 import { write } from "@std/io";
 import { generate_uint64 } from "@std/random";
 
-function main(): int32 {
-    result_type<uint64, status_code> result = generate_uint64(1u64, 6u64);
+function main(): clone int32 {
+    stack result_type<uint64, status_code> result = generate_uint64(1u64, 6u64);
     write(result.get());
     write("\n");
     return 0;

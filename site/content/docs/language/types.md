@@ -7,7 +7,8 @@ navigation:
 
 # Types
 
-Zlang has eight numeric and scalar primitives, plus structs and enums.
+Zlang has eight numeric and scalar primitives, plus `arguments`, arrays, views, user-defined types
+and native results.
 
 | Zlang | Meaning | Emitted C |
 | --- | --- | --- |
@@ -23,12 +24,12 @@ Zlang has eight numeric and scalar primitives, plus structs and enums.
 There is no implicit conversion between numeric types. Use explicit conversion calls. Each call takes one numeric operand; the declarations below appear inside a function.
 
 ```zlang
-int32 a = to_int32(value);
-uint32 b = to_uint32(value);
-int64 c = to_int64(value);
-uint64 d = to_uint64(value);
-float e = to_float(value);
-double f = to_double(value);
+stack int32 a = to_int32(3.75);
+stack uint32 b = to_uint32(7);
+stack int64 c = to_int64(9U);
+stack uint64 d = to_uint64(9U);
+stack float e = to_float(7);
+stack double f = to_double(7);
 ```
 
 Conversions to signed integer types truncate floating-point input toward zero. They trap on non-finite input and when the result is out of range. Floating arithmetic follows IEEE-754, so division by zero produces infinity or NaN instead of a Zlang trap.
@@ -40,8 +41,8 @@ A string is a non-owning view over bytes. It never allocates. A string built wit
 An array is fixed-shape. Its capacity is part of its type. Arrays with different extents are different types.
 
 ```zlang
-array[4] int32 values;
-array[8] string[32] names;
+stack array[4] int32 values;
+stack array[8] string[32] names;
 ```
 
 See [Declarations](/docs/language/declarations) for declaration syntax.

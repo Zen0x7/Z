@@ -18,7 +18,7 @@ function <name>(<parameter-list>): <return-type> {
 A parameter is `<const?> <mode> <type> <name>`, where `<mode>` is `clone` or `reference`. Every parameter must state a mode.
 
 ```zlang
-function add(clone int32 left, clone int32 right): int32 {
+function add(clone int32 left, clone int32 right): clone int32 {
     return left + right;
 }
 ```
@@ -33,7 +33,7 @@ Parameter and return types spell their element type. Arrays use `array<T>` in si
 
 ```zlang
 function sum(clone array<int32> values): clone int32 { ... }
-function first(clone view<int32> window): int32 { ... }
+function first(clone view<int32> window): clone int32 { ... }
 ```
 
 A result category is part of the function contract. `reference T` emits a C pointer and callers bind
@@ -64,7 +64,7 @@ for an independent copy.
 ```zlang
 function copy_value(): clone string { ... }        // plain return copies
 function borrow_value(): reference string { ... }   // plain return borrows
-function move_value(): string { ... }               // requires return move expr
+function move_value(): clone string { ... }               // requires return move expr
 ```
 
 `clone` and `reference` use a plain `return expr;`. A value result uses `return move expr;`.
@@ -75,18 +75,18 @@ stack copy into a move.
 
 ```zlang
 struct Counter {
-    int32 value;
+    stack int32 value;
 
     constructor(clone int32 initial) {
         value = initial;
     }
 
-    function increment(): int32 {
+    function increment(): clone int32 {
         value += 1;
         return value;
     }
 
-    static function zero(): Counter {
+    static function zero(): clone Counter {
         return Counter(0);
     }
 }
@@ -110,12 +110,12 @@ Instance methods are virtual by default. A polymorphic hierarchy emits one inter
 
 ```zlang
 interface Named {
-    int32 value;
+    stack int32 value;
     function label(): int32;
 }
 
 trait NamedTrait requires Named {
-    function label(): int32 {
+    function label(): clone int32 {
         return self.value;
     }
 }
@@ -123,7 +123,7 @@ trait NamedTrait requires Named {
 struct Shape implements Named {
     use NamedTrait;
 
-    int32 value;
+    stack int32 value;
 }
 ```
 

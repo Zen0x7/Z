@@ -412,6 +412,14 @@ if(ZLANG_BUILD_TESTS)
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_compile_generated_c.cmake)
     set_tests_properties(zlang.cli.compiles_stateful_calls PROPERTIES LABELS module:cli)
 
+    add_test(NAME zlang.cli.doc_examples
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DDOCS_DIR=${CMAKE_SOURCE_DIR}/site/content/docs
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/doc_examples
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_doc_examples.cmake)
+    set_tests_properties(zlang.cli.doc_examples PROPERTIES LABELS module:cli)
+
     add_test(NAME zlang.cli.negative_corpus
              COMMAND ${CMAKE_COMMAND}
                      -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>

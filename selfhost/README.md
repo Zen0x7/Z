@@ -30,10 +30,15 @@ The production `zlang` driver compiles `selfhost/src/*.zlang` into
 
 ### SH2 — fixed point
 
-`zlang_selfhost` reads `selfhost/src/compiler.zlang` from standard input and writes C to standard
-output. The emitted C is built as `zlang_stage1`. Stage 1 compiles the same source into `stage2.c`;
-stage 2 builds `zlang_stage2`. `stage1.c` and `stage2.c` must be byte-identical. This point is
-verified by `zlang.cli.selfhost` in CTest.
+`zlang_selfhost` takes the module files in dependency order and writes C to standard output:
+
+```sh
+./bin/zlang_selfhost src/output.zlang src/lexer.zlang src/emit.zlang src/main.zlang > build/stage1.c
+```
+
+The emitted C is built as `zlang_stage1`. Stage 1 compiles the same sources into `stage2.c`; stage 2
+builds `zlang_stage2`. `stage1.c` and `stage2.c` must be byte-identical. This point is verified by
+`zlang.cli.selfhost` in CTest.
 
 ### SH3 — conformance
 

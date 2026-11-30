@@ -20,6 +20,7 @@ A namespace is a standard library domain. Each one groups functions and types un
 | [Math](/docs/standard-library/namespaces/math) | `@std/math` | Bounded scalar math overloads. |
 | [Strings](/docs/standard-library/namespaces/strings) | `@std/strings` | Bounded string comparison and search. |
 | [Program options](/docs/standard-library/namespaces/program_options) | `@std/program_options` | Explicit access to host arguments and flags. |
+| [Execution](/docs/standard-library/namespaces/concurrent) | `@stdlib/concurrent` | Execution handles: threads, executors, strands, timers and work guards. |
 
 Only implemented domains appear here. Proposed domains have no reference pages.
 

@@ -105,8 +105,8 @@ zlang_std_result_bool_status_t app_local__has = zlang_std_program_options_has_op
 import { write } from "@std/io";
 import { argument_count, has_option } from "@std/program_options";
 
-function main(int32 argc, arguments argv): int32 {
-    result_type<boolean, status_code> found = has_option(argv, "--verbose");
+function main(int32 argc, arguments argv): clone int32 {
+    stack result_type<boolean, status_code> found = has_option(argv, "--verbose");
     write(found.get());
     write("\n");
     return 0;

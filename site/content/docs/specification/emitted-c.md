@@ -104,20 +104,20 @@ Source:
 import { write } from "@std/io";
 
 struct Pair<T, U> {
-    T first;
-    U second;
+    stack T first;
+    stack U second;
 }
 
-function identity<T>(clone T value): T {
+function identity<T>(clone T value): clone T {
     return value;
 }
 
-function main(): int32 {
-    Pair<int32, boolean> pair;
+function main(): clone int32 {
+    stack Pair<int32, boolean> pair;
     pair.first = 7;
     pair.second = true;
 
-    int32 value = identity<int32>(pair.first);
+    stack int32 value = identity<int32>(pair.first);
     write(value);
     write(" ");
     write(pair.second);

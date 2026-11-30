@@ -114,8 +114,8 @@ zlang_std_result_string_status_t app_local__value = zlang_std_program_options_op
 import { write } from "@std/io";
 import { argument_count, option_value } from "@std/program_options";
 
-function main(int32 argc, arguments argv): int32 {
-    result_type<string, status_code> value = option_value(argv, "--name");
+function main(int32 argc, arguments argv): clone int32 {
+    stack result_type<string, status_code> value = option_value(argv, "--name");
     write(value.get());
     write("\n");
     return 0;

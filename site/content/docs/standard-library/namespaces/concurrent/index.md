@@ -17,5 +17,9 @@ target. A `thread` calls `run()` on an executor; only the thread is joined. `pos
 to an executor or strand. `after` publishes a timer handler to an executor. `work_guard` keeps an
 executor polling.
 
-These names come from the standard library. The compiler lowers them to internal ownership and
-CFG nodes, but they are not language keywords.
+These names are reserved words. The compiler parses them as built-in calls, lowers them to runtime
+entry points, and rejects a user declaration with the same name. Each name activates one macro:
+`ZLANG_STD_CONCURRENT_EXECUTOR`, `_STRAND`, `_WORK_GUARD`, `_POST`, `_TIMER`, `_SPAWN` and `_JOIN`.
+`strand` and `make_strand` share `ZLANG_STD_CONCURRENT_STRAND`, and `after` activates
+`ZLANG_STD_CONCURRENT_TIMER`. The macros select the helpers in
+`zlang/standard/concurrent/concurrent.h`.

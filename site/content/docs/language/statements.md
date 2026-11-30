@@ -28,7 +28,7 @@ Conditions for `if`, `while` and `for` must be `boolean`. `repeat` takes an `uin
 ```zlang
 import { write } from "@std/io";
 
-function main(): int32 {
+function main(): clone int32 {
     for (int32 index = 0; index < 3; index += 1) {
         if (index == 1) {
             continue;

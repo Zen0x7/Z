@@ -1,0 +1,9 @@
+function make(): int32 {
+    unique heap int32 value = 7;
+    return move value;
+}
+
+function main(): clone int32 {
+    unique heap int32 result = make();
+    return 0;
+}

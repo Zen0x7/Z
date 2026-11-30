@@ -96,12 +96,12 @@ zlang_std_result_bool_status_t app_local_found = zlang_std_strings_contains(zlan
 import { contains } from "@std/strings";
 import { write } from "@std/io";
 
-function main(): int32 {
-    result_type<boolean, status_code> found = contains("abc", "b");
+function main(): clone int32 {
+    stack result_type<boolean, status_code> found = contains("abc", "b");
     write(found.get());
     write("\n");
-    result_type<boolean, status_code> missing = contains("abc", "z");
-    write(missing.value());
+    stack result_type<boolean, status_code> missing = contains("abc", "z");
+    write(missing.get());
     write("\n");
     return 0;
 }

@@ -24,6 +24,7 @@ Start with [conventions](/docs/standard-library/conventions) if you are new to i
 | Math | `@std/math` | implemented |
 | Strings | `@std/strings` | implemented |
 | Program options | `@std/program_options` | implemented |
+| Execution | `@stdlib/concurrent` | implemented |
 
 Other domains are proposed. They have no implemented functions and no reference pages in this section.
 

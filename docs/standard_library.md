@@ -2,7 +2,7 @@
 
 **Status:** implemented in Zlang 0.25; since Zlang 0.37 every registered standard function returns
 `result_type<T, status_code>`. The catalog below is the allowed namespace map; the registered
-functions live in `io`, `math`, `program_options`, `random` and `strings`.
+functions live in `concurrent`, `io`, `math`, `program_options`, `random` and `strings`.
 User modules are resolved through the same import syntax with relative paths and `zlang.yaml` aliases.
 
 The following domains are **planned only** and are not registered or importable yet:
@@ -89,12 +89,13 @@ import { parse_int32, starts_with, to_upper } from "text";
 
 ## Uniform result contract (0.37)
 
-Every registered standard function in `io`, `math`, `program_options`, `random` and `strings`
-returns `result_type<T, status_code>`. `T` is the function's obvious ideal value, `code` is a
+Every registered standard function in `concurrent`, `io`, `math`, `program_options`, `random` and
+`strings` returns `result_type<T, status_code>`. `T` is the function's obvious ideal value, `code` is a
 `status_code`, and `what` is a bounded read-only message view. The payloads follow the function
 names: numeric results for `math` and the numeric `random` generators, the transferred `int32` byte
 count for `io`, the `uint32` argument count or a bounded `string`/`boolean` value for
-`program_options`, and a `string` or `boolean` value for `strings`. An emitter, header or
+`program_options`, a `string` or `boolean` value for `strings`, and the matching execution handle or
+`void` for `concurrent`. An emitter, header or
 registration entry that gives a stdlib function a bare scalar return is out of conformance.
 
 A pure or total function returns `STATUS_SUCCESS` for valid input. Programmer and resource errors
@@ -168,9 +169,8 @@ implemented.
 | `algorithms` | Operations over fixed arrays and structs | `sort_int32`, `reverse_int32`, `find_int32`, `contains_int32`, `min_int32`, `max_int32`, `sum_int32` | pure, bounded, foldable when inputs are constant |
 | `math` | Scalar numeric operations beyond checked builtins | `abs`, `clamp`, `min`, `max`, `sqrt` | pure, overloads resolved by operand types |
 | `io` | Process input and output | `write`, `read`, `read_line` | bounded, overloads resolved by operand type |
-| `strings` | Bounded string operations | `compare`, `contains`, `starts_with` | pure, non-owning views |
+| `strings` | Bounded string operations | `compare`, `contains`, `starts_with`, `parse_int32`, `format_int32` | pure, non-owning views |
 | `encoding` | Byte-to-text and text-to-byte transforms | `encode_hex`, `decode_hex`, `encode_base64`, `decode_base64`, `utf8_length` | pure, bounded, explicit capacity |
-| `math` | Scalar numeric operations beyond checked builtins | `abs_int32`, `clamp_int32`, `gcd_int32`, `pow_uint32`, `sqrt_uint32` | pure, foldable when operands are constant |
 | `memory` | Direct bounded byte operations | `copy_bytes`, `fill_bytes`, `compare_bytes`, `zero_bytes` | pure, bounded, caller-owned buffers |
 
 ### Effectful domains
@@ -183,6 +183,8 @@ implemented.
 | `filesystem` | Files and directories | `open_file`, `read_file`, `write_file`, `file_exists`, `close_file` | resource-based, explicit close |
 | `networking` | Sockets and protocols | `tcp_listener`, `tcp_connect`, `send_bytes`, `receive_bytes`, `close_socket` | resource-based, explicit close |
 | `system` | Process and environment access | `exit_process`, `args_count`, `arg_at`, `environment_get` | effectful, platform-dependent |
+| `program_options` | Bootstrap program-option access | `argument_count`, `argument_at`, `has_flag`, `has_option`, `option_value` | effectful, reads the process argument vector |
+| `concurrent` | Execution handles and scheduled work | `executor`, `strand`, `make_strand`, `work_guard`, `post`, `after`, `spawn`, `join` | effectful, returns `result_type<T, status_code>` |
 
 `generate_float32` and `generate_float64` use the same deterministic PRNG as the int32 generators.
 They produce values in `[from, to)` and trap on invalid or non-finite bounds. `cryptography` remains

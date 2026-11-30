@@ -34,7 +34,7 @@ No function in this domain parses `--name=value` syntax or allocates storage. Su
 `main` receives the view through its two implicit host parameters:
 
 ```zlang
-function main(int32 argc, arguments argv): int32 {
+function main(int32 argc, arguments argv): clone int32 {
     return 0;
 }
 ```

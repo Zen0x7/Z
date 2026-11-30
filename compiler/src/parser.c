@@ -960,7 +960,6 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
     case zlang_token_executor_:
     case zlang_token_strand_:
     case zlang_token_timer_:
-    case zlang_token_submit_:
     case zlang_token_post_:
     case zlang_token_make_strand_:
     case zlang_token_work_guard_:
@@ -989,10 +988,8 @@ static bool zlang_parse_primary(zlang_parser_t *parser,
             _kind_k = zlang_expression_work_guard_;
         } else if (_token_k->kind_ == zlang_token_timer_ || _token_k->kind_ == zlang_token_after_) {
             _kind_k = zlang_expression_timer_;
-        } else if (_token_k->kind_ == zlang_token_post_) {
-            _kind_k = zlang_expression_post_;
         } else {
-            _kind_k = zlang_expression_submit_;
+            _kind_k = zlang_expression_post_;
         }
         parser->expressions_[_expression_k].kind_ = _kind_k;
         parser->expressions_[_expression_k].name_ = _token_k->text_;
@@ -2290,24 +2287,6 @@ static bool zlang_parse_struct(zlang_parser_t *parser) {
     const char *_uses_names_k[4] = {NULL};
     size_t _implements_count_k = 0U;
     const char *_implements_names_k[4] = {NULL};
-    if (zlang_parser_current(parser)->kind_ == zlang_token_uses_) {
-        zlang_parser_advance(parser);
-        for (;;) {
-            const zlang_token_t *const _trait_k = zlang_parser_current(parser);
-            if (!zlang_parser_expect(parser, zlang_token_identifier_, "expected a trait name")) {
-                return false;
-            }
-            if (_uses_count_k >= 4U) {
-                zlang_parser_unsupported(parser, "trait capacity exceeded");
-                return false;
-            }
-            _uses_names_k[_uses_count_k++] = _trait_k->text_;
-            if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
-                break;
-            }
-            zlang_parser_advance(parser);
-        }
-    }
     if (zlang_parser_current(parser)->kind_ == zlang_token_implements_) {
         zlang_parser_advance(parser);
         for (;;) {

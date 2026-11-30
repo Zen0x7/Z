@@ -10,8 +10,8 @@ navigation:
 The compiler prints errors with a stable code and a source location. For this source:
 
 ```zlang
-function main(): int32 {
-    int32 value = 1 @ 2;
+function main(): clone int32 {
+    stack int32 value = 1 @ 2;
     return 0;
 }
 ```
@@ -52,8 +52,21 @@ Each line gives a file, line, column and code. `zlang` can print more than one d
 | `ZLANG3009` | Shared static nesting (warning) |
 | `ZLANG3010` | Illegal move |
 | `ZLANG3011` | Heap control-flow lifetime violation |
+| `ZLANG3012` | Thread is never joined |
+| `ZLANG3013` | Unsupported `spawn` argument |
+| `ZLANG3014` | Ownership leak on this return |
+| `ZLANG3015` | Ownership double release |
+| `ZLANG3016` | Borrowed owner crosses into a spawned domain |
+| `ZLANG3017` | Invalid native move |
+| `ZLANG3018` | Invalid lock order |
+| `ZLANG3019` | Specialization capacity exceeded |
+| `ZLANG3020` | Shared heap ownership cycle |
+| `ZLANG3021` | Heap declaration requires `unique` or `shared` |
+| `ZLANG3022` | Recursion requires the `recursive` annotation |
+| `ZLANG3023` | Weak heap handle used after its shared owner |
 
-Warnings use the `warning` prefix and do not stop compilation.
+Warnings use the `warning` prefix and do not stop compilation. `zlang explain ZLANGnnnn` prints the
+meaning and a suggested fix for every code in this table.
 
 ## Runtime traps
 

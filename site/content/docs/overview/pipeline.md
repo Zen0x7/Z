@@ -10,10 +10,10 @@ navigation:
 The compiler is a sequence of small stages:
 
 ```console
-source.zlang -> lexer -> parser -> semantics -> lifetime -> planner -> emitter -> C compiler
+source.zlang -> lexer -> parser -> semantics -> ownership/CFG -> lifetime plan -> memory planner -> emitter -> certificate -> C compiler
 ```
 
-The lexer reads source text. The parser builds a flat AST. Semantic analysis binds names and checks types. The lifetime pass plans heap ownership and releases. The planner decides storage. The emitter writes C11.
+The lexer reads source text. The parser builds a flat AST. Semantic analysis binds names and checks types. The ownership pass builds a control-flow graph and checks moves, borrows, lock order and cycles. The lifetime plan assigns one release per owner on every path. The memory planner decides storage. The emitter writes C11. The certificate step hashes the source, the emitted C and the plan for `zlang_verify`.
 
 `zlang --emit-c` stops after the emitter. Without that flag, the driver calls the host C compiler.
 

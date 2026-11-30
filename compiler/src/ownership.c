@@ -938,7 +938,6 @@ static void zlang_ownership_assign_domains(const zlang_program_t *program,
         if (_expression_k->kind_ == zlang_expression_spawn_) {
             _target_name_k = _expression_k->name_;
         } else if ((_expression_k->kind_ == zlang_expression_post_ ||
-                    _expression_k->kind_ == zlang_expression_submit_ ||
                     _expression_k->kind_ == zlang_expression_timer_) &&
                    _expression_k->argument_count_ > 1U &&
                    _expression_k->argument_indices_[1] < program->expression_count_) {
@@ -993,7 +992,6 @@ static bool zlang_ownership_function_is_spawned(const zlang_program_t *program,
         if (_expression_k->kind_ == zlang_expression_spawn_) {
             _target_name_k = _expression_k->name_;
         } else if ((_expression_k->kind_ == zlang_expression_post_ ||
-                    _expression_k->kind_ == zlang_expression_submit_ ||
                     _expression_k->kind_ == zlang_expression_timer_) &&
                    _expression_k->argument_count_ > 1U &&
                    _expression_k->argument_indices_[1] < program->expression_count_) {
@@ -1049,7 +1047,6 @@ static bool zlang_ownership_check_thread_borrows(const zlang_program_t *program,
         const bool _async_k = _expression_k->kind_ == zlang_expression_call_ ||
                               _expression_k->kind_ == zlang_expression_spawn_ ||
                               _expression_k->kind_ == zlang_expression_post_ ||
-                              _expression_k->kind_ == zlang_expression_submit_ ||
                               _expression_k->kind_ == zlang_expression_timer_;
         if (!_async_k || _expression_k->name_ == NULL) {
             continue;
@@ -1060,8 +1057,7 @@ static bool zlang_ownership_check_thread_borrows(const zlang_program_t *program,
             continue;
         }
         size_t _argument_start_k = 0U;
-        if (_expression_k->kind_ == zlang_expression_post_ ||
-            _expression_k->kind_ == zlang_expression_submit_) {
+        if (_expression_k->kind_ == zlang_expression_post_) {
             _argument_start_k = 2U;
         } else if (_expression_k->kind_ == zlang_expression_timer_) {
             _argument_start_k = 3U;

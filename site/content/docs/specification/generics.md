@@ -11,11 +11,11 @@ A generic declaration lists type parameters after the name. An application suppl
 
 ```zlang
 struct Pair<T, U> {
-    T first;
-    U second;
+    stack T first;
+    stack U second;
 }
 
-function identity<T>(clone T value): T {
+function identity<T>(clone T value): clone T {
     return value;
 }
 ```
@@ -30,7 +30,12 @@ int32 value = identity<int32>(pair.first);
 A type parameter may require named interfaces inside the generic parameter list:
 
 ```zlang
-function describe<T implements { Named, Other }>(clone T value): string {
+interface Named {
+    stack int32 value;
+    function label(): clone string;
+}
+
+function describe<T implements { Named }>(clone T value): clone string {
     return value.label();
 }
 ```

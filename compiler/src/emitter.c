@@ -511,9 +511,8 @@ static const char *zlang_c_type(const char *type_name) {
         return "zlang_arguments_t";
     }
     if (strncmp(type_name, "atomic_", 7U) == 0 || strcmp(type_name, "mutex") == 0 ||
-        strcmp(type_name, "shared_mutex") == 0 || strcmp(type_name, "thread_handle") == 0 ||
-        strcmp(type_name, "executor") == 0 || strcmp(type_name, "strand") == 0 ||
-        strcmp(type_name, "timer") == 0) {
+        strcmp(type_name, "shared_mutex") == 0 || strcmp(type_name, "executor") == 0 ||
+        strcmp(type_name, "strand") == 0 || strcmp(type_name, "timer") == 0) {
         return zlang_std_native_c_type(type_name);
     }
     return "void";
@@ -538,7 +537,7 @@ static const char *zlang_default_initializer(const char *type_name) {
     if (strcmp(type_name, "shared_mutex") == 0) {
         return "ZLANG_SHARED_MUTEX_INIT";
     }
-    if (strcmp(type_name, "thread_handle") == 0) {
+    if (strcmp(type_name, "thread") == 0) {
         return "ZLANG_THREAD_INIT";
     }
     if (strcmp(type_name, "executor") == 0 || strcmp(type_name, "strand") == 0 ||
@@ -2517,7 +2516,6 @@ static const char *zlang_expression_type(const zlang_program_t *program,
     case zlang_expression_work_guard_:
         return "result_type<work_guard,status_code>";
     case zlang_expression_timer_:
-    case zlang_expression_submit_:
     case zlang_expression_post_:
         return "result_type<void,status_code>";
     case zlang_expression_call_: {
@@ -4058,8 +4056,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             _receiver_type_k != NULL &&
             (strcmp(_receiver_type_k, "executor") == 0 || strcmp(_receiver_type_k, "strand") == 0 ||
              strcmp(_receiver_type_k, "work_guard") == 0 ||
-             strcmp(_receiver_type_k, "thread") == 0 ||
-             strcmp(_receiver_type_k, "thread_handle") == 0);
+             strcmp(_receiver_type_k, "thread") == 0);
         if (_async_receiver_k && _receiver_symbol_k != NULL) {
             const char *const _receiver_k = _receiver_symbol_k->generated_name_;
             const char *const _method_k = _expression_k->name_;
@@ -4369,7 +4366,6 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
     case zlang_expression_work_guard_:
         return zlang_append_text(emitter, "zlang_std_concurrent_work_guard()");
     case zlang_expression_timer_:
-    case zlang_expression_submit_:
     case zlang_expression_post_: {
         char _helper_k[ZLANG_EMITTED_NAME_CAPACITY];
         char _context_k[ZLANG_EMITTED_NAME_CAPACITY];
@@ -4626,6 +4622,10 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                     return false;
                 }
             } else {
+                (void)zlang_diagnostics_add(
+                    emitter->diagnostics_, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, _expression_k->line_,
+                    _expression_k->column_,
+                    "value result requires a heap destination or a moved argument");
                 return false;
             }
             if ((_call_entry_k == NULL || !_call_entry_k->returns_handle_) &&
@@ -4958,8 +4958,7 @@ static size_t zlang_collect_function_masks(const zlang_program_t *program,
     }
     for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
         const zlang_ast_expression_t *const _expression_k = &program->expressions_[_index];
-        const bool _async_call_k = _expression_k->kind_ == zlang_expression_submit_ ||
-                                   _expression_k->kind_ == zlang_expression_timer_;
+        const bool _async_call_k = _expression_k->kind_ == zlang_expression_timer_;
         const char *_target_name_k = _expression_k->name_;
         size_t _argument_start_k = 0U;
         if (_async_call_k) {
@@ -6572,12 +6571,9 @@ static bool zlang_emit_move_source_nulls(const zlang_program_t *program, size_t 
     const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];
     if (_expression_k->kind_ == zlang_expression_call_ ||
         _expression_k->kind_ == zlang_expression_spawn_ ||
-        _expression_k->kind_ == zlang_expression_submit_ ||
         _expression_k->kind_ == zlang_expression_timer_) {
-        const size_t _argument_start_k = (_expression_k->kind_ == zlang_expression_submit_ ||
-                                          _expression_k->kind_ == zlang_expression_timer_)
-                                             ? 2U
-                                             : 0U;
+        const size_t _argument_start_k =
+            (_expression_k->kind_ == zlang_expression_timer_) ? 2U : 0U;
         for (size_t _argument = _argument_start_k;
              _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
              ++_argument) {
@@ -8722,8 +8718,7 @@ static bool zlang_activate_std_macros(const zlang_program_t *program, zlang_emit
             _uses_concurrent_k || _kind_k == zlang_expression_spawn_ ||
             _kind_k == zlang_expression_executor_ || _kind_k == zlang_expression_strand_ ||
             _kind_k == zlang_expression_make_strand_ || _kind_k == zlang_expression_work_guard_ ||
-            _kind_k == zlang_expression_timer_ || _kind_k == zlang_expression_submit_ ||
-            _kind_k == zlang_expression_post_;
+            _kind_k == zlang_expression_timer_ || _kind_k == zlang_expression_post_;
     }
     for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
         _uses_concurrent_k =
@@ -10596,8 +10591,7 @@ static bool zlang_emit_async_declarations(const zlang_program_t *program,
     bool _header_k = false;
     for (size_t _expression = 0U; _expression < program->expression_count_; ++_expression) {
         const zlang_ast_expression_t *const _async_k = &program->expressions_[_expression];
-        if ((_async_k->kind_ != zlang_expression_submit_ &&
-             _async_k->kind_ != zlang_expression_post_ &&
+        if ((_async_k->kind_ != zlang_expression_post_ &&
              _async_k->kind_ != zlang_expression_timer_) ||
             _async_k->argument_count_ < 2U) {
             continue;

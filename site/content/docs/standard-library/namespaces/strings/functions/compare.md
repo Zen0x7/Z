@@ -100,12 +100,12 @@ zlang_std_result_i32_status_t app_local_smaller = zlang_std_strings_compare(zlan
 import { compare } from "@std/strings";
 import { write } from "@std/io";
 
-function main(): int32 {
-    result_type<int32, status_code> smaller = compare("abc", "abd");
+function main(): clone int32 {
+    stack result_type<int32, status_code> smaller = compare("abc", "abd");
     write(smaller.get());
     write("\n");
-    result_type<int32, status_code> equal = compare("abc", "abc");
-    write(equal.value());
+    stack result_type<int32, status_code> equal = compare("abc", "abc");
+    write(equal.get());
     write("\n");
     return 0;
 }

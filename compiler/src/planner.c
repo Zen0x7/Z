@@ -111,7 +111,7 @@ static bool zlang_element_size(const zlang_program_t *program, const char *type_
         *size = 16U;
         return true;
     }
-    if (strcmp(type_name, "thread_handle") == 0 || strcmp(type_name, "thread") == 0) {
+    if (strcmp(type_name, "thread") == 0) {
         *size = 32U;
         return true;
     }

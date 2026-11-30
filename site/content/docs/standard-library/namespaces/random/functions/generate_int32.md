@@ -27,7 +27,7 @@ import { generate_int32 } from "@std/random";
 ## Signature
 
 ```zlang
-function generate_int32(clone int32 from, clone int32 to): result_type<int32, status_code>
+function generate_int32(clone int32 low, clone int32 high): result_type<int32, status_code>
 ```
 
 Both parameters are passed by value.
@@ -36,14 +36,14 @@ Both parameters are passed by value.
 
 | Name | Type | Mode | Meaning |
 | --- | --- | --- | --- |
-| `from` | `int32` | clone | Lower bound of the inclusive range |
-| `to` | `int32` | clone | Upper bound of the inclusive range |
+| `low` | `int32` | clone | Lower bound of the inclusive range |
+| `high` | `int32` | clone | Upper bound of the inclusive range |
 
-`from` must not be greater than `to`. The full `int32` range is allowed.
+`low` must not be greater than `high`. The full `int32` range is allowed.
 
 ## Result
 
-`value`/`get()` holds one `int32` in `[from, to]`. Both bounds are reachable. `code` is a `status_code` set to `STATUS_SUCCESS` for valid bounds, and `what` is a bounded read-only view of the fixed status message. The C helper returns `zlang_std_result_i32_status_t`, not a bare `int32_t`. Do not expect a specific value or sequence.
+`value`/`get()` holds one `int32` in `[low, high]`. Both bounds are reachable. `code` is a `status_code` set to `STATUS_SUCCESS` for valid bounds, and `what` is a bounded read-only view of the fixed status message. The C helper returns `zlang_std_result_i32_status_t`, not a bare `int32_t`. Do not expect a specific value or sequence.
 
 ## Bounds and ownership
 
@@ -51,7 +51,7 @@ Both bounds are values. The generator changes the injected runtime context and d
 
 ## Errors and traps
 
-`from > to` traps with `ZLANG_TRAP_INVALID_ARGUMENT` (code 4), and generated C terminates through the runtime trap sink. A trapped call returns no result. There is no recoverable error status: every returned `code` is `STATUS_SUCCESS`.
+`low > high` traps with `ZLANG_TRAP_INVALID_ARGUMENT` (code 4), and generated C terminates through the runtime trap sink. A trapped call returns no result. There is no recoverable error status: every returned `code` is `STATUS_SUCCESS`.
 
 ## State and concurrency
 
@@ -98,8 +98,8 @@ zlang_std_result_i32_status_t app_local_result =
 import { write } from "@std/io";
 import { generate_int32 } from "@std/random";
 
-function main(): int32 {
-    result_type<int32, status_code> result = generate_int32(1, 6);
+function main(): clone int32 {
+    stack result_type<int32, status_code> result = generate_int32(1, 6);
     write(result.get());
     write("\n");
     return 0;

@@ -9,7 +9,17 @@ navigation:
 
 Identifiers start with a letter or underscore. They continue with letters, digits or underscores.
 
-Source programs in this guide use these keywords: `array`, `arguments`, `boolean`, `break`, `clone`, `const`, `continue`, `double`, `else`, `enum`, `false`, `float`, `for`, `foreach`, `from`, `function`, `if`, `import`, `in`, `int32`, `int64`, `length`, `reference`, `repeat`, `return`, `string`, `struct`, `true`, `uint32`, `uint64` and `while`. The lexer also reserves `constructor`, `static`, `trait`, `uses` and `requires`; no example in this guide uses them.
+The lexer reserves the following words, so none of them can name a variable, function,
+parameter or field:
+
+```text
+after arguments array atomic_int32 atomic_int64 atomic_uint32 atomic_uint64 auto boolean break
+case clone const constructor continue default do double else enum executor false float for
+foreach from function heap if implements import in int32 int64 interface join jump length
+make_strand match move mutex post recursive reference repeat requires return shared shared_lock
+shared_mutex spawn stack static strand string struct switch synchronized thread thread_local
+timer trait true uint32 uint64 unique unique_lock use variant view weak while work_guard
+```
 
 Output is a standard library function, not a keyword. Import it with `import { write } from "@std/io";`.
 
@@ -18,12 +28,12 @@ Output is a standard library function, not a keyword. Import it with `import { w
 Signed 32-bit literals are decimal. `uint32` literals end in `u` or `U`. `int64` literals end in `i64` or `I64`, and `uint64` literals end in `u64` or `U64`. Floating literals use a decimal point or an exponent; `f` or `F` marks a `float`. The declarations below appear inside a function.
 
 ```zlang
-int32 count = 10;
-uint32 limit = 3U;
-int64 big = 9000000000i64;
-uint64 wide = 18000000000000000000u64;
-double ratio = 0.5;
-float measure = 1.5f;
+stack int32 count = 10;
+stack uint32 limit = 3U;
+stack int64 big = 9000000000i64;
+stack uint64 wide = 18000000000000000000u64;
+stack double ratio = 0.5;
+stack float measure = 1.5f;
 ```
 
 Strings use double quotes and support the escapes `\"`, `\\`, `\n` and `\t`.

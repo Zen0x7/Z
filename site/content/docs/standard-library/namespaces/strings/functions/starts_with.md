@@ -96,12 +96,12 @@ zlang_std_result_bool_status_t app_local_matches = zlang_std_strings_starts_with
 import { starts_with } from "@std/strings";
 import { write } from "@std/io";
 
-function main(): int32 {
-    result_type<boolean, status_code> matches = starts_with("abc", "ab");
+function main(): clone int32 {
+    stack result_type<boolean, status_code> matches = starts_with("abc", "ab");
     write(matches.get());
     write("\n");
-    result_type<boolean, status_code> other = starts_with("abc", "bc");
-    write(other.value());
+    stack result_type<boolean, status_code> other = starts_with("abc", "bc");
+    write(other.get());
     write("\n");
     return 0;
 }

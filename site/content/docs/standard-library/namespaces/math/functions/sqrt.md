@@ -88,8 +88,8 @@ The registry records one macro per overload. The generated prologue contains `ZL
 import { write } from "@std/io";
 import { sqrt } from "@std/math";
 
-function main(): int32 {
-    result_type<double, status_code> result = sqrt(9.0);
+function main(): clone int32 {
+    stack result_type<double, status_code> result = sqrt(9.0);
     write(result.get());
     write("\n");
     return 0;

@@ -13,5 +13,5 @@ This example exercises:
 The golden C emits `zlang_point_t`, `zlang_color_t` and `ZLANG_COLOR_BLUE`.
 
 ```sh
-ctest --test-dir build --output-on-failure -R zlang.examples.features.structs_enums
+ctest --test-dir build --output-on-failure -R zlang.examples.features.records_enums
 ```

@@ -76,11 +76,13 @@ Illegal moves are `ZLANG3010`; control flow that re-enters a heap lifetime is `Z
 
 ## Concurrency types
 
-`mutex`, `shared_mutex`, `atomic_int32`, `atomic_uint32`, `atomic_int64`, `atomic_uint64` and
-`thread_handle` are built-in storage-capable types. They always need explicit storage. A `mutex`
-supports exclusive locking; a `shared_mutex` supports both `unique_lock` and `shared_lock`. A
-`thread_handle` is created by `spawn`; `executor`, `strand` and `timer` are created by their
-matching constructors. All four handles must be consumed by `join` in the same function.
+`mutex`, `shared_mutex`, `atomic_int32`, `atomic_uint32`, `atomic_int64` and `atomic_uint64` are
+built-in storage-capable types. They always need explicit storage. A `mutex` supports exclusive
+locking; a `shared_mutex` supports both `unique_lock` and `shared_lock`.
+
+`thread`, `executor`, `strand`, `timer` and `work_guard` are opaque execution handles imported from
+`@stdlib/concurrent`. Only a `thread` is joinable. `spawn` returns `result_type<thread, status_code>`;
+the other constructors return their own `result_type<..., status_code>`.
 
 ## Imports
 

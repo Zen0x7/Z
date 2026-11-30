@@ -436,10 +436,9 @@ static bool zlang_is_builtin_type(const char *name) {
                             strcmp(name, "boolean") == 0 || strcmp(name, "string") == 0 ||
                             strcmp(name, "arguments") == 0 || zlang_std_is_native_type(name) ||
                             strcmp(name, "mutex") == 0 || strcmp(name, "shared_mutex") == 0 ||
-                            strcmp(name, "thread_handle") == 0 || strcmp(name, "thread") == 0 ||
-                            strcmp(name, "executor") == 0 || strcmp(name, "strand") == 0 ||
-                            strcmp(name, "work_guard") == 0 || strcmp(name, "timer") == 0 ||
-                            strncmp(name, "atomic_", 7U) == 0);
+                            strcmp(name, "thread") == 0 || strcmp(name, "executor") == 0 ||
+                            strcmp(name, "strand") == 0 || strcmp(name, "work_guard") == 0 ||
+                            strcmp(name, "timer") == 0 || strncmp(name, "atomic_", 7U) == 0);
 }
 
 static bool zlang_is_numeric_type(const char *name);
@@ -1720,7 +1719,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             _struct_name_k != NULL &&
             (strcmp(_struct_name_k, "executor") == 0 || strcmp(_struct_name_k, "strand") == 0 ||
              strcmp(_struct_name_k, "work_guard") == 0 || strcmp(_struct_name_k, "timer") == 0 ||
-             strcmp(_struct_name_k, "thread") == 0 || strcmp(_struct_name_k, "thread_handle") == 0);
+             strcmp(_struct_name_k, "thread") == 0);
         if (_async_method_k) {
             const bool _run_k = strcmp(_expression_k->name_, "run") == 0;
             const bool _stop_k = strcmp(_expression_k->name_, "stop") == 0;
@@ -1730,9 +1729,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                    _expression_k->argument_count_ == 0U) ||
                                   (_keep_k && strcmp(_struct_name_k, "work_guard") == 0 &&
                                    _expression_k->argument_count_ == 1U) ||
-                                  (_join_method_k &&
-                                   (strcmp(_struct_name_k, "thread") == 0 ||
-                                    strcmp(_struct_name_k, "thread_handle") == 0) &&
+                                  (_join_method_k && strcmp(_struct_name_k, "thread") == 0 &&
                                    _expression_k->argument_count_ == 0U);
             if (!_valid_k) {
                 (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
@@ -1879,7 +1876,6 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
         return "result_type<work_guard,status_code>";
     }
     case zlang_expression_timer_:
-    case zlang_expression_submit_:
     case zlang_expression_post_: {
         const bool _timer_k = _expression_k->kind_ == zlang_expression_timer_;
         const char *const _first_k =
@@ -1950,7 +1946,6 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               strcmp(_parameter_type_k, "strand") == 0 ||
                                               strcmp(_parameter_type_k, "work_guard") == 0 ||
                                               strcmp(_parameter_type_k, "thread") == 0 ||
-                                              strcmp(_parameter_type_k, "thread_handle") == 0 ||
                                               strcmp(_parameter_type_k, "timer") == 0);
             if ((_parameter_k->is_reference_ && !_handle_parameter_k) || _parameter_k->is_array_ ||
                 _parameter_k->is_view_ ||
@@ -2018,7 +2013,6 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               strcmp(_parameter_type_k, "strand") == 0 ||
                                               strcmp(_parameter_type_k, "work_guard") == 0 ||
                                               strcmp(_parameter_type_k, "thread") == 0 ||
-                                              strcmp(_parameter_type_k, "thread_handle") == 0 ||
                                               strcmp(_parameter_type_k, "timer") == 0);
             if ((_parameter_k->is_reference_ && !_handle_parameter_k) || _parameter_k->is_array_ ||
                 _parameter_k->is_view_ ||
@@ -3020,8 +3014,7 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
     case zlang_statement_join_: {
         const char *const _thread_k =
             zlang_analyze_expression(context, statement->expression_, statement);
-        if (!zlang_type_matches("thread_handle", _thread_k) &&
-            !zlang_type_matches("thread", _thread_k)) {
+        if (!zlang_type_matches("thread", _thread_k)) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, statement,
                                      "join requires a thread");
         }
@@ -3036,7 +3029,7 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 : NULL;
         if (_thread_symbol_k == NULL || _thread_symbol_k->is_const_) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, statement,
-                                     "join target is not a mutable thread_handle");
+                                     "join target is not a mutable thread");
         } else {
             _thread_symbol_k->is_joined_ = true;
         }
@@ -3967,8 +3960,7 @@ static bool zlang_validate_thread_handles(const zlang_program_t *program,
             const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
             if (_statement_k->kind_ != zlang_statement_declaration_ ||
                 _statement_k->type_name_ == NULL ||
-                (strcmp(_statement_k->type_name_, "thread_handle") != 0 &&
-                 strcmp(_statement_k->type_name_, "thread") != 0)) {
+                strcmp(_statement_k->type_name_, "thread") != 0) {
                 continue;
             }
             bool _joined_k = false;
@@ -4025,7 +4017,6 @@ static bool zlang_validate_thread_domains(const zlang_program_t *program,
     for (size_t _expression = 0U; _expression < program->expression_count_; ++_expression) {
         const zlang_ast_expression_t *const _spawn_k = &program->expressions_[_expression];
         if ((_spawn_k->kind_ != zlang_expression_spawn_ &&
-             _spawn_k->kind_ != zlang_expression_submit_ &&
              _spawn_k->kind_ != zlang_expression_timer_)) {
             continue;
         }

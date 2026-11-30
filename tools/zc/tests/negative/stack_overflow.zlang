@@ -1,0 +1,4 @@
+function main(): clone int32 {
+    stack array[2000] int64 large;
+    return 0;
+}

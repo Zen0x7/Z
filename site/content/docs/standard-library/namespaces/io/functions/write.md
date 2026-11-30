@@ -107,7 +107,7 @@ zlang_std_result_i32_status_t app_local_response =
 ```zlang
 import { write } from "@std/io";
 
-function main(): int32 {
+function main(): clone int32 {
     write("Hello from Zlang");
     write("\n");
     return 0;

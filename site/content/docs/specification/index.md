@@ -7,7 +7,7 @@ navigation:
 
 # Language Specification
 
-Current Version: v0.47
+Current Version: v0.50
 
 This specification defines Zlang. It fixes source syntax, static meaning and the C that `zlang` emits. It does not define compiler internals, command-line options or CI. `ROADMAP.md` records how the language reached this state.
 
@@ -67,3 +67,5 @@ Runtime reflection, runtime lookup by name, heap-backed values, dynamically grow
 - [Interoperability](/docs/specification/interoperability)
 - [Modules and limits](/docs/compiler/modules)
 - [Heap lifecycle](/docs/compiler/heap-lifecycle)
+- [Lifecycle certificates](/docs/compiler/certificates)
+- [Self-hosting](/docs/compiler/self-hosting)

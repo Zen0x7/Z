@@ -106,8 +106,8 @@ zlang_std_result_string_status_t app_local__arg = zlang_std_program_options_argu
 import { write } from "@std/io";
 import { argument_count, argument_at } from "@std/program_options";
 
-function main(int32 argc, arguments argv): int32 {
-    result_type<string, status_code> argument = argument_at(argv, 1U);
+function main(int32 argc, arguments argv): clone int32 {
+    stack result_type<string, status_code> argument = argument_at(argv, 1U);
     write(argument.get());
     write("\n");
     return 0;

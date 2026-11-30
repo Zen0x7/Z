@@ -12,7 +12,7 @@ Write this to `hello.zlang`:
 ```zlang
 import { write } from "@std/io";
 
-function main(): int32 {
+function main(): clone int32 {
     write("Hello from Zlang");
     write("\n");
     return 0;

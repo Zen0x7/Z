@@ -95,8 +95,8 @@ zlang_std_result_i32_status_t app_local_result = zlang_std_math_clamp_i32(7, 1, 
 import { write } from "@std/io";
 import { clamp } from "@std/math";
 
-function main(): int32 {
-    result_type<int32, status_code> result = clamp(7, 1, 5);
+function main(): clone int32 {
+    stack result_type<int32, status_code> result = clamp(7, 1, 5);
     write(result.get());
     write("\n");
     return 0;

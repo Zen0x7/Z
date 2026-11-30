@@ -1,0 +1,12 @@
+/home/ian/Programas/clion-2024.3.6/bin/cmake/linux/x64/bin/cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_MAKE_PROGRAM=/home/ian/Programas/clion-2024.3.6/bin/ninja/linux/x64/ninja -G Ninja -S /home/ian/dev/z/starter -B /home/ian/dev/z/starter/cmake-build-debug
+-- The C compiler identification is GNU 14.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+CMake Error at CMakeLists.txt:5 (find_program):
+  Could not find ZLANG_EXECUTABLE using the following names: zlang
+
+
+-- Configuring incomplete, errors occurred!

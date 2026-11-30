@@ -105,8 +105,8 @@ zlang_std_result_bool_status_t app_local__flag = zlang_std_program_options_has_f
 import { write } from "@std/io";
 import { argument_count, has_flag } from "@std/program_options";
 
-function main(int32 argc, arguments argv): int32 {
-    result_type<boolean, status_code> found = has_flag(argv, "--verbose");
+function main(int32 argc, arguments argv): clone int32 {
+    stack result_type<boolean, status_code> found = has_flag(argv, "--verbose");
     write(found.get());
     write("\n");
     return 0;

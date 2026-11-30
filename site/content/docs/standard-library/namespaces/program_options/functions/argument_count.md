@@ -94,8 +94,8 @@ zlang_std_result_u32_status_t app_local__count = zlang_std_program_options_argum
 import { write } from "@std/io";
 import { argument_count } from "@std/program_options";
 
-function main(int32 argc, arguments argv): int32 {
-    result_type<uint32, status_code> count = argument_count(argv);
+function main(int32 argc, arguments argv): clone int32 {
+    stack result_type<uint32, status_code> count = argument_count(argv);
     write(count.get());
     write("\n");
     return 0;

@@ -66,7 +66,7 @@ static bool zlang_cli_runtime_include_dir(const char *self_path, char *output, s
 static void zlang_cli_usage(void) {
     (void)fprintf(stderr, "usage: zlang <source.zlang> [--emit-c] [--c-output PATH] "
                           "[--output PATH] [--certificate PATH] [--disable-comments] [--tto] "
-                          "[--timing] [--dump]\n"
+                          "[--timing] [--dump] [--dump-lifetime[=json]]\n"
                           "       zlang check <source.zlang>\n"
                           "       zlang explain <ZLANGnnnn>\n"
                           "       zlang init [path]\n");
@@ -1417,11 +1417,11 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+    if (!zlang_plan_memory(&_result.program_, &_plan)) {
+        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 5 : 2;
+    }
     if (_check_only_k) {
         return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 4 : 0;
-    }
-    if (!zlang_plan_memory(&_result.program_, &_plan)) {
-        return 2;
     }
     zlang_emitter_init(&_emitter, _output, sizeof(_output), &_diagnostic_state, &_plan);
     zlang_emitter_set_lifetime(&_emitter, &_lifetime);

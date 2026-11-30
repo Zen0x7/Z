@@ -27,7 +27,7 @@ import { generate_float32 } from "@std/random";
 ## Signature
 
 ```zlang
-function generate_float32(clone float from, clone float to): result_type<float, status_code>
+function generate_float32(clone float low, clone float high): result_type<float, status_code>
 ```
 
 Both parameters are passed by value.
@@ -36,10 +36,10 @@ Both parameters are passed by value.
 
 | Name | Type | Mode | Meaning |
 | --- | --- | --- | --- |
-| `from` | `float` | clone | Lower bound of the range |
-| `to` | `float` | clone | Upper bound of the range |
+| `low` | `float` | clone | Lower bound of the range |
+| `high` | `float` | clone | Upper bound of the range |
 
-`from` must not be greater than `to`, and both bounds must be finite.
+`low` must not be greater than `high`, and both bounds must be finite.
 
 ## Result
 
@@ -51,7 +51,7 @@ Both bounds are values. The generator changes the injected runtime context and d
 
 ## Errors and traps
 
-`from > to` or a non-finite bound traps with `ZLANG_TRAP_INVALID_ARGUMENT` (code 4). A non-finite computed range traps with the same code. Generated C terminates through the runtime trap sink, and a trapped call returns no result. There is no recoverable error status: every returned `code` is `STATUS_SUCCESS`.
+`low > high` or a non-finite bound traps with `ZLANG_TRAP_INVALID_ARGUMENT` (code 4). A non-finite computed range traps with the same code. Generated C terminates through the runtime trap sink, and a trapped call returns no result. There is no recoverable error status: every returned `code` is `STATUS_SUCCESS`.
 
 ## State and concurrency
 
@@ -93,8 +93,8 @@ int main(void) {
 import { write } from "@std/io";
 import { generate_float32 } from "@std/random";
 
-function main(): int32 {
-    result_type<float, status_code> result = generate_float32(0.0f, 1.0f);
+function main(): clone int32 {
+    stack result_type<float, status_code> result = generate_float32(0.0f, 1.0f);
     write(result.get());
     write("\n");
     return 0;

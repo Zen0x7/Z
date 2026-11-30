@@ -94,8 +94,8 @@ zlang_std_result_i32_status_t app_local_result = zlang_std_math_max_i32(2, 3);
 import { write } from "@std/io";
 import { max } from "@std/math";
 
-function main(): int32 {
-    result_type<int32, status_code> result = max(2, 3);
+function main(): clone int32 {
+    stack result_type<int32, status_code> result = max(2, 3);
     write(result.get());
     write("\n");
     return 0;

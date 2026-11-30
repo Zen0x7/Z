@@ -26,28 +26,33 @@ interactive graphical explorer.
 ## Worked example
 
 ```zlang
-function make(): heap int32 {
-    heap int32 value = 7;
+function transfer(clone int32 value): int32 {
     return move value;
 }
 
-function use(): clone int32 {
-    heap int32 result = make();
-    return result;
+function main(): clone int32 {
+    unique heap int32 seed = 7;
+    unique heap int32 moved = transfer(move seed);
+    stack int32 copy = moved;
+    return copy;
 }
 ```
+
+`return move value` gives the function a value result: the caller supplies the destination. The
+caller must pass a moved heap handle, so `transfer(move seed)` transfers ownership of `seed` into
+`moved`. A value result with neither a moved argument nor a heap destination is `ZLANG3010`, because
+the compiler cannot prove who releases the returned handle.
 
 The generated C follows a fixed order:
 
 ```c
-int32_t *value = zlang_heap_allocate(sizeof(int32_t));
-*value = 7;
-/* returned handle, source no longer owns it */
-
-int32_t *result = make();
-int32_t _value = *result;
-zlang_heap_release(result);
-return _value;
+int32_t *app_local_seed = zlang_heap_allocate(sizeof(int32_t));
+(*app_local_seed) = 7;
+int32_t *app_local_moved;
+app_fn_transfer_m1_h(app_local_seed, &app_local_moved);
+int32_t app_local_copy = (*app_local_moved);
+zlang_heap_release(app_local_moved);
+zlang_heap_release(app_local_seed);
 ```
 
 Exact names and whitespace may differ. The order does not: allocate, transfer, read, release. A

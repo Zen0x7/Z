@@ -88,7 +88,6 @@ typedef enum zlang_expression_kind_t {
     zlang_expression_executor_,
     zlang_expression_strand_,
     zlang_expression_timer_,
-    zlang_expression_submit_,
     zlang_expression_post_,
     zlang_expression_make_strand_,
     zlang_expression_work_guard_,

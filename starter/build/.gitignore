@@ -1,2 +1,5 @@
 *
 !.gitignore
+!include/
+!include/**
+!app.c

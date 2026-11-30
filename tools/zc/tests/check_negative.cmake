@@ -8,6 +8,8 @@ foreach(_case IN LISTS _cases)
     list(GET _parts 0 _name)
     list(GET _parts 1 _code)
     list(GET _parts 2 _message)
+    list(GET _parts 3 _line)
+    list(GET _parts 4 _column)
     execute_process(
         COMMAND "${ZLANG_COMPILE}" "${SOURCE_DIR}/${_name}.zlang" --emit-c
         WORKING_DIRECTORY "${WORK_DIR}"
@@ -20,5 +22,8 @@ foreach(_case IN LISTS _cases)
     endif()
     if(NOT _error MATCHES "${_message}")
         message(FATAL_ERROR "${_name}: expected message '${_message}', got '${_error}'")
+    endif()
+    if(NOT _error MATCHES ":${_line}:${_column}: error\\[ZLANG${_code}\\]")
+        message(FATAL_ERROR "${_name}: expected ${_line}:${_column} for ZLANG${_code}, got '${_error}'")
     endif()
 endforeach()

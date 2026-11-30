@@ -1,8 +1,17 @@
 # Zlang project configuration.
 compiler:
   max_specializations: 512
+  c_output: "build/app.c"
+  executable_output: "bin/app"
+  bootstrap_header: "bootstrap/bootstrap.h"
   include_dirs:
+    - "build/include"
     - "."
+    - "mathutil/bridge"
+  sources:
+    - "bootstrap/bootstrap.c"
+  link_libraries:
+    - "m"
 
 modules:
   app:

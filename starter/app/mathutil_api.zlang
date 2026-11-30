@@ -1,5 +1,0 @@
-struct Scale {
-    stack int32 factor;
-}
-
-function scale_value(clone int32 value, clone int32 factor): clone int32;

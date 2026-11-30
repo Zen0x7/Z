@@ -61,11 +61,13 @@ if(ZLANG_BUILD_TESTS)
              COMMAND ${CMAKE_COMMAND}
                      -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
                      -DSOURCE=${CMAKE_CURRENT_BINARY_DIR}/init_project/app/app.zlang
-                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/init_project/app
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/init_project
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
                      -DC_COMPILER_FRONTEND=${CMAKE_C_COMPILER_FRONTEND_VARIANT}
                      -DINCLUDE_DIR=${CMAKE_SOURCE_DIR}/include
+                     -DEXTRA_INCLUDE_DIR=${CMAKE_CURRENT_BINARY_DIR}/init_project
+                     -DC_OUTPUT=build/app.c
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_compile_generated_c.cmake)
     set_tests_properties(zlang.cli.init.compiles PROPERTIES LABELS module:cli
                                                             DEPENDS zlang.cli.init)

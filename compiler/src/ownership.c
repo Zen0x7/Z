@@ -962,6 +962,40 @@ static const zlang_ast_statement_t *zlang_ownership_find_declaration(const zlang
     return NULL;
 }
 
+static bool zlang_ownership_statement_reachable(const zlang_program_t *program, size_t start,
+                                                size_t target, size_t end) {
+    bool _visited_k[ZLANG_OWNERSHIP_MAX_NODES];
+    memset(_visited_k, 0, sizeof(_visited_k));
+    size_t _stack_k[ZLANG_OWNERSHIP_MAX_NODES];
+    size_t _stack_count_k = 0U;
+    if (start >= program->statement_count_ || target >= program->statement_count_) {
+        return false;
+    }
+    _stack_k[_stack_count_k++] = start;
+    _visited_k[start] = true;
+    while (_stack_count_k > 0U) {
+        const size_t _node_k = _stack_k[--_stack_count_k];
+        if (_node_k == target) {
+            return true;
+        }
+        size_t _successors_k[2U];
+        const size_t _count_k =
+            zlang_ownership_successors(program, _node_k, end, _successors_k,
+                                       sizeof(_successors_k) / sizeof(_successors_k[0U]));
+        for (size_t _index = 0U; _index < _count_k; ++_index) {
+            const size_t _next_k = _successors_k[_index];
+            if (_next_k >= program->statement_count_ || _next_k >= end || _visited_k[_next_k]) {
+                continue;
+            }
+            _visited_k[_next_k] = true;
+            if (_stack_count_k < ZLANG_OWNERSHIP_MAX_NODES) {
+                _stack_k[_stack_count_k++] = _next_k;
+            }
+        }
+    }
+    return false;
+}
+
 static bool zlang_ownership_check_lock_order(const zlang_program_t *program,
                                              zlang_diagnostics_t *diagnostics) {
     bool _valid_k = true;
@@ -971,8 +1005,8 @@ static bool zlang_ownership_check_lock_order(const zlang_program_t *program,
             continue;
         }
         const size_t _end_k = _function_k->body_start_ + _function_k->body_count_;
-        const zlang_ast_statement_t *_lock_statements_k[ZLANG_OWNERSHIP_MAX_NODES];
-        size_t _lock_orders_k[ZLANG_OWNERSHIP_MAX_NODES];
+        size_t _locks_k[ZLANG_OWNERSHIP_MAX_NODES];
+        size_t _orders_k[ZLANG_OWNERSHIP_MAX_NODES];
         size_t _lock_count_k = 0U;
         for (size_t _index = _function_k->body_start_;
              _index < _end_k && _index < program->statement_count_; ++_index) {
@@ -992,27 +1026,31 @@ static bool zlang_ownership_check_lock_order(const zlang_program_t *program,
             if (_declaration_k == NULL) {
                 continue;
             }
-            _lock_statements_k[_lock_count_k] = _statement_k;
-            _lock_orders_k[_lock_count_k] = (size_t)(_declaration_k - program->statements_);
+            _locks_k[_lock_count_k] = _index;
+            _orders_k[_lock_count_k] = (size_t)(_declaration_k - program->statements_);
             ++_lock_count_k;
         }
         for (size_t _outer = 0U; _outer < _lock_count_k; ++_outer) {
-            const zlang_ast_statement_t *const _outer_k = _lock_statements_k[_outer];
-            const size_t _outer_end_k = _outer_k->body_start_ + _outer_k->body_count_;
+            const size_t _outer_index_k = _locks_k[_outer];
             for (size_t _inner = 0U; _inner < _lock_count_k; ++_inner) {
-                if (_outer == _inner) {
+                if (_outer == _inner || _orders_k[_inner] <= _orders_k[_outer]) {
                     continue;
                 }
-                const zlang_ast_statement_t *const _inner_k = _lock_statements_k[_inner];
-                if (_inner_k <= _outer_k || _inner_k >= &program->statements_[_outer_end_k]) {
+                const size_t _inner_index_k = _locks_k[_inner];
+                const bool _nested_k =
+                    zlang_ownership_statement_reachable(program, _outer_index_k, _inner_index_k,
+                                                        _end_k) &&
+                    zlang_ownership_statement_reachable(
+                        program, _inner_index_k,
+                        _outer_index_k + 1U < _end_k ? _outer_index_k + 1U : _end_k, _end_k);
+                if (!_nested_k) {
                     continue;
                 }
-                if (_lock_orders_k[_inner] <= _lock_orders_k[_outer]) {
-                    (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,
-                                                _inner_k->line_, _inner_k->column_,
-                                                "nested lock order is not strictly increasing");
-                    _valid_k = false;
-                }
+                (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,
+                                            program->statements_[_inner_index_k].line_,
+                                            program->statements_[_inner_index_k].column_,
+                                            "nested lock order is not strictly increasing");
+                _valid_k = false;
             }
         }
     }

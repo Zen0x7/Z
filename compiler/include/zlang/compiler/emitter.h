@@ -211,10 +211,12 @@ typedef struct zlang_emitter_t {
     char match_binding_exprs_[16][ZLANG_EMITTED_NAME_CAPACITY * 2U];
     const char *match_binding_types_[16];
     size_t match_binding_count_;
+    const char *bootstrap_header_;
 } zlang_emitter_t;
 
 void zlang_emitter_set_lifetime(zlang_emitter_t *emitter, const zlang_lifetime_plan_t *plan);
 void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t limit, bool growth);
+void zlang_emitter_set_bootstrap_header(zlang_emitter_t *emitter, const char *header);
 void zlang_emitter_destroy(zlang_emitter_t *emitter);
 
 void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,

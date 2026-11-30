@@ -235,6 +235,7 @@ void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
     if (capacity > 0U) {
         buffer[0] = '\0';
     }
+    emitter->bootstrap_header_ = NULL;
 }
 
 static bool zlang_append_text(zlang_emitter_t *emitter, const char *text) {
@@ -786,6 +787,12 @@ void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t l
     if (emitter != NULL) {
         emitter->specialization_limit_ = limit;
         emitter->specialization_growth_ = growth;
+    }
+}
+
+void zlang_emitter_set_bootstrap_header(zlang_emitter_t *emitter, const char *header) {
+    if (emitter != NULL) {
+        emitter->bootstrap_header_ = header;
     }
 }
 
@@ -8811,6 +8818,17 @@ static bool zlang_emit_prologue(const zlang_program_t *program, zlang_emitter_t 
     if (!zlang_append_text(emitter, "#include <stdbool.h>\n#include <stdint.h>\n")) {
         return false;
     }
+    if (emitter->bootstrap_header_ != NULL && emitter->bootstrap_header_[0] != '\0') {
+        const char *const _header_k = emitter->bootstrap_header_;
+        const bool _local_k = strchr(_header_k, '/') != NULL || strchr(_header_k, '\\') != NULL ||
+                              _header_k[0] == '.';
+        if (!zlang_append_text(emitter, "#include ") ||
+            !zlang_append_text(emitter, _local_k ? "\"" : "<") ||
+            !zlang_append_text(emitter, _header_k) ||
+            !zlang_append_text(emitter, _local_k ? "\"\n" : ">\n")) {
+            return false;
+        }
+    }
     size_t _extern_count_k = 0U;
     char _seen_headers_k[16][ZLANG_EMITTED_NAME_CAPACITY];
     size_t _seen_header_count_k = 0U;
@@ -11401,6 +11419,7 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     const bool _force_dump_k = emitter->force_dump_;
     const uint32_t _specialization_limit_k = emitter->specialization_limit_;
     const bool _specialization_growth_k = emitter->specialization_growth_;
+    const char *const _bootstrap_header_k = emitter->bootstrap_header_;
     zlang_emitter_init(emitter, _buffer_k, _capacity_k, _diagnostics_k, _plan_k);
     zlang_emitter_set_lifetime(emitter, _lifetime_k);
     emitter->specialization_limit_ = _specialization_limit_k;
@@ -11410,6 +11429,7 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     emitter->emit_dump_ = _emit_dump_k;
     emitter->force_timing_ = _force_timing_k;
     emitter->force_dump_ = _force_dump_k;
+    emitter->bootstrap_header_ = _bootstrap_header_k;
     emitter->collecting_array_helpers_ = true;
     if (!zlang_emit_program_pass(program, emitter)) {
         return false;
@@ -11426,6 +11446,7 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     emitter->emit_dump_ = _emit_dump_k;
     emitter->force_timing_ = _force_timing_k;
     emitter->force_dump_ = _force_dump_k;
+    emitter->bootstrap_header_ = _bootstrap_header_k;
     emitter->collecting_array_helpers_ = false;
     emitter->requested_array_helper_count_ = _helper_count_k;
     memcpy(emitter->requested_array_helpers_, _helpers_k, sizeof(_helpers_k));

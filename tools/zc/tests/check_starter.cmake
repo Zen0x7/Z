@@ -1,6 +1,7 @@
 if(NOT ZLANG_COMPILE OR NOT SOURCE_DIR OR NOT EXPECTED OR NOT WORK_DIR OR NOT C_COMPILER)
     message(FATAL_ERROR "check_starter.cmake requires ZLANG_COMPILE, SOURCE_DIR, EXPECTED, WORK_DIR and C_COMPILER")
 endif()
+file(REMOVE_RECURSE "${WORK_DIR}")
 file(MAKE_DIRECTORY "${WORK_DIR}")
 file(COPY "${SOURCE_DIR}/" DESTINATION "${WORK_DIR}")
 execute_process(
@@ -10,7 +11,13 @@ execute_process(
 if(NOT compile_result EQUAL 0)
     message(FATAL_ERROR "starter failed: ${compile_error}${compile_output}")
 endif()
-execute_process(COMMAND "${WORK_DIR}/app/app" WORKING_DIRECTORY "${WORK_DIR}"
+if(NOT EXISTS "${WORK_DIR}/build/app.c" OR NOT EXISTS "${WORK_DIR}/bin/app")
+    message(FATAL_ERROR "starter did not write build/app.c and bin/app")
+endif()
+if(EXISTS "${WORK_DIR}/app/app.c" OR EXISTS "${WORK_DIR}/app/app")
+    message(FATAL_ERROR "starter wrote build artifacts into app/")
+endif()
+execute_process(COMMAND "${WORK_DIR}/bin/app" WORKING_DIRECTORY "${WORK_DIR}"
                 RESULT_VARIABLE run_result OUTPUT_VARIABLE actual ERROR_VARIABLE run_error)
 if(NOT run_result EQUAL 0)
     message(FATAL_ERROR "starter executable failed: ${run_error}")

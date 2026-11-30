@@ -88,6 +88,11 @@ typedef struct zlang_modules_t {
     size_t library_count_;
     char link_flags_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
     size_t link_flag_count_;
+    char sources_[ZLANG_NATIVE_PATH_MAX][ZLANG_MODULE_PATH_CAPACITY];
+    size_t source_count_;
+    char c_output_[ZLANG_MODULE_PATH_CAPACITY];
+    char executable_output_[ZLANG_MODULE_PATH_CAPACITY];
+    char bootstrap_header_[ZLANG_MODULE_PATH_CAPACITY];
 } zlang_modules_t;
 
 void zlang_modules_init(zlang_modules_t *modules);
@@ -107,6 +112,11 @@ bool zlang_modules_compiler_library(const zlang_modules_t *modules, size_t index
                                     size_t capacity);
 bool zlang_modules_compiler_link_flag(const zlang_modules_t *modules, size_t index, char *output,
                                       size_t capacity);
+const char *zlang_modules_compiler_c_output(const zlang_modules_t *modules);
+const char *zlang_modules_compiler_executable_output(const zlang_modules_t *modules);
+const char *zlang_modules_compiler_bootstrap_header(const zlang_modules_t *modules);
+bool zlang_modules_compiler_source(const zlang_modules_t *modules, size_t index, char *output,
+                                   size_t capacity);
 bool zlang_modules_native_library(const zlang_native_t *native, size_t index, char *output,
                                   size_t capacity);
 bool zlang_modules_native_link_flag(const zlang_native_t *native, size_t index, char *output,

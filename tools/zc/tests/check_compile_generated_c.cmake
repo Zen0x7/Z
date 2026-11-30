@@ -3,7 +3,11 @@ if(NOT EXISTS "${SOURCE}")
 endif()
 
 get_filename_component(_stem "${SOURCE}" NAME_WE)
-set(_emitted "${WORK_DIR}/${_stem}.c")
+if(DEFINED C_OUTPUT)
+    set(_emitted "${WORK_DIR}/${C_OUTPUT}")
+else()
+    set(_emitted "${WORK_DIR}/${_stem}.c")
+endif()
 set(_object "${WORK_DIR}/${_stem}.obj")
 
 set(_extra_flags)
@@ -24,9 +28,17 @@ if(NOT EXISTS "${_emitted}")
     message(FATAL_ERROR "zlang did not write ${_emitted}")
 endif()
 
+set(_extra_includes)
+if(DEFINED EXTRA_INCLUDE_DIR)
+    set(_extra_includes "/I${EXTRA_INCLUDE_DIR}")
+endif()
+if(NOT DEFINED EXTRA_INCLUDE_DIR)
+    set(EXTRA_INCLUDE_DIR "${INCLUDE_DIR}")
+endif()
+
 if(C_COMPILER_ID MATCHES "MSVC" OR C_COMPILER_FRONTEND STREQUAL "MSVC")
     execute_process(
-        COMMAND "${C_COMPILER}" /nologo /W4 /WX /c "/I${INCLUDE_DIR}"
+        COMMAND "${C_COMPILER}" /nologo /W4 /WX /c "/I${INCLUDE_DIR}" ${_extra_includes}
                 "/Fo${_object}" "${_emitted}"
         RESULT_VARIABLE _compile_result
         OUTPUT_VARIABLE _compile_output
@@ -34,7 +46,7 @@ if(C_COMPILER_ID MATCHES "MSVC" OR C_COMPILER_FRONTEND STREQUAL "MSVC")
 else()
     execute_process(
         COMMAND "${C_COMPILER}" -std=c11 -Wall -Wextra -Werror -pedantic
-                "-I${INCLUDE_DIR}" -c "${_emitted}" -o "${_object}"
+                "-I${INCLUDE_DIR}" "-I${EXTRA_INCLUDE_DIR}" -c "${_emitted}" -o "${_object}"
         RESULT_VARIABLE _compile_result
         OUTPUT_VARIABLE _compile_output
         ERROR_VARIABLE _compile_error)

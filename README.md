@@ -71,7 +71,7 @@ Release bundles contain the driver, headers, `install.sh` and `starter.tar.gz`:
 
 ```sh
 ./scripts/package_release.sh
-./dist/zlang-0.49.0/install.sh --prefix /path/to/prefix
+./dist/zlang-0.50.0/install.sh --prefix /path/to/prefix
 ```
 
 ## Browser playground

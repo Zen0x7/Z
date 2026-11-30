@@ -1383,10 +1383,23 @@ static bool zlang_array_object_text(const zlang_emitted_symbol_t *symbol, char *
     if (symbol == NULL || output == NULL || capacity == 0U) {
         return false;
     }
-    const int _written_k = symbol->is_reference_
-                               ? snprintf(output, capacity, "(*%s)", symbol->generated_name_)
-                               : snprintf(output, capacity, "%s", symbol->generated_name_);
-    return _written_k >= 0 && (size_t)_written_k < capacity;
+    const size_t _name_k = strlen(symbol->generated_name_);
+    if (symbol->is_reference_) {
+        if (_name_k + 4U > capacity) {
+            return false;
+        }
+        output[0] = '(';
+        output[1] = '*';
+        memcpy(output + 2U, symbol->generated_name_, _name_k);
+        output[_name_k + 2U] = ')';
+        output[_name_k + 3U] = '\0';
+        return true;
+    }
+    if (_name_k + 1U > capacity) {
+        return false;
+    }
+    memcpy(output, symbol->generated_name_, _name_k + 1U);
+    return true;
 }
 
 static bool zlang_append_array_data(zlang_emitter_t *emitter,

@@ -23,3 +23,4 @@ The compiler is a set of small stages. Each stage uses buffers owned by its call
 - [Architecture decisions](/docs/compiler/architecture-decisions)
 - [Self-hosting](/docs/compiler/self-hosting)
 - [Lifecycle certificates](/docs/compiler/certificates)
+- [Self-hosting](/docs/compiler/self-hosting)

@@ -1,6 +1,6 @@
 # Zlang working specification notes
 
-Current version: **0.49**
+Current version: **0.50**
 
 The normative specification is published at <https://z.iantorres.cl/docs/specification>. This file is
 a compact working note for agents: it records the current contract and the decisions that produced
@@ -315,3 +315,23 @@ an executor or strand. `after` schedules a one-shot task with an explicit millis
 constructors and operations return `result_type<T, status_code>`; borrowed main-domain owners cannot
 cross into executor, strand or spawned tasks without `move`. The generated C packs arguments into a
 call-site context and releases it after completion.
+
+## 0.50 verifiable output and self-hosting
+
+Generated C can be accompanied by a lifecycle certificate: canonical JSON with a schema version, the
+toolchain and language versions, a `zlang-rot64` digest of the assembled source and of the generated
+C, every owner and release with a stable node id, per-specialization summaries and the analyzed CFG
+edge list. `zlang_verify` recomputes both digests, validates the structure and re-derives
+reachability, rejecting any plan whose releases let one path release the same owner twice. The
+verifier is a separate binary and is fuzzed.
+
+`selfhost/` holds a bootstrap compiler written in Zlang. It supports stack scalars, bounded strings,
+fixed arrays, functions, `if`, `while`, assignment, calls, literals, scalar operators and a single
+native host I/O bridge. `zlang_selfhost` reads several source files and emits one C translation
+unit; stage 1 emits the same C as stage 2, so the compiler reaches a byte-identical fixed point and
+a golden corpus covers behaviour and lexical diagnostics. The production compiler still owns the
+full language.
+
+`zlang check <source>` parses, type-checks and plans lifetime without emitting C.
+`zlang explain ZLANGnnnn` prints the meaning and remedy for every stable code, and a mechanical
+check keeps the catalog complete.

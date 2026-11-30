@@ -100,8 +100,13 @@ zlang_std_strings_parse_int32(zlang_string_t value) {
         }
         _magnitude_k = _magnitude_k * 10U + _digit_k;
     }
-    const int32_t _value_k = _negative_k ? -(int32_t)_magnitude_k : (int32_t)_magnitude_k;
-    return ZLANG_STD_TIMED_CALL(i32, zlang_std_result_i32(zlang_std_status_success_, _value_k));
+    const int64_t _signed_k = _negative_k ? -(int64_t)_magnitude_k : (int64_t)_magnitude_k;
+    if (_signed_k < (int64_t)INT32_MIN || _signed_k > (int64_t)INT32_MAX) {
+        return ZLANG_STD_TIMED_CALL(i32,
+                                    zlang_std_result_i32(zlang_std_status_invalid_argument_, 0));
+    }
+    return ZLANG_STD_TIMED_CALL(
+        i32, zlang_std_result_i32(zlang_std_status_success_, (int32_t)_signed_k));
 }
 #endif
 

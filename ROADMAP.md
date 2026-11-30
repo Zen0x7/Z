@@ -1,6 +1,6 @@
 # Zlang roadmap
 
-Current version: **0.49**
+Current version: **0.50**
 
 This file is a compact record of delivered language levels, locked decisions and remaining work. The
 published specification at <https://z.iantorres.cl/docs/specification> is normative. Detailed design
@@ -225,3 +225,26 @@ removed after their decisions landed or were superseded by the site specificatio
 - Weak dangling, arbitrary shared cycles, executor/strand domains, CFG lock graph and dominating
   common release points. — delivered.
 - Formal lifecycle JSON schema and architecture decisions. — delivered.
+
+## 0.50 verifiable output and self-hosting
+
+- Lifecycle certificates: canonical JSON bound to the source and generated C by hashes, with the
+  full ownership plan and the analyzed CFG. `zlang_verify` re-derives reachability and rejects a
+  plan that releases one owner twice on a single path. — delivered.
+- Certificate fuzzing: `fuzz/certificate_fuzz.c` mutates certificates without a crash. — delivered.
+- Self-hosting bootstrap in `selfhost/`: `src/output.zlang`, `src/lexer.zlang`, `src/emit.zlang` and
+  `src/main.zlang` compile through the production driver, reach a byte-identical stage1/stage2 fixed
+  point and pass a golden corpus. — delivered for the bootstrap subset.
+- Self-host diagnostics: lexical errors are reported as
+  `file:line:column: error[ZLANG1002]: ...` on stderr with a non-zero exit code. — delivered.
+- `zlang check <source>` runs the front end and lifetime plan without emitting C. — delivered.
+- `zlang explain ZLANGnnnn` documents every stable code; a check enforces full coverage. — delivered.
+- `@std/strings` gains `parse_int32` and `format_int32`, so Zlang can convert between text and
+  integers without a native bridge. — delivered.
+- Interprocedural lock order: a call inside a lock region that acquires a lower-order mutex is
+  rejected even when the acquisition lives in another function. — delivered.
+- Release packaging ships the `zlang::zlang` CMake package, so `find_package(zlang CONFIG)` works
+  from an installed bundle. — delivered.
+- The wasm build compiles the full compiler core; `zlang.cli.wasm_sources` keeps the source list in
+  sync. — delivered.
+- GitHub Actions runs the complete `verify_all.sh` gate. — delivered.

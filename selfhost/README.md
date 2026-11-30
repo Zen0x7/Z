@@ -58,6 +58,6 @@ under `scripts/` used by `verify_all.sh`. A regression in the subset fails the n
 ## Non-goals for this stage
 
 - Replacing `compiler/` with the self-hosted compiler.
-- Supporting the full 0.49 language in the self-hosted compiler.
+- Supporting the full 0.50 language in the self-hosted compiler.
 - Adding runtime reflection, dynamic growable containers or hidden state.
 - Pushing anything without explicit authorization.

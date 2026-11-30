@@ -1,5 +1,12 @@
-function host_read_line(reference string destination, clone uint32 capacity): clone int32;
+function host_arg_count(): clone int32;
+function host_arg_at(clone int32 index): clone string;
+function host_open(clone string path): clone int32;
+function host_close(clone int32 handle): clone int32;
+function host_read_line(clone int32 handle, reference string destination, clone uint32 capacity): clone int32;
 function host_write(clone string value): clone int32;
 function host_write_i32(clone int32 value): clone int32;
 function host_write_range(clone string value, clone uint32 offset, clone uint32 count): clone int32;
+function host_error(clone string value): clone int32;
+function host_error_i32(clone int32 value): clone int32;
 function host_byte(clone string value, clone uint32 index): clone int32;
+function host_string_length(clone string value): clone uint32;

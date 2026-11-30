@@ -52,6 +52,24 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  # ------------------------------------------------------- full local gate ---
+  verify-all:
+    name: verify_all.sh (format, analysis, sanitizers, coverage, package)
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    env:
+      ZLANG_JOBS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            cmake ninja-build clang clang-format clang-tidy gcc cppcheck \
+            valgrind gcovr curl sha256sum tar
+      - name: Full verification gate
+        run: ./scripts/verify_all.sh
+
   # ------------------------------------------------------------ sanitizers ---
   linux-sanitizers:
     name: sanitizer ${{ matrix.arch }} / ${{ matrix.compiler }} / ${{ matrix.sanitizer }}

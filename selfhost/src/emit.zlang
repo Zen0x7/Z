@@ -1,0 +1,204 @@
+import { host_byte } from "@native/hostio";
+import { out, out_i32, out_range } from "./output";
+import { number_value, token_is } from "./lexer";
+
+function emit_type(clone string line, clone uint32 start, clone uint32 len): clone int32 {
+    if (token_is(line, start, len, "uint32")) { return out("uint32_t"); }
+    if (token_is(line, start, len, "int32")) { return out("int32_t"); }
+    if (token_is(line, start, len, "boolean")) { return out("bool"); }
+    if (token_is(line, start, len, "string")) { return out("zlang_string_t"); }
+    return out_range(line, start, len);
+}
+
+function emit_parameter(clone string line, reference array<uint32> starts, reference array<uint32> lens, clone uint32 index): clone int32 {
+    stack boolean is_reference = false;
+    if (token_is(line, starts[index], lens[index], "clone")) {
+        index = index + 1U;
+    } else {
+        if (token_is(line, starts[index], lens[index], "reference")) {
+            is_reference = true;
+            index = index + 1U;
+        }
+    }
+    if (token_is(line, starts[index], lens[index], "array")) {
+        index = index + 2U;
+        emit_type(line, starts[index], lens[index]);
+        out(" *");
+        index = index + 2U;
+        out_range(line, starts[index], lens[index]);
+        index = index + 1U;
+    } else {
+        if (is_reference) {
+            if (token_is(line, starts[index], lens[index], "string")) {
+                out("zlang_string_t");
+            } else {
+                emit_type(line, starts[index], lens[index]);
+            }
+            out(" *");
+            index = index + 1U;
+            out_range(line, starts[index], lens[index]);
+            index = index + 1U;
+        } else {
+            emit_type(line, starts[index], lens[index]);
+            out(" ");
+            index = index + 1U;
+            out_range(line, starts[index], lens[index]);
+            index = index + 1U;
+        }
+    }
+    if (token_is(line, starts[index], lens[index], ",")) {
+        out(", ");
+        index = index + 1U;
+    }
+    return to_int32(index);
+}
+
+function emit_header(clone string line, reference array<uint32> starts, reference array<uint32> lens, clone uint32 count): clone int32 {
+    stack uint32 body = 0U;
+    while (body < count) {
+        if (token_is(line, starts[body], lens[body], "{")) { break; }
+        body = body + 1U;
+    }
+    if (body == 0U) { return -1; }
+    if (body < 2U) { return -1; }
+    stack uint32 ret = body - 1U;
+    if (token_is(line, starts[1U], lens[1U], "main")) {
+        out("int ");
+    } else {
+        if (token_is(line, starts[ret], lens[ret], "boolean")) {
+            out("bool ");
+        } else {
+            if (token_is(line, starts[ret], lens[ret], "uint32")) {
+                out("uint32_t ");
+            } else {
+                out("int32_t ");
+            }
+        }
+    }
+    out_range(line, starts[1U], lens[1U]);
+    out("(");
+    stack uint32 index = 2U;
+    if (token_is(line, starts[index], lens[index], "(")) { index = index + 1U; }
+    if (token_is(line, starts[index], lens[index], ")")) {
+        out("void");
+        index = body;
+    }
+    while (index < body) {
+        if (token_is(line, starts[index], lens[index], ")")) { break; }
+        if (token_is(line, starts[index], lens[index], ",")) { index = index + 1U; continue; }
+        index = to_uint32(emit_parameter(line, starts, lens, index));
+    }
+    out(") {\n");
+    return 0;
+}
+
+function emit_string_decl(clone string line, reference array<uint32> starts, reference array<uint32> lens): clone int32 {
+    stack int32 capacity = number_value(line, starts[3U], lens[3U]);
+    out("char ");
+    out_range(line, starts[5U], lens[5U]);
+    out("_storage_[");
+    out_i32(capacity + 1);
+    out("]; zlang_string_t ");
+    out_range(line, starts[5U], lens[5U]);
+    out(" = { ");
+    out_range(line, starts[5U], lens[5U]);
+    out("_storage_, 0U };\n");
+    return 0;
+}
+
+function emit_array_decl(clone string line, reference array<uint32> starts, reference array<uint32> lens): clone int32 {
+    emit_type(line, starts[5U], lens[5U]);
+    out(" ");
+    out_range(line, starts[6U], lens[6U]);
+    out("[");
+    out_range(line, starts[3U], lens[3U]);
+    out("];\n");
+    return 0;
+}
+
+function emit_read_line_call(clone string line, reference array<uint32> starts, reference array<uint32> lens, clone uint32 index): clone int32 {
+    out("host_read_line(");
+    out_range(line, starts[index + 2U], lens[index + 2U]);
+    out(", &");
+    out_range(line, starts[index + 4U], lens[index + 4U]);
+    out(", ");
+    out_range(line, starts[index + 6U], lens[index + 6U]);
+    out(")");
+    return to_int32(index + 8U);
+}
+
+function emit_declaration(clone string line, reference array<uint32> starts, reference array<uint32> lens, clone uint32 count): clone int32 {
+    if (token_is(line, starts[1U], lens[1U], "string")) { return emit_string_decl(line, starts, lens); }
+    if (token_is(line, starts[1U], lens[1U], "array")) { return emit_array_decl(line, starts, lens); }
+    emit_type(line, starts[1U], lens[1U]);
+    out(" ");
+    out_range(line, starts[2U], lens[2U]);
+    stack uint32 index = 3U;
+    while (index < count) {
+        if (token_is(line, starts[index], lens[index], ";")) {
+            out(";\n");
+            return 0;
+        }
+        out(" ");
+        if (token_is(line, starts[index], lens[index], "host_read_line")) {
+            index = to_uint32(emit_read_line_call(line, starts, lens, index));
+            continue;
+        }
+        if (token_is(line, starts[index], lens[index], "to_uint32")) {
+            out("_zl_to_u32");
+        } else {
+            if (token_is(line, starts[index], lens[index], "to_int32")) {
+                out("_zl_to_i32");
+            } else {
+                out_range(line, starts[index], lens[index]);
+            }
+        }
+        index = index + 1U;
+    }
+    out("\n");
+    return 0;
+}
+
+function emit_statement(clone string line, reference array<uint32> starts, reference array<uint32> lens, clone uint32 count): clone int32 {
+    if (token_is(line, starts[0U], lens[0U], "stack")) {
+        return emit_declaration(line, starts, lens, count);
+    }
+    stack uint32 index = 0U;
+    while (index < count) {
+        if (index > 0U) { out(" "); }
+        if (token_is(line, starts[index], lens[index], "host_read_line")) {
+            index = to_uint32(emit_read_line_call(line, starts, lens, index));
+            continue;
+        }
+        if (token_is(line, starts[index], lens[index], "to_uint32")) {
+            out("_zl_to_u32");
+        } else {
+        if (token_is(line, starts[index], lens[index], "to_int32")) {
+            out("_zl_to_i32");
+        } else {
+        if (token_is(line, starts[index], lens[index], "uint32")) {
+            emit_type(line, starts[index], lens[index]);
+        } else {
+            if (token_is(line, starts[index], lens[index], "int32")) {
+                emit_type(line, starts[index], lens[index]);
+            } else {
+                if (token_is(line, starts[index], lens[index], "boolean")) {
+                    emit_type(line, starts[index], lens[index]);
+                } else {
+                    if (host_byte(line, starts[index]) == 34) {
+                        out("_zl_s(");
+                        out_range(line, starts[index], lens[index]);
+                        out(")");
+                    } else {
+                        out_range(line, starts[index], lens[index]);
+                    }
+                }
+            }
+        }
+        }
+        }
+        index = index + 1U;
+    }
+    out("\n");
+    return 0;
+}

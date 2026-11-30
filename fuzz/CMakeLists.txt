@@ -16,3 +16,6 @@ target_link_libraries(zlang_parser_fuzz PRIVATE zlang::compiler_core)
 
 zlang_add_fuzz_target(zlang_emitter_fuzz emitter_fuzz.c)
 target_link_libraries(zlang_emitter_fuzz PRIVATE zlang::compiler_core)
+
+zlang_add_fuzz_target(zlang_certificate_fuzz certificate_fuzz.c)
+target_link_libraries(zlang_certificate_fuzz PRIVATE zlang::compiler_core)

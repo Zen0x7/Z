@@ -1,0 +1,184 @@
+import { host_byte, host_string_length } from "@native/hostio";
+
+function is_space(clone int32 byte): clone boolean {
+    if (byte == 32) { return true; }
+    if (byte == 9) { return true; }
+    return false;
+}
+
+function is_digit(clone int32 byte): clone boolean {
+    if (byte >= 48) { if (byte <= 57) { return true; } }
+    return false;
+}
+
+function is_lower(clone int32 byte): clone boolean {
+    if (byte >= 97) { if (byte <= 122) { return true; } }
+    return false;
+}
+
+function is_upper(clone int32 byte): clone boolean {
+    if (byte >= 65) { if (byte <= 90) { return true; } }
+    return false;
+}
+
+function is_ident(clone int32 byte): clone boolean {
+    if (is_lower(byte)) { return true; }
+    if (is_upper(byte)) { return true; }
+    if (is_digit(byte)) { return true; }
+    if (byte == 95) { return true; }
+    return false;
+}
+
+function is_visible(clone int32 byte): clone boolean {
+    if (byte < 0) { return false; }
+    if (byte == 9) { return true; }
+    if (byte >= 32) { return true; }
+    return false;
+}
+
+function token_is(clone string line, clone uint32 start, clone uint32 len, clone string word): clone boolean {
+    if (len != host_string_length(word)) { return false; }
+    stack uint32 offset = 0U;
+    while (offset < len) {
+        stack int32 left = host_byte(line, start + offset);
+        stack int32 right = host_byte(word, offset);
+        if (left != right) { return false; }
+        offset = offset + 1U;
+    }
+    return true;
+}
+
+function number_value(clone string line, clone uint32 start, clone uint32 len): clone int32 {
+    stack int32 value = 0;
+    stack uint32 offset = 0U;
+    while (offset < len) {
+        stack int32 byte = host_byte(line, start + offset);
+        if (byte >= 48) {
+            if (byte <= 57) {
+                value = value * 10 + (byte - 48);
+            }
+        }
+        offset = offset + 1U;
+    }
+    return value;
+}
+
+function is_pair(clone int32 left, clone int32 right): clone boolean {
+    if (left == 60) { if (right == 61) { return true; } }
+    if (left == 62) { if (right == 61) { return true; } }
+    if (left == 61) { if (right == 61) { return true; } }
+    if (left == 33) { if (right == 61) { return true; } }
+    if (left == 38) { if (right == 38) { return true; } }
+    if (left == 124) { if (right == 124) { return true; } }
+    if (left == 43) { if (right == 61) { return true; } }
+    if (left == 45) { if (right == 61) { return true; } }
+    if (left == 42) { if (right == 61) { return true; } }
+    if (left == 47) { if (right == 61) { return true; } }
+    return false;
+}
+
+function line_text(clone string line): clone uint32 {
+    stack uint32 len = 0U;
+    while (true) {
+        stack int32 byte = host_byte(line, len);
+        if (byte < 0) { return len; }
+        len = len + 1U;
+    }
+    return len;
+}
+
+function scan_line(clone string line, reference array<uint32> starts, reference array<uint32> lens): clone int32 {
+    stack uint32 len = line_text(line);
+    stack uint32 index = 0U;
+    stack uint32 count = 0U;
+    while (index < len) {
+        while (index < len) {
+            if (!is_space(host_byte(line, index))) { break; }
+            index = index + 1U;
+        }
+        if (index >= len) { break; }
+        if (count >= 256U) { return -1; }
+        stack int32 current = host_byte(line, index);
+        stack uint32 start = index;
+        if (is_ident(current)) {
+            while (index < len) {
+                if (!is_ident(host_byte(line, index))) { break; }
+                index = index + 1U;
+            }
+        } else {
+            if (is_digit(current)) {
+                while (index < len) {
+                    if (!is_digit(host_byte(line, index))) { break; }
+                    index = index + 1U;
+                }
+            } else {
+                if (current == 34) {
+                    index = index + 1U;
+                    while (index < len) {
+                        if (host_byte(line, index) == 34) { break; }
+                        index = index + 1U;
+                    }
+                    if (index >= len) { return -2; }
+                    index = index + 1U;
+                } else {
+                    if (is_pair(current, host_byte(line, index + 1U))) {
+                        index = index + 2U;
+                    } else {
+                        index = index + 1U;
+                    }
+                }
+            }
+        }
+        starts[count] = start;
+        lens[count] = index - start;
+        count = count + 1U;
+    }
+    return to_int32(count);
+}
+
+function line_mentions(clone string line, clone string word): clone boolean {
+    stack uint32 index = 0U;
+    stack uint32 len = line_text(line);
+    while (index < len) {
+        if (token_is(line, index, host_string_length(word), word)) { return true; }
+        index = index + 1U;
+    }
+    return false;
+}
+
+function line_comment_start(clone string line): clone uint32 {
+    stack uint32 len = line_text(line);
+    stack uint32 index = 0U;
+    while (index + 1U < len) {
+        if (host_byte(line, index) == 47) {
+            if (host_byte(line, index + 1U) == 47) { return index; }
+        }
+        index = index + 1U;
+    }
+    return len;
+}
+
+function line_starts_with(clone string line, clone string word): clone boolean {
+    stack uint32 len = line_text(line);
+    stack uint32 index = 0U;
+    while (index < len) {
+        if (!is_space(host_byte(line, index))) { break; }
+        index = index + 1U;
+    }
+    return token_is(line, index, host_string_length(word), word);
+}
+
+function line_ends_with_semicolon(clone string line): clone boolean {
+    stack uint32 len = line_text(line);
+    if (len == 0U) { return false; }
+    stack uint32 index = len;
+    while (index > 0U) {
+        stack int32 byte = host_byte(line, index - 1U);
+        if (!is_space(byte)) {
+            if (byte == 59) { return true; }
+            return false;
+        }
+        index = index - 1U;
+    }
+    return false;
+}

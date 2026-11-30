@@ -6,96 +6,118 @@ file(REMOVE_RECURSE "${WORK_DIR}")
 file(MAKE_DIRECTORY "${WORK_DIR}")
 file(COPY "${SOURCE_DIR}/" DESTINATION "${WORK_DIR}")
 
+set(_bootstrap_sources src/output.zlang src/lexer.zlang src/emit.zlang src/main.zlang)
+
+function(zlang_selfhost_build executable sources extra_sources extra_flags)
+    if(C_COMPILER_ID MATCHES "MSVC" OR C_COMPILER_FRONTEND STREQUAL "MSVC")
+        execute_process(
+            COMMAND "${C_COMPILER}" /nologo /W4 /WX /I. /Ibuild/include ${extra_flags} ${sources}
+                    host/hostio.c ${extra_sources} /Fe"${executable}"
+            WORKING_DIRECTORY "${WORK_DIR}"
+            RESULT_VARIABLE compile_result OUTPUT_VARIABLE compile_output
+            ERROR_VARIABLE compile_error)
+    else()
+        execute_process(
+            COMMAND "${C_COMPILER}" -std=c11 -Wall -Wextra -Werror -pedantic -I. -Ibuild/include
+                    ${extra_flags} ${sources} host/hostio.c ${extra_sources} -o "${executable}" -lm
+            WORKING_DIRECTORY "${WORK_DIR}"
+            RESULT_VARIABLE compile_result OUTPUT_VARIABLE compile_output
+            ERROR_VARIABLE compile_error)
+    endif()
+    if(NOT compile_result EQUAL 0)
+        message(FATAL_ERROR "selfhost compile failed: ${compile_error}${compile_output}")
+    endif()
+endfunction()
+
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" src/compiler.zlang
+    COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" src/main.zlang
+            --emit-c
     WORKING_DIRECTORY "${WORK_DIR}"
     RESULT_VARIABLE bootstrap_result OUTPUT_VARIABLE bootstrap_output ERROR_VARIABLE bootstrap_error)
 if(NOT bootstrap_result EQUAL 0)
     message(FATAL_ERROR "selfhost bootstrap failed: ${bootstrap_error}${bootstrap_output}")
 endif()
 
-set(_stage1_c "${WORK_DIR}/build/stage1.c")
-set(_stage2_c "${WORK_DIR}/build/stage2.c")
-set(_stage1_exe "${WORK_DIR}/bin/zlang_stage1")
+zlang_selfhost_build("${WORK_DIR}/bin/zlang_selfhost" "build/selfhost.c" "host/main.c" "")
 
 execute_process(
-    COMMAND "${WORK_DIR}/bin/zlang_selfhost" INPUT_FILE "${WORK_DIR}/src/compiler.zlang"
-            OUTPUT_FILE "${_stage1_c}"
+    COMMAND "${WORK_DIR}/bin/zlang_selfhost" ${_bootstrap_sources}
     WORKING_DIRECTORY "${WORK_DIR}"
-    RESULT_VARIABLE emit_result)
-if(NOT emit_result EQUAL 0)
-    message(FATAL_ERROR "selfhost stage1 emit failed")
+    RESULT_VARIABLE stage1_result OUTPUT_VARIABLE stage1_text ERROR_VARIABLE stage1_error)
+if(NOT stage1_result EQUAL 0)
+    message(FATAL_ERROR "selfhost stage1 emit failed: ${stage1_error}")
 endif()
+file(WRITE "${WORK_DIR}/build/stage1.c" "${stage1_text}")
 
-if(C_COMPILER_ID MATCHES "MSVC" OR C_COMPILER_FRONTEND STREQUAL "MSVC")
-    execute_process(
-        COMMAND "${C_COMPILER}" /nologo /W4 /WX /I. /Ibuild/include "${_stage1_c}"
-                host/hostio.c /Fe"${_stage1_exe}"
-        WORKING_DIRECTORY "${WORK_DIR}"
-        RESULT_VARIABLE compile_result OUTPUT_VARIABLE compile_output ERROR_VARIABLE compile_error)
-else()
-    execute_process(
-        COMMAND "${C_COMPILER}" -std=c11 -Wall -Wextra -Werror -pedantic -I. -Ibuild/include
-                "${_stage1_c}" host/hostio.c -o "${_stage1_exe}" -lm
-        WORKING_DIRECTORY "${WORK_DIR}"
-        RESULT_VARIABLE compile_result OUTPUT_VARIABLE compile_output ERROR_VARIABLE compile_error)
-endif()
-if(NOT compile_result EQUAL 0)
-    message(FATAL_ERROR "selfhost stage1 compile failed: ${compile_error}${compile_output}")
-endif()
+zlang_selfhost_build("${WORK_DIR}/bin/zlang_stage1" "build/stage1.c" "host/main.c"
+                     "-DZLANG_SELFHOST_ENTRY=compile_all")
 
 execute_process(
-    COMMAND "${_stage1_exe}" INPUT_FILE "${WORK_DIR}/src/compiler.zlang"
-            OUTPUT_FILE "${_stage2_c}"
+    COMMAND "${WORK_DIR}/bin/zlang_stage1" ${_bootstrap_sources}
     WORKING_DIRECTORY "${WORK_DIR}"
-    RESULT_VARIABLE stage2_result)
+    RESULT_VARIABLE stage2_result OUTPUT_VARIABLE stage2_text ERROR_VARIABLE stage2_error)
 if(NOT stage2_result EQUAL 0)
-    message(FATAL_ERROR "selfhost stage2 emit failed")
+    message(FATAL_ERROR "selfhost stage2 emit failed: ${stage2_error}")
 endif()
-file(READ "${_stage1_c}" stage1_text)
-file(READ "${_stage2_c}" stage2_text)
+
 if(NOT stage1_text STREQUAL stage2_text)
-    message(FATAL_ERROR "selfhost fixed point failed")
+    message(FATAL_ERROR "selfhost fixed point failed: stage1 and stage2 differ")
 endif()
 
 foreach(_name arithmetic arrays_loops strings)
     set(_fixture "${WORK_DIR}/tests/${_name}.zlang")
     set(_fixture_c "${WORK_DIR}/build/${_name}.c")
     set(_fixture_exe "${WORK_DIR}/bin/${_name}")
-    set(_fixture_out "${WORK_DIR}/build/${_name}.out")
+
     execute_process(
-        COMMAND "${_stage1_exe}" INPUT_FILE "${_fixture}" OUTPUT_FILE "${_fixture_c}"
-        WORKING_DIRECTORY "${WORK_DIR}" RESULT_VARIABLE fixture_emit)
+        COMMAND "${WORK_DIR}/bin/zlang_stage1" "${_fixture}"
+        WORKING_DIRECTORY "${WORK_DIR}"
+        RESULT_VARIABLE fixture_emit OUTPUT_VARIABLE fixture_text ERROR_VARIABLE fixture_error)
     if(NOT fixture_emit EQUAL 0)
-        message(FATAL_ERROR "selfhost fixture ${_name} emit failed")
+        message(FATAL_ERROR "selfhost fixture ${_name} emit failed: ${fixture_error}")
     endif()
-    if(C_COMPILER_ID MATCHES "MSVC" OR C_COMPILER_FRONTEND STREQUAL "MSVC")
-        execute_process(
-            COMMAND "${C_COMPILER}" /nologo /W4 /WX /I. /Ibuild/include "${_fixture_c}"
-                    host/hostio.c /Fe"${_fixture_exe}"
-            WORKING_DIRECTORY "${WORK_DIR}" RESULT_VARIABLE fixture_compile
-            OUTPUT_VARIABLE fixture_output ERROR_VARIABLE fixture_error)
-    else()
-        execute_process(
-            COMMAND "${C_COMPILER}" -std=c11 -Wall -Wextra -Werror -pedantic -I. -Ibuild/include
-                    "${_fixture_c}" host/hostio.c -o "${_fixture_exe}" -lm
-            WORKING_DIRECTORY "${WORK_DIR}" RESULT_VARIABLE fixture_compile
-            OUTPUT_VARIABLE fixture_output ERROR_VARIABLE fixture_error)
-    endif()
-    if(NOT fixture_compile EQUAL 0)
-        message(FATAL_ERROR "selfhost fixture ${_name} compile failed: ${fixture_error}${fixture_output}")
-    endif()
+    file(WRITE "${_fixture_c}" "${fixture_text}")
+    zlang_selfhost_build("${_fixture_exe}" "${_fixture_c}" "" "")
+
     execute_process(
-        COMMAND "${_fixture_exe}" OUTPUT_FILE "${_fixture_out}"
-        WORKING_DIRECTORY "${WORK_DIR}" RESULT_VARIABLE fixture_run)
+        COMMAND "${_fixture_exe}"
+        WORKING_DIRECTORY "${WORK_DIR}"
+        RESULT_VARIABLE fixture_run OUTPUT_VARIABLE actual_output ERROR_VARIABLE fixture_run_error)
     if(NOT fixture_run EQUAL 0)
-        message(FATAL_ERROR "selfhost fixture ${_name} run failed")
+        message(FATAL_ERROR "selfhost fixture ${_name} run failed: ${fixture_run_error}")
     endif()
-    file(READ "${_fixture_out}" actual_output)
     file(READ "${WORK_DIR}/golden/${_name}.expected" expected_output)
-    string(STRIP "${actual_output}" actual_output)
-    string(STRIP "${expected_output}" expected_output)
     if(NOT actual_output STREQUAL expected_output)
         message(FATAL_ERROR "selfhost fixture ${_name} mismatch: '${actual_output}'")
     endif()
+
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env "ZLANG_CC=${C_COMPILER}" "${ZLANG_COMPILE}" "${_fixture}"
+                --emit-c
+        WORKING_DIRECTORY "${WORK_DIR}"
+        RESULT_VARIABLE reference_result OUTPUT_VARIABLE reference_output
+        ERROR_VARIABLE reference_error)
+    if(NOT reference_result EQUAL 0)
+        message(FATAL_ERROR "selfhost fixture ${_name} is not valid Zlang: ${reference_error}")
+    endif()
 endforeach()
+
+
+set(_error_fixture "${WORK_DIR}/tests/error_string.zlang")
+execute_process(
+    COMMAND "${WORK_DIR}/bin/zlang_stage1" "${_error_fixture}"
+    WORKING_DIRECTORY "${WORK_DIR}"
+    RESULT_VARIABLE error_result OUTPUT_QUIET ERROR_VARIABLE error_text)
+if(error_result EQUAL 0)
+    message(FATAL_ERROR "selfhost accepted an unterminated string literal")
+endif()
+file(READ "${WORK_DIR}/golden/error_string.expected" expected_error)
+string(STRIP "${expected_error}" expected_error)
+string(FIND "${error_text}" "${expected_error}" error_position)
+if(error_position LESS 0)
+    message(FATAL_ERROR "selfhost diagnostic mismatch: '${error_text}'")
+endif()
+string(FIND "${error_text}" "error_string.zlang:4:" error_location)
+if(error_location LESS 0)
+    message(FATAL_ERROR "selfhost diagnostic has no location: '${error_text}'")
+endif()

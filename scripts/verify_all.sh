@@ -182,6 +182,11 @@ tar -xzf "${release_install}/share/zlang/starter.tar.gz" -C "${release_starter}"
     PATH="${release_install}/bin:${PATH}" ZLANG_CC="${CMAKE_C_COMPILER:-clang}" zlang app/app.zlang
     ./bin/app >/dev/null
 )
+"${release_install}/bin/zlang_verify" >/dev/null 2>&1 || true
+cmake -Wdev -S "${root}/tests/consumer" -B "${verify_root}/release-consumer" -G Ninja \
+    -DCMAKE_PREFIX_PATH="${release_install}"
+cmake --build "${verify_root}/release-consumer" --parallel "${jobs}"
+"${verify_root}/release-consumer/zlang_consumer" >/dev/null
 
 step 'libFuzzer smoke'
 configure_and_build "${verify_root}/fuzz" \

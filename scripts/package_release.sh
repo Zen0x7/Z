@@ -14,7 +14,7 @@ output_dir="${ZLANG_PACKAGE_OUTPUT:-${root}/dist/zlang-${version}}"
 stage="${output_dir}"
 
 rm -rf "${stage}"
-mkdir -p "${stage}/bin" "${stage}/include"
+mkdir -p "${stage}"
 
 cmake -S "${root}" -B "${build_dir}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
@@ -23,14 +23,13 @@ cmake -S "${root}" -B "${build_dir}" -G Ninja \
 cmake --build "${build_dir}" --target zlang_driver zlang_verify_driver --parallel \
     "${ZLANG_JOBS:-$(nproc 2>/dev/null || printf '4')}"
 
-install -m 755 "${build_dir}/tools/zc/zlang" "${stage}/bin/zlang"
-install -m 755 "${build_dir}/tools/zlang_verify/zlang_verify" "${stage}/bin/zlang_verify"
-cp -R "${root}/include/zlang" "${stage}/include/zlang"
-mkdir -p "${stage}/include/zlang/version"
-cp "${build_dir}/generated/include/zlang/version/version.h" "${stage}/include/zlang/version/"
-cp "${build_dir}/generated/include/zlang/version/version_config.h" "${stage}/include/zlang/version/"
+# The install rules already produce the driver, the verifier, the public headers, the
+# generated version header and the zlang::zlang CMake package, so the bundle mirrors them.
+cmake --install "${build_dir}" --prefix "${stage}" --strip >/dev/null
+rm -f "${stage}/include/zlang/version/version_config.h"
 
-tar -czf "${stage}/starter.tar.gz" -C "${root}" \
+mkdir -p "${stage}/share/zlang"
+tar -czf "${stage}/share/zlang/starter.tar.gz" -C "${root}" \
     --exclude='starter/bin/app' \
     --exclude='starter/bin/*.exe' \
     --exclude='starter/cmake-build*' \
@@ -39,14 +38,16 @@ install -m 755 "${root}/scripts/install.sh" "${stage}/install.sh"
 cat > "${stage}/README.md" <<EOF
 # zlang ${version}
 
-This bundle contains the universal driver, the public headers and a starter project archive.
+This bundle contains the universal driver, the certificate verifier, the public headers, the
+\`zlang::zlang\` CMake package and a starter project archive.
 
 \`\`\`sh
 ./install.sh --prefix /path/to/prefix
 \`\`\`
 
-The installer writes \`bin/zlang\`, \`include/zlang\` and \`share/zlang/starter.tar.gz\` under the
-selected prefix.
+The installer copies \`bin/\`, \`include/zlang\`, \`lib/cmake/zlang\` and
+\`share/zlang/starter.tar.gz\` under the selected prefix, so both \`zlang\` and
+\`find_package(zlang CONFIG)\` work after installation.
 EOF
 
 printf 'Release bundle written to %s\n' "${stage}"

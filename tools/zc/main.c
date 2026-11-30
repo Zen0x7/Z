@@ -704,9 +704,7 @@ static bool zlang_cli_bridge_prototype(const zlang_program_t *program,
         !zlang_cli_append(output, capacity, &_length_k, "(")) {
         return false;
     }
-    const bool _string_return_k = statement->result_category_ == zlang_result_category_clone_ &&
-                                  strcmp(statement->type_name_, "string") == 0;
-    if (statement->parameter_count_ == 0U && !_string_return_k &&
+    if (statement->parameter_count_ == 0U &&
         !zlang_cli_append(output, capacity, &_length_k, "void")) {
         return false;
     }
@@ -727,12 +725,6 @@ static bool zlang_cli_bridge_prototype(const zlang_program_t *program,
             !zlang_cli_append(output, capacity, &_length_k, _parameter_k->name_)) {
             return false;
         }
-    }
-    if (_string_return_k && statement->parameter_count_ > 0U &&
-        (!zlang_cli_append(output, capacity, &_length_k, ", ") ||
-         !zlang_cli_append(output, capacity, &_length_k,
-                           "zlang_string_t *destination, uint32_t capacity"))) {
-        return false;
     }
     return zlang_cli_append(output, capacity, &_length_k, ");\n");
 }

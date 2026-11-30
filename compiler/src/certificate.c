@@ -393,25 +393,26 @@ static bool zlang_certificate_ok_keys(const char *document, size_t count) {
     return _seen_count_k == count;
 }
 
-bool zlang_certificate_verify(const char *certificate_path, const char *source_path,
-                              const char *c_path, char *message, size_t capacity) {
+bool zlang_certificate_verify_buffers(const char *certificate, size_t certificate_length,
+                                      const char *source, size_t source_length,
+                                      const char *c_source, size_t c_length, char *message,
+                                      size_t capacity) {
     if (!zlang_certificate_set_message(message, capacity, "certificate verification failed")) {
         return false;
     }
-    size_t _certificate_length_k = 0U;
-    char *const _certificate_k =
-        zlang_certificate_read_file(certificate_path, &_certificate_length_k);
-    size_t _source_length_k = 0U;
-    char *const _source_k = zlang_certificate_read_file(source_path, &_source_length_k);
-    size_t _c_length_k = 0U;
-    char *const _c_k = zlang_certificate_read_file(c_path, &_c_length_k);
-    if (_certificate_k == NULL || _source_k == NULL || _c_k == NULL) {
-        free(_certificate_k);
-        free(_source_k);
-        free(_c_k);
-        (void)zlang_certificate_set_message(message, capacity, "cannot read certificate input");
+    if (certificate == NULL || source == NULL || c_source == NULL) {
         return false;
     }
+    if (memchr(certificate, '\0', certificate_length) != NULL ||
+        memchr(source, '\0', source_length) != NULL || memchr(c_source, '\0', c_length) != NULL) {
+        (void)zlang_certificate_set_message(message, capacity, "certificate input is not text");
+        return false;
+    }
+    const char *const _certificate_k = certificate;
+    const char *const _source_k = source;
+    const char *const _c_k = c_source;
+    const size_t _source_length_k = source_length;
+    const size_t _c_length_k = c_length;
     uint64_t _schema_k = 0U;
     uint64_t _source_hash_k = 0U;
     uint64_t _c_hash_k = 0U;
@@ -448,12 +449,37 @@ bool zlang_certificate_verify(const char *certificate_path, const char *source_p
             zlang_certificate_ok_summaries(_certificate_k, _summary_count_k) &&
             zlang_certificate_ok_keys(_certificate_k, _specialization_count_k);
     }
-    free(_certificate_k);
-    free(_source_k);
-    free(_c_k);
     if (_valid_k) {
         return zlang_certificate_set_message(message, capacity, "certificate verified");
     }
     (void)zlang_certificate_set_message(message, capacity, "certificate verification failed");
     return false;
+}
+
+bool zlang_certificate_verify(const char *certificate_path, const char *source_path,
+                              const char *c_path, char *message, size_t capacity) {
+    if (!zlang_certificate_set_message(message, capacity, "certificate verification failed")) {
+        return false;
+    }
+    size_t _certificate_length_k = 0U;
+    char *const _certificate_k =
+        zlang_certificate_read_file(certificate_path, &_certificate_length_k);
+    size_t _source_length_k = 0U;
+    char *const _source_k = zlang_certificate_read_file(source_path, &_source_length_k);
+    size_t _c_length_k = 0U;
+    char *const _c_k = zlang_certificate_read_file(c_path, &_c_length_k);
+    if (_certificate_k == NULL || _source_k == NULL || _c_k == NULL) {
+        free(_certificate_k);
+        free(_source_k);
+        free(_c_k);
+        (void)zlang_certificate_set_message(message, capacity, "cannot read certificate input");
+        return false;
+    }
+    const bool _valid_k =
+        zlang_certificate_verify_buffers(_certificate_k, _certificate_length_k, _source_k,
+                                         _source_length_k, _c_k, _c_length_k, message, capacity);
+    free(_certificate_k);
+    free(_source_k);
+    free(_c_k);
+    return _valid_k;
 }

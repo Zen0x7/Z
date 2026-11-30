@@ -1,0 +1,6 @@
+import { host_write } from "@native/hostio";
+
+function main(): clone int32 {
+    host_write("unterminated);
+    return 0;
+}

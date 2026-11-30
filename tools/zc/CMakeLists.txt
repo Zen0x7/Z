@@ -72,6 +72,13 @@ if(ZLANG_BUILD_TESTS)
     set_tests_properties(zlang.cli.init.compiles PROPERTIES LABELS module:cli
                                                             DEPENDS zlang.cli.init)
 
+    add_test(NAME zlang.cli.wasm_sources
+             COMMAND ${CMAKE_COMMAND}
+                     -DCOMPILER_CMAKE=${CMAKE_SOURCE_DIR}/compiler/CMakeLists.txt
+                     -DWASM_SCRIPT=${CMAKE_SOURCE_DIR}/tools/wasm/build-zc-wasm.sh
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wasm_sources.cmake)
+    set_tests_properties(zlang.cli.wasm_sources PROPERTIES LABELS module:cli)
+
     add_test(NAME zlang.cli.selfhost
              COMMAND ${CMAKE_COMMAND}
                      -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>

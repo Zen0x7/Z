@@ -24,4 +24,11 @@ bool zlang_certificate_write(const char *path, const char *source_file, const ch
 bool zlang_certificate_verify(const char *certificate_path, const char *source_path,
                               const char *c_path, char *message, size_t capacity);
 
+/* Verifies already-read buffers. Every buffer must be NUL-terminated and must not
+   contain an embedded NUL; embedded NUL bytes are rejected as malformed input. */
+bool zlang_certificate_verify_buffers(const char *certificate, size_t certificate_length,
+                                      const char *source, size_t source_length,
+                                      const char *c_source, size_t c_length, char *message,
+                                      size_t capacity);
+
 #endif /* ZLANG_COMPILER_CERTIFICATE_H */

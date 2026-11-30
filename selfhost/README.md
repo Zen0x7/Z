@@ -39,8 +39,16 @@ verified by `zlang.cli.selfhost` in CTest.
 
 Stage 1 compiles `selfhost/tests/*.zlang`; native compilation and execution must match the
 corresponding `selfhost/golden/*.expected` files. The corpus covers arithmetic, functions,
-declarations, loops, arrays and strings. Unsupported syntax is rejected by the production compiler
-before bootstrap, not silently miscompiled by stage 1.
+declarations, loops, arrays and strings. `error_string.zlang` checks that a lexical error is
+reported as `file:line:column: error[ZLANG1002]: ...` on stderr with a non-zero exit code.
+
+### SH2b — multiple translation-unit inputs
+
+`zlang_selfhost` accepts several `.zlang` files and emits one C translation unit. The bootstrap is
+split into `src/output.zlang`, `src/lexer.zlang`, `src/emit.zlang` and `src/main.zlang`, resolved by
+the production compiler through `import { ... } from "./file";`. Module resolution and name
+canonicalization stay in the production driver; the bootstrap only concatenates the files in
+dependency order.
 
 ### SH4 — integration
 

@@ -11,12 +11,18 @@ wasm_emsdk_env
 REPO="$ZLANG_REPO"
 DIST="$ZLANG_WASM_ROOT/dist"
 
+# Keep this list identical to the zlang_compiler_core sources in
+# compiler/CMakeLists.txt. zlang.cli.wasm_sources enforces the match.
 CORE_SOURCES=(
+  "$REPO/compiler/src/certificate.c"
+  "$REPO/compiler/src/cfg.c"
   "$REPO/compiler/src/diagnostics.c"
   "$REPO/compiler/src/emitter.c"
   "$REPO/compiler/src/generics.c"
   "$REPO/compiler/src/lexer.c"
+  "$REPO/compiler/src/lifetime.c"
   "$REPO/compiler/src/optimizer.c"
+  "$REPO/compiler/src/ownership.c"
   "$REPO/compiler/src/parser.c"
   "$REPO/compiler/src/planner.c"
   "$REPO/compiler/src/semantics.c"

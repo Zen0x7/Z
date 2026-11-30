@@ -1,15 +1,17 @@
+import { host_write_i32 } from "@native/hostio";
+
 function main(): clone int32 {
-    stack array[4] uint32 values;
-    stack uint32 index = 0U;
-    while (index < 4U) {
-        values[index] = index + 1U;
-        index = index + 1U;
+    stack array[4] int32 values;
+    stack int32 index = 0;
+    while (index < 4) {
+        values[index] = index + 1;
+        index = index + 1;
     }
-    index = 0U;
-    while (index < 4U) {
+    index = 0;
+    while (index < 4) {
         host_write_i32(values[index]);
-        index = index + 1U;
+        index = index + 1;
     }
-    host_write("\n");
+    host_write_i32(0);
     return 0;
 }

@@ -1,9 +1,11 @@
-function add(clone uint32 left, clone uint32 right): clone uint32 {
+import { host_write, host_write_i32 } from "@native/hostio";
+
+function add(clone int32 left, clone int32 right): clone int32 {
     return left + right;
 }
 
 function main(): clone int32 {
-    stack uint32 total = add(3U, 4U);
+    stack int32 total = add(3, 4);
     host_write_i32(total);
     host_write("\n");
     return 0;

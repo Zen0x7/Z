@@ -16,7 +16,7 @@ self.addEventListener('message', async (event: MessageEvent<RunRequest>) => {
     })
     self.postMessage(
       { id, type: 'done', result },
-      [result.wasm.buffer],
+      result.wasm ? [result.wasm.buffer] : [],
     )
   } catch (error) {
     self.postMessage({

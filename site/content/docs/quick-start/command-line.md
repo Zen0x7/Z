@@ -33,6 +33,10 @@ automatically.
 `build/`. `bootstrap/` is outside `app/` and carries the replaceable allocator hooks. The runtime
 is copied into the project, so a generated project does not download headers.
 
+A source without `main` and without top-level statements is a library unit: the driver writes
+`<stem>.c` and prints `note: no main function; wrote library unit <stem>.c` instead of invoking the C
+compiler. Snippets of statements still get a generated `int main(void)`.
+
 Without explicit output paths, an unconfigured source writes `<stem>.c` and the native executable
 next to the source. With `--emit-c`, the driver stops after C generation. Otherwise it calls
 `$ZLANG_CC`, or `cc` on POSIX and `cl` on Windows. The driver searches, in order, the project's

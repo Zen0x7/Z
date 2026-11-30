@@ -1,0 +1,3 @@
+function helper(clone int32 value): clone int32 {
+    return value + 1;
+}

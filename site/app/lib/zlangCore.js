@@ -57,21 +57,33 @@ async function load() {
   return loader
 }
 
-function emitC(zlang, source) {
-  const output = zc._malloc(OUTPUT_CAPACITY)
-  const diagnostics = zc._malloc(DIAGNOSTIC_CAPACITY)
-  const input = zc._malloc(source.length + 1)
-  zc.stringToUTF8(source, input, source.length + 1)
+function hasEntryPoint(cSource) {
+  return /^int main\s*\(/m.test(cSource)
+}
 
-  const status = zc.ccall(
+function emitC(zlang, source) {
+  const output = zlang._malloc(OUTPUT_CAPACITY)
+  const diagnostics = zlang._malloc(DIAGNOSTIC_CAPACITY)
+  const input = zlang._malloc(source.length + 1)
+  zlang.stringToUTF8(source, input, source.length + 1)
+
+  const status = zlang.ccall(
     'zlang_wasm_compile',
     'number',
     ['number', 'number', 'number', 'number', 'number', 'number'],
     [input, 0, output, OUTPUT_CAPACITY, diagnostics, DIAGNOSTIC_CAPACITY],
   )
-  const messages = zc.UTF8ToString(diagnostics).trim()
-  if (status !== 0) throw new Error(messages || 'Zlang compilation failed')
-  return { cSource: zc.UTF8ToString(output), messages }
+  const messages = zlang.UTF8ToString(diagnostics).trim()
+  zlang._free(input)
+  if (status !== 0) {
+    zlang._free(output)
+    zlang._free(diagnostics)
+    throw new Error(messages || 'Zlang compilation failed')
+  }
+  const cSource = zlang.UTF8ToString(output)
+  zlang._free(output)
+  zlang._free(diagnostics)
+  return { cSource, messages }
 }
 
 export async function runZlangCore(source, onStage = () => {}) {
@@ -80,7 +92,35 @@ export async function runZlangCore(source, onStage = () => {}) {
 
   const { zlang, toolchain } = await load()
   const { cSource, messages } = emitC(zlang, source)
-  const wasm = await toolchain.compile(cSource)
+
+  const wait = async () => {
+    const remaining = MIN_COMPILE_MS - (Date.now() - startedAt)
+    if (remaining > 0) {
+      await new Promise(resolve => setTimeout(resolve, remaining))
+    }
+  }
+
+  if (!hasEntryPoint(cSource)) {
+    await wait()
+    return {
+      mode: 'c-only',
+      output: '',
+      cSource,
+      wasm: null,
+      log: [
+        ...(messages ? messages.split('\n') : []),
+        'no main function: emitted a library translation unit',
+      ],
+    }
+  }
+
+  let wasm
+  try {
+    wasm = await toolchain.compile(cSource)
+  } catch (error) {
+    const detail = toolchain.log.length ? `\n${toolchain.log.join('\n')}` : ''
+    throw new Error(`${error instanceof Error ? error.message : String(error)}${detail}`)
+  }
 
   let output = ''
   const code = await toolchain.run(wasm, {
@@ -88,10 +128,7 @@ export async function runZlangCore(source, onStage = () => {}) {
     stderr: chunk => { output += chunk },
   })
 
-  const remaining = MIN_COMPILE_MS - (Date.now() - startedAt)
-  if (remaining > 0) {
-    await new Promise(resolve => setTimeout(resolve, remaining))
-  }
+  await wait()
 
   const log = [
     ...(messages ? messages.split('\n') : []),
@@ -99,5 +136,5 @@ export async function runZlangCore(source, onStage = () => {}) {
     `app.wasm: ${wasm.length} bytes`,
     `exit: ${code}`,
   ]
-  return { output, log, wasm }
+  return { mode: 'run', output, cSource, log, wasm }
 }

@@ -1435,6 +1435,7 @@ int main(int argc, char **argv) {
     if (!zlang_emit_program(&_result.program_, &_emitter)) {
         return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 5 : 2;
     }
+    const bool _wrote_entry_point_k = _emitter.wrote_entry_point_;
     (void)zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k);
 
     zlang_emitter_destroy(&_emitter);
@@ -1476,6 +1477,10 @@ int main(int argc, char **argv) {
         }
     }
     if (_emit_only_k) {
+        return 0;
+    }
+    if (!_wrote_entry_point_k) {
+        (void)fprintf(stderr, "note: no main function; wrote library unit %s\n", _c_path);
         return 0;
     }
     const char *const _configured_executable_k =

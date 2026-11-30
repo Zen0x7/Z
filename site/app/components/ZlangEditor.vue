@@ -33,11 +33,17 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const host = ref<HTMLDivElement | null>(null)
 let view: EditorView | null = null
 
+// Keep this list equal to the keyword table in compiler/src/lexer.c.
 const keywords = new Set([
-  'arguments', 'array', 'boolean', 'break', 'clone', 'const', 'constructor', 'continue',
-  'double', 'else', 'enum', 'false', 'float', 'for', 'foreach', 'from', 'function', 'generic',
-  'if', 'import', 'in', 'int32', 'int64', 'length', 'reference', 'repeat', 'requires', 'return',
-  'static', 'string', 'struct', 'trait', 'true', 'uint32', 'uint64', 'uses', 'while',
+  'after', 'arguments', 'array', 'atomic_int32', 'atomic_int64', 'atomic_uint32',
+  'atomic_uint64', 'auto', 'boolean', 'break', 'case', 'clone', 'const', 'constructor',
+  'continue', 'default', 'do', 'double', 'else', 'enum', 'executor', 'false', 'float', 'for',
+  'foreach', 'from', 'function', 'heap', 'if', 'implements', 'import', 'in', 'int32', 'int64',
+  'interface', 'join', 'jump', 'length', 'make_strand', 'match', 'move', 'mutex', 'post',
+  'recursive', 'reference', 'repeat', 'requires', 'return', 'shared', 'shared_lock', 'shared_mutex',
+  'spawn', 'stack', 'static', 'strand', 'string', 'struct', 'switch', 'synchronized', 'thread',
+  'thread_local', 'timer', 'trait', 'true', 'uint32', 'uint64', 'unique', 'unique_lock', 'use',
+  'variant', 'view', 'weak', 'while', 'work_guard',
 ])
 
 const typeNames = new Set([

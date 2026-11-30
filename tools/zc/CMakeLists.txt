@@ -79,6 +79,14 @@ if(ZLANG_BUILD_TESTS)
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_explanations.cmake)
     set_tests_properties(zlang.cli.explanations_complete PROPERTIES LABELS module:cli)
 
+    add_test(NAME zlang.cli.library_unit
+             COMMAND $<TARGET_FILE:zlang_driver>
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/library_unit.zlang
+                     --c-output ${CMAKE_CURRENT_BINARY_DIR}/library_unit.c)
+    set_tests_properties(zlang.cli.library_unit PROPERTIES
+                         PASS_REGULAR_EXPRESSION "no main function; wrote library unit"
+                         LABELS module:cli)
+
     add_test(NAME zlang.cli.check
              COMMAND $<TARGET_FILE:zlang_driver> check
                      ${CMAKE_SOURCE_DIR}/examples/features/hello/main.zlang)

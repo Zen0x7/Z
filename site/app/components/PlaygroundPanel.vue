@@ -3,7 +3,7 @@ import { downloadWasm, runZlang } from '~/lib/zlangRunner'
 
 const DEFAULT_SOURCE = `import { write } from "@std/io";
 
-function main(): int32 {
+function main(): clone int32 {
     write("Hello from Zlang in the browser");
     return 0;
 }
@@ -13,10 +13,12 @@ const source = ref(DEFAULT_SOURCE)
 const output = ref('')
 const log = ref<string[]>([])
 const wasmBytes = ref<Uint8Array | null>(null)
+const cSource = ref('')
+const mode = ref<'run' | 'c-only' | null>(null)
 const busy = ref(false)
 const panelOpen = ref(false)
 const hasResult = ref(false)
-const activeTab = ref<'output' | 'log'>('output')
+const activeTab = ref<'output' | 'log' | 'c'>('output')
 const error = ref('')
 
 async function run() {
@@ -26,6 +28,8 @@ async function run() {
   output.value = ''
   log.value = []
   wasmBytes.value = null
+  cSource.value = ''
+  mode.value = null
   hasResult.value = false
   activeTab.value = 'output'
 
@@ -34,6 +38,9 @@ async function run() {
     output.value = result.output
     log.value = result.log
     wasmBytes.value = result.wasm
+    cSource.value = result.cSource ?? ''
+    mode.value = result.mode ?? 'run'
+    if (result.mode === 'c-only') activeTab.value = 'c'
     hasResult.value = true
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : String(caught)
@@ -87,6 +94,11 @@ function download() {
 
               <div v-else key="result">
                 <p v-if="error" class="mb-3 text-sm text-red-700">{{ error }}</p>
+                <p v-else-if="mode === 'c-only'" class="mb-3 text-sm text-slate-600">
+                  This snippet has no <code>main</code> function, so there is nothing to run.
+                  The compiler emitted a library translation unit instead; read it in
+                  <strong>Generated C</strong>.
+                </p>
                 <div class="playground-tabs" role="tablist" aria-label="Run result">
                   <button
                     type="button"
@@ -108,6 +120,16 @@ function download() {
                   >
                     Build log
                   </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    class="playground-tab"
+                    :class="activeTab === 'c' && 'playground-tab--on'"
+                    :aria-selected="activeTab === 'c'"
+                    @click="activeTab = 'c'"
+                  >
+                    Generated C
+                  </button>
                 </div>
                 <Transition name="play-fade" mode="out-in">
                   <pre
@@ -115,7 +137,7 @@ function download() {
                     class="playground-output"
                     :class="activeTab === 'log' && 'playground-output--log'"
                     role="tabpanel"
-                  >{{ activeTab === 'output' ? output || 'Program finished without output.' : log.join('\n') }}</pre>
+                  >{{ activeTab === 'c' ? cSource : activeTab === 'output' ? output || 'Program finished without output.' : log.join('\n') }}</pre>
                 </Transition>
               </div>
             </Transition>

@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include <stdatomic.h>
+#include <time.h>
 
 #ifndef ZLANG_ALLOCATE
 #define ZLANG_ALLOCATE(size) malloc(size)

@@ -11370,6 +11370,7 @@ static bool zlang_emit_program_pass(const zlang_program_t *program, zlang_emitte
         }
         const bool _has_host_arguments_k =
             _main_k->statement_ != NULL && _main_k->statement_->parameter_count_ == 2U;
+        emitter->wrote_entry_point_ = true;
         if (!_has_host_arguments_k && !zlang_append_text(emitter, "int main(void) {\n")) {
             return false;
         }
@@ -11418,6 +11419,7 @@ static bool zlang_emit_program_pass(const zlang_program_t *program, zlang_emitte
     if (!_has_top_level_statement_k) {
         return true;
     }
+    emitter->wrote_entry_point_ = true;
     if (!zlang_append_text(emitter, "int main(void) {\n")) {
         return false;
     }

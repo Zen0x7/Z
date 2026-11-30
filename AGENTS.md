@@ -121,8 +121,12 @@ The browser toolchain is built from upstream LLVM, Emscripten and wasi-sdk:
 
 ```sh
 ./tools/wasm/build-toolchain.sh
-./tools/wasm/build-zlang-wasm.sh
+./tools/wasm/build-zc-wasm.sh
 ```
+
+`build-zc-wasm.sh` uses Emscripten when `emcc` is on `PATH`. Without it, the script builds the same
+compiler core as a WASI reactor with clang and wasm-ld, and needs `ZLANG_WASI_SYSROOT` (a wasi-libc
+sysroot) plus `ZLANG_WASM_LLD`; `ZLANG_WASM_CLANG` and `ZLANG_WASM_BUILTINS` are optional.
 
 Artifacts are served from `site/public/compiler/`. Third-party notices live in
 `site/THIRD_PARTY_NOTICES.md`. Do not copy another project's driver source; build from upstream and

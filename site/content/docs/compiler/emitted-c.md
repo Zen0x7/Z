@@ -93,7 +93,7 @@ The two indexed reads in the assignment `fib[index] = fib[index - 1] + fib[index
 
 | Generated name | Source construct |
 | --- | --- |
-| `app_fn_main` | `function main(): int32` |
+| `app_fn_main` | `function main(): clone int32` |
 | `app_local_fib` | the local variable `fib` |
 | `app_local_index` | the `for` variable `index` |
 | `app_local_value` | the `foreach` variable `value` |
@@ -104,3 +104,17 @@ The two indexed reads in the assignment `fib[index] = fib[index - 1] + fib[index
 The calls to `zlang_std_io_write_i32` and `zlang_std_io_write_string` above come from the example's `write(value)` and `write(" ")` calls. They are not part of any generated function's contract.
 
 The full generated file is committed next to the example.
+
+## Units without `main`
+
+A translation unit that declares no `main` and no top-level statement is a library unit: the emitter
+writes the function and type definitions and stops before the host entry point. The driver writes
+`<stem>.c` and prints one note instead of calling the C compiler:
+
+```console
+$ zlang library.zlang
+note: no main function; wrote library unit library.c
+```
+
+That keeps a helper or module source compilable on its own. Top-level statements still get a
+synthetic `int main(void)`, so a snippet of statements runs and prints.

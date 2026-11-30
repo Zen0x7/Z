@@ -125,4 +125,8 @@ function main(): clone int32 {
 }
 ```
 
+A unit with no `main` and no top-level statement emits no host entry point; the driver reports it
+and writes a library translation unit. A unit with top-level statements gets a generated
+`int main(void)` that runs them in order.
+
 The golden C in `examples/features/generics/main.c` declares one specialization of `Pair` and one specialization of `identity`, then calls `zlang_std_io_write_i32`, `zlang_std_io_write_string` and `zlang_std_io_write_bool` in source order. No generic value or runtime dispatch survives.

@@ -15,6 +15,8 @@ useSeoMeta({
     </h1>
     <p class="mx-auto mt-4 max-w-2xl text-center leading-7 text-slate-600">
       The compiler, clang, lld and the sysroot run as WebAssembly in this page. Nothing is sent to a server.
+      A snippet without <code>main</code> is compiled as a library unit, and the generated C is shown
+      instead of output.
     </p>
 
     <div class="mt-8">

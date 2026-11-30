@@ -2,12 +2,12 @@ static mutex first;
 static mutex second;
 
 function inner(): clone int32 {
-    synchronized(second) { }
+    synchronized(first) { }
     return 0;
 }
 
 function outer(): clone int32 {
-    synchronized(first) {
+    synchronized(second) {
         inner();
     }
     return 0;

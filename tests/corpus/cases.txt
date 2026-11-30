@@ -241,6 +241,7 @@ tools/zc/tests/jump.zlang|ok
 tools/zc/tests/labeled_loops.zlang|ok
 tools/zc/tests/legacy_std_import.zlang|diag:2003
 tools/zc/tests/library_unit.zlang|ok
+tools/zc/tests/lock_order_across_calls.zlang|ok
 tools/zc/tests/match.zlang|ok
 tools/zc/tests/multidimensional.zlang|ok
 tools/zc/tests/negative/call_lock_order.zlang|diag:3018

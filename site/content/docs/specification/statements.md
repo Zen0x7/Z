@@ -96,6 +96,10 @@ unique_lock(gate) { <statements> }
 shared_lock(gate) { <statements> }
 ```
 
+Mutex order is the declaration order of the mutex objects. Acquiring a mutex whose order is lower
+than or equal to one already held is `ZLANG3018`, including when the acquisition happens in a called
+function. Holding `first` and acquiring `second` (declared later) is the valid direction.
+
 `synchronized` and `unique_lock` take a `mutex` or `shared_mutex` and emit an exclusive lock.
 `shared_lock` takes a `shared_mutex` and emits a shared/read lock. Every block has one matching
 unlock at block exit. `return` and `jump` inside a lock block are rejected so the unlock cannot be

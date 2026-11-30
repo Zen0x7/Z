@@ -1512,8 +1512,14 @@ static bool zlang_ownership_check_call_lock_order(const zlang_program_t *program
                 continue;
             }
             const size_t _callee_k = zlang_ownership_function_index(program, _call_k->name_);
-            if (_callee_k >= program->statement_count_ || _orders_k[_callee_k] == 0U ||
-                _orders_k[_callee_k] <= _held_k) {
+            if (_callee_k >= program->statement_count_) {
+                continue;
+            }
+            /* `_orders_k` holds the lowest declaration order the callee acquires, transitively.
+               Holding `_held_k` and then acquiring anything at or below it inverts the global
+               order; acquiring only higher orders keeps the discipline. */
+            const size_t _callee_order_k = _orders_k[_callee_k];
+            if (_callee_order_k >= ZLANG_OWNERSHIP_MAX_NODES || _callee_order_k > _held_k) {
                 continue;
             }
             (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,

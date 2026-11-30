@@ -455,11 +455,33 @@ zlang_parser_find_variant_constructor(const zlang_parser_t *parser, const char *
     return NULL;
 }
 
+static bool zlang_parser_has_forward_type(const zlang_parser_t *parser, const char *name) {
+    if (name == NULL) {
+        return false;
+    }
+    for (size_t _index = 0U; _index + 1U < parser->token_count_; ++_index) {
+        const zlang_token_t *const _kind_k = &parser->tokens_[_index];
+        const bool _declaration_k =
+            _kind_k->kind_ == zlang_token_struct_ || _kind_k->kind_ == zlang_token_enum_ ||
+            _kind_k->kind_ == zlang_token_interface_ || _kind_k->kind_ == zlang_token_variant_;
+        if (!_declaration_k) {
+            continue;
+        }
+        const zlang_token_t *const _name_k = &parser->tokens_[_index + 1U];
+        if (_name_k->kind_ == zlang_token_identifier_ && _name_k->text_ != NULL &&
+            strcmp(_name_k->text_, name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool zlang_parser_is_declaration_type(const zlang_parser_t *parser,
                                              const zlang_token_t *token) {
     return token != NULL &&
            (zlang_token_is_type(token) || token->kind_ == zlang_token_arguments_ ||
             token->kind_ == zlang_token_view_ || zlang_parser_is_user_type(parser, token) ||
+            zlang_parser_has_forward_type(parser, token->text_) ||
             zlang_std_is_native_type(token->text_) ||
             zlang_std_is_native_generic_base(token->text_));
 }
@@ -3412,7 +3434,8 @@ static bool zlang_parser_is_import_name(const zlang_token_t *token) {
            token->kind_ == zlang_token_executor_ || token->kind_ == zlang_token_strand_ ||
            token->kind_ == zlang_token_work_guard_ || token->kind_ == zlang_token_timer_ ||
            token->kind_ == zlang_token_spawn_ || token->kind_ == zlang_token_post_ ||
-           token->kind_ == zlang_token_after_ || token->kind_ == zlang_token_join_;
+           token->kind_ == zlang_token_after_ || token->kind_ == zlang_token_join_ ||
+           token->kind_ == zlang_token_make_strand_;
 }
 
 static bool zlang_parse_import(zlang_parser_t *parser) {

@@ -25,7 +25,11 @@
 #define ZLANG_CLI_MKDIR(path) _mkdir(path)
 #else
 #include <sys/stat.h>
+#include <unistd.h>
 #define ZLANG_CLI_MKDIR(path) mkdir(path, 0777)
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
 #endif
 
 #define ZLANG_CLI_SOURCE_CAPACITY 4194304U
@@ -55,6 +59,8 @@ static bool zlang_cli_path_join(const char *root, const char *name, char *output
 static bool zlang_cli_dirname(const char *path, char *output, size_t capacity);
 static bool zlang_cli_basename(const char *path, char *output, size_t capacity);
 static bool zlang_cli_file_exists(const char *path);
+static bool zlang_cli_self_path(const char *argv0, char *output, size_t capacity);
+static bool zlang_cli_runtime_include_dir(const char *self_path, char *output, size_t capacity);
 
 static void zlang_cli_usage(void) {
     (void)fprintf(stderr, "usage: zlang <source.zlang> [--emit-c] [--c-output PATH] "
@@ -79,6 +85,8 @@ static size_t zlang_cli_stem_length(const char *path) {
     return strlen(path);
 }
 
+static bool zlang_cli_copy(char *output, size_t capacity, const char *value);
+
 static bool zlang_cli_append(char *buffer, size_t capacity, size_t *length, const char *text) {
     const size_t _text_k = strlen(text);
     if (*length + _text_k >= capacity) {
@@ -87,6 +95,14 @@ static bool zlang_cli_append(char *buffer, size_t capacity, size_t *length, cons
     memcpy(buffer + *length, text, _text_k);
     *length += _text_k;
     buffer[*length] = '\0';
+    return true;
+}
+
+static bool zlang_cli_copy(char *output, size_t capacity, const char *value) {
+    if (output == NULL || capacity == 0U || value == NULL || strlen(value) >= capacity) {
+        return false;
+    }
+    memcpy(output, value, strlen(value) + 1U);
     return true;
 }
 
@@ -360,7 +376,7 @@ static bool zlang_cli_add_native_flags(char *command, size_t capacity, size_t *l
 }
 
 static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
-                                const zlang_modules_t *modules) {
+                                const char *self_path, const zlang_modules_t *modules) {
     const char *_compiler_k = getenv("ZLANG_CC");
     if (_compiler_k == NULL || _compiler_k[0] == '\0') {
 #if defined(_WIN32)
@@ -393,16 +409,16 @@ static bool zlang_cli_compile_c(const char *c_path, const char *executable_path,
                              sizeof(_project_runtime_k))) {
         return false;
     }
-    const char *_runtime_k = ZLANG_RUNTIME_INCLUDE_DIR;
-    const char *const _env_runtime_k = getenv("ZLANG_INCLUDE_DIR");
-    if (_env_runtime_k != NULL && _env_runtime_k[0] != '\0') {
-        _runtime_k = _env_runtime_k;
-    }
+    char _runtime_k[ZLANG_CLI_PATH_CAPACITY];
     char _runtime_probe_k[ZLANG_CLI_PATH_CAPACITY];
     if (zlang_cli_path_join(_project_runtime_k, "zlang/runtime/runtime.h", _runtime_probe_k,
                             sizeof(_runtime_probe_k)) &&
         zlang_cli_file_exists(_runtime_probe_k)) {
-        _runtime_k = _project_runtime_k;
+        if (!zlang_cli_copy(_runtime_k, sizeof(_runtime_k), _project_runtime_k)) {
+            return false;
+        }
+    } else if (!zlang_cli_runtime_include_dir(self_path, _runtime_k, sizeof(_runtime_k))) {
+        return false;
     }
     if (!zlang_cli_quote(_runtime_k, _runtime_include_k, sizeof(_runtime_include_k))) {
         return false;
@@ -538,6 +554,59 @@ static bool zlang_cli_file_exists(const char *path) {
     }
     (void)fclose(_file_k);
     return true;
+}
+
+static bool zlang_cli_self_path(const char *argv0, char *output, size_t capacity) {
+    (void)argv0;
+    if (output == NULL || capacity == 0U) {
+        return false;
+    }
+    output[0] = '\0';
+#if defined(_WIN32)
+    const DWORD _length_k = GetModuleFileNameA(NULL, output, (DWORD)capacity);
+    return _length_k > 0U && _length_k < capacity;
+#elif defined(__APPLE__)
+    uint32_t _length_k = (uint32_t)capacity;
+    return _NSGetExecutablePath(output, &_length_k) == 0;
+#elif defined(__linux__)
+    const ssize_t _length_k = readlink("/proc/self/exe", output, capacity - 1U);
+    if (_length_k < 0 || (size_t)_length_k >= capacity) {
+        return false;
+    }
+    output[_length_k] = '\0';
+    return true;
+#else
+    if (argv0 == NULL || argv0[0] == '\0' || strchr(argv0, '/') == NULL) {
+        return false;
+    }
+    const size_t _length_k = strlen(argv0);
+    if (_length_k >= capacity) {
+        return false;
+    }
+    memcpy(output, argv0, _length_k + 1U);
+    return true;
+#endif
+}
+
+static bool zlang_cli_runtime_include_dir(const char *self_path, char *output, size_t capacity) {
+    const char *const _env_k = getenv("ZLANG_INCLUDE_DIR");
+    if (_env_k != NULL && _env_k[0] != '\0') {
+        return zlang_cli_copy(output, capacity, _env_k);
+    }
+    char _executable_k[ZLANG_CLI_PATH_CAPACITY];
+    char _bin_dir_k[ZLANG_CLI_PATH_CAPACITY];
+    char _prefix_k[ZLANG_CLI_PATH_CAPACITY];
+    char _candidate_k[ZLANG_CLI_PATH_CAPACITY];
+    char _probe_k[ZLANG_CLI_PATH_CAPACITY];
+    if (self_path != NULL && zlang_cli_self_path(self_path, _executable_k, sizeof(_executable_k)) &&
+        zlang_cli_dirname(_executable_k, _bin_dir_k, sizeof(_bin_dir_k)) &&
+        zlang_cli_dirname(_bin_dir_k, _prefix_k, sizeof(_prefix_k)) &&
+        zlang_cli_path_join(_prefix_k, "include", _candidate_k, sizeof(_candidate_k)) &&
+        zlang_cli_path_join(_candidate_k, "zlang/runtime/runtime.h", _probe_k, sizeof(_probe_k)) &&
+        zlang_cli_file_exists(_probe_k)) {
+        return zlang_cli_copy(output, capacity, _candidate_k);
+    }
+    return zlang_cli_copy(output, capacity, ZLANG_RUNTIME_INCLUDE_DIR);
 }
 
 static void zlang_cli_remove_file(const char *path) {
@@ -930,7 +999,7 @@ static bool zlang_cli_copy_file(const char *source, const char *destination) {
     return zlang_cli_write_output(destination, _buffer_k);
 }
 
-static bool zlang_cli_embed_runtime(const char *root) {
+static bool zlang_cli_embed_runtime(const char *root, const char *source_root) {
     static const char *const _headers_k[] = {"detail/inline.h",
                                              "runtime/context.h",
                                              "runtime/contract.h",
@@ -951,11 +1020,7 @@ static bool zlang_cli_embed_runtime(const char *root) {
                                              "standard/status/status.h",
                                              "standard/strings/strings.h",
                                              "zlang.h"};
-    const char *_source_k = ZLANG_RUNTIME_INCLUDE_DIR;
-    const char *const _env_k = getenv("ZLANG_INCLUDE_DIR");
-    if (_env_k != NULL && _env_k[0] != '\0') {
-        _source_k = _env_k;
-    }
+    const char *const _source_k = source_root;
     for (size_t _index = 0U; _index < sizeof(_headers_k) / sizeof(_headers_k[0]); ++_index) {
         char _source_header_k[ZLANG_CLI_PATH_CAPACITY];
         char _source_path_k[ZLANG_CLI_PATH_CAPACITY];
@@ -978,7 +1043,7 @@ static bool zlang_cli_embed_runtime(const char *root) {
     return true;
 }
 
-static bool zlang_cli_init(const char *root) {
+static bool zlang_cli_init(const char *root, const char *self_path) {
     static const char app_k[] = "import { write } from \"@std/io\";\n\n"
                                 "function main(): clone int32 {\n"
                                 "    write(\"Hello, Zlang!\\n\");\n"
@@ -1053,8 +1118,10 @@ static bool zlang_cli_init(const char *root) {
         return false;
     }
     zlang_cli_remove_file(_path_k);
+    char _runtime_source_k[ZLANG_CLI_PATH_CAPACITY];
     if (!zlang_cli_path_join(root, "build/include/zlang", _directory_k, sizeof(_directory_k)) ||
-        !zlang_cli_embed_runtime(_directory_k)) {
+        !zlang_cli_runtime_include_dir(self_path, _runtime_source_k, sizeof(_runtime_source_k)) ||
+        !zlang_cli_embed_runtime(_directory_k, _runtime_source_k)) {
         (void)fprintf(stderr, "error: cannot embed the Zlang runtime\n");
         return false;
     }
@@ -1089,7 +1156,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         const char *const _root_k = argc == 3 ? argv[2] : ".";
-        return zlang_cli_init(_root_k) ? 0 : 1;
+        return zlang_cli_init(_root_k, argv[0]) ? 0 : 1;
     }
     bool _emit_only_k = false;
     bool _disable_comments_k = false;
@@ -1248,5 +1315,5 @@ int main(int argc, char **argv) {
         return 2;
     }
     zlang_cli_ensure_dir(_executable_dir_k);
-    return zlang_cli_compile_c(_c_path, _executable_path, &_modules) ? 0 : 6;
+    return zlang_cli_compile_c(_c_path, _executable_path, argv[0], &_modules) ? 0 : 6;
 }

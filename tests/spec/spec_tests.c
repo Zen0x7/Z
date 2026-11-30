@@ -154,6 +154,33 @@ static bool zlang_spec_transpile(zlang_spec_session_t *session, const char *sour
     return _emitted_k;
 }
 
+static bool zlang_spec_plan_lifetime(zlang_spec_session_t *session, const char *source) {
+    session->output_[0] = '\0';
+    zlang_diagnostics_init(&session->diagnostics_, session->diagnostic_items_,
+                           sizeof(session->diagnostic_items_) /
+                               sizeof(session->diagnostic_items_[0]));
+    zlang_parser_init(
+        &session->parser_, session->tokens_, sizeof(session->tokens_) / sizeof(session->tokens_[0]),
+        session->expressions_, sizeof(session->expressions_) / sizeof(session->expressions_[0]),
+        session->statements_, sizeof(session->statements_) / sizeof(session->statements_[0]),
+        session->parameters_, sizeof(session->parameters_) / sizeof(session->parameters_[0]),
+        session->comments_, sizeof(session->comments_) / sizeof(session->comments_[0]),
+        &session->diagnostics_);
+    if (!zlang_parse(&session->parser_, source, session->scratch_, sizeof(session->scratch_),
+                     &session->result_)) {
+        return false;
+    }
+    zlang_semantic_context_init(&session->semantic_, session->symbols_,
+                                sizeof(session->symbols_) / sizeof(session->symbols_[0]),
+                                &session->diagnostics_, &session->result_.program_);
+    if (!zlang_analyze_program(&session->result_.program_, &session->semantic_)) {
+        return false;
+    }
+    zlang_lifetime_plan_init(&session->lifetime_);
+    return zlang_plan_lifetime(&session->result_.program_, &session->lifetime_,
+                               &session->diagnostics_);
+}
+
 static bool zlang_spec_lifetime_json(zlang_spec_session_t *session, char *output, size_t capacity) {
     FILE *const _stream_k = tmpfile();
     if (_stream_k == NULL || capacity == 0U) {
@@ -3465,6 +3492,79 @@ static void accepts_weak_shared_cycle_break(zlang_test_context_t *const context)
                 !zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_SHARED_CYCLE));
     ZLANG_CHECK(context,
                 zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 0U);
+}
+
+static void accepts_weak_indirect_cycle_break(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct A { shared heap B b; }\n"
+                                  "struct B { shared heap C c; }\n"
+                                  "struct C { weak heap A a; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                !zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_SHARED_CYCLE));
+}
+
+static void rejects_weak_dangling_use(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    weak heap int32 observer;\n"
+                                  "    {\n"
+                                  "        shared heap int32 owner = 7;\n"
+                                  "        observer = owner;\n"
+                                  "    }\n"
+                                  "    return observer;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_WEAK_DANGLING));
+}
+
+static void marks_executor_and_strand_domains(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "import { executor, strand, make_strand, post } from \"@stdlib/concurrent\";\n"
+        "function executor_task() { unique heap int32 value = 1; return; }\n"
+        "function strand_task() { unique heap int32 item = 2; return; }\n"
+        "function main(): clone int32 {\n"
+        "    stack result_type<executor, status_code> e_result = executor();\n"
+        "    stack executor engine = e_result.get();\n"
+        "    stack result_type<strand, status_code> s_result = make_strand(engine);\n"
+        "    stack strand ordered = s_result.get();\n"
+        "    post(engine, executor_task);\n"
+        "    post(ordered, strand_task);\n"
+        "    return 0;\n"
+        "}\n";
+    char _json_k[8192];
+
+    (void)zlang_spec_plan_lifetime(&_session, _source_k);
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, strstr(_json_k, "\"domain\": 3") != NULL);
+    ZLANG_CHECK(context, strstr(_json_k, "\"domain\": 4") != NULL);
+}
+
+static void exports_common_release_point(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
+                                  "    unique heap int32 value = 7;\n"
+                                  "    stack int32 result = 0;\n"
+                                  "    if (flag) {\n"
+                                  "        result = value;\n"
+                                  "    } else {\n"
+                                  "        result = 1;\n"
+                                  "    }\n"
+                                  "    return result;\n"
+                                  "}\n";
+    char _json_k[8192];
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, strstr(_json_k, "\"releases\": [") != NULL);
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"owner\": 0") == 1U);
 }
 
 static void emits_work_guard(zlang_test_context_t *const context) {

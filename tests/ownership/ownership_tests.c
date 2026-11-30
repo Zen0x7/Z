@@ -156,6 +156,41 @@ static void cfg_postdominators_cycle_terminates(zlang_test_context_t *const cont
     ZLANG_CHECK(context, zlang_bitset_count(_postdominators_k[0U]) > 0U);
 }
 
+static void cfg_dominators_chain(zlang_test_context_t *const context) {
+    zlang_cfg_t _cfg_k;
+    bool _reachable_k[ZLANG_CFG_MAX_NODES];
+    uint64_t _dominators_k[ZLANG_CFG_MAX_NODES][ZLANG_CFG_WORDS];
+    memset(_reachable_k, 0, sizeof(_reachable_k));
+    zlang_cfg_init(&_cfg_k);
+    ZLANG_CHECK(context, zlang_cfg_set_node_count(&_cfg_k, 3U));
+    ZLANG_CHECK(context, zlang_cfg_add_edge(&_cfg_k, 0U, 1U));
+    ZLANG_CHECK(context, zlang_cfg_add_edge(&_cfg_k, 1U, 2U));
+    ZLANG_CHECK(context, zlang_cfg_reachable(&_cfg_k, 0U, _reachable_k, ZLANG_CFG_MAX_NODES));
+    ZLANG_CHECK(context, zlang_cfg_dominators(&_cfg_k, _reachable_k, _dominators_k));
+    bitset_is(context, _dominators_k[0U], 0U, true);
+    bitset_is(context, _dominators_k[1U], 0U, true);
+    bitset_is(context, _dominators_k[2U], 1U, true);
+    bitset_is(context, _dominators_k[2U], 0U, true);
+}
+
+static void cfg_dominators_branch_merge(zlang_test_context_t *const context) {
+    zlang_cfg_t _cfg_k;
+    bool _reachable_k[ZLANG_CFG_MAX_NODES];
+    uint64_t _dominators_k[ZLANG_CFG_MAX_NODES][ZLANG_CFG_WORDS];
+    memset(_reachable_k, 0, sizeof(_reachable_k));
+    zlang_cfg_init(&_cfg_k);
+    ZLANG_CHECK(context, zlang_cfg_set_node_count(&_cfg_k, 4U));
+    ZLANG_CHECK(context, zlang_cfg_add_edge(&_cfg_k, 0U, 1U));
+    ZLANG_CHECK(context, zlang_cfg_add_edge(&_cfg_k, 0U, 2U));
+    ZLANG_CHECK(context, zlang_cfg_add_edge(&_cfg_k, 1U, 3U));
+    ZLANG_CHECK(context, zlang_cfg_add_edge(&_cfg_k, 2U, 3U));
+    ZLANG_CHECK(context, zlang_cfg_reachable(&_cfg_k, 0U, _reachable_k, ZLANG_CFG_MAX_NODES));
+    ZLANG_CHECK(context, zlang_cfg_dominators(&_cfg_k, _reachable_k, _dominators_k));
+    bitset_is(context, _dominators_k[3U], 0U, true);
+    bitset_is(context, _dominators_k[3U], 1U, false);
+    bitset_is(context, _dominators_k[3U], 2U, false);
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

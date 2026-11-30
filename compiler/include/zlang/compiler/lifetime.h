@@ -22,7 +22,9 @@
 typedef enum zlang_owner_domain_t {
     zlang_owner_domain_main_,
     zlang_owner_domain_spawned_,
-    zlang_owner_domain_native_
+    zlang_owner_domain_native_,
+    zlang_owner_domain_executor_,
+    zlang_owner_domain_strand_
 } zlang_owner_domain_t;
 
 typedef struct zlang_lifetime_summary_t {

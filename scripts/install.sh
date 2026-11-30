@@ -1,0 +1,56 @@
+#!/bin/sh
+# Install a zlang release bundle: driver, public headers and starter archive.
+set -eu
+
+usage() {
+    printf 'usage: install.sh [--prefix DIR] [--destdir DIR]\n' >&2
+}
+
+prefix='/usr/local'
+destdir=''
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --prefix)
+            shift
+            if [ "$#" -eq 0 ]; then
+                usage
+                exit 1
+            fi
+            prefix=$1
+            ;;
+        --destdir)
+            shift
+            if [ "$#" -eq 0 ]; then
+                usage
+                exit 1
+            fi
+            destdir=$1
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            usage
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+package_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+for _asset in bin/zlang include/zlang/zlang.h starter.tar.gz; do
+    if [ ! -e "${package_dir}/${_asset}" ]; then
+        printf 'error: release bundle is incomplete: missing %s\n' "${_asset}" >&2
+        exit 1
+    fi
+done
+
+target="${destdir}${prefix}"
+mkdir -p "${target}/bin" "${target}/include" "${target}/share/zlang"
+install -m 755 "${package_dir}/bin/zlang" "${target}/bin/zlang"
+rm -rf "${target}/include/zlang"
+cp -R "${package_dir}/include/zlang" "${target}/include/zlang"
+install -m 644 "${package_dir}/starter.tar.gz" "${target}/share/zlang/starter.tar.gz"
+
+printf 'Installed zlang to %s\n' "${target}"

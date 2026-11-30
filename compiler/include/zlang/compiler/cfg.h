@@ -27,6 +27,8 @@ size_t zlang_cfg_successor(const zlang_cfg_t *cfg, size_t node, size_t index);
 bool zlang_cfg_reachable(const zlang_cfg_t *cfg, size_t start, bool *visited, size_t capacity);
 bool zlang_cfg_postdominators(const zlang_cfg_t *cfg, const bool *reachable,
                               uint64_t postdominators[][ZLANG_CFG_WORDS]);
+bool zlang_cfg_dominators(const zlang_cfg_t *cfg, const bool *reachable,
+                          uint64_t dominators[][ZLANG_CFG_WORDS]);
 
 void zlang_bitset_clear(uint64_t *bits);
 void zlang_bitset_set(uint64_t *bits, size_t index);

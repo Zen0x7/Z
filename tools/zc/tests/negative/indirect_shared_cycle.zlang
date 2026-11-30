@@ -1,0 +1,4 @@
+struct A { shared heap B b; }
+struct B { shared heap C c; }
+struct C { shared heap A a; }
+function main(): clone int32 { return 0; }

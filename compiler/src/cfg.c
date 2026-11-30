@@ -134,6 +134,24 @@ bool zlang_cfg_postdominators(const zlang_cfg_t *cfg, const bool *reachable,
     return true;
 }
 
+bool zlang_cfg_dominators(const zlang_cfg_t *cfg, const bool *reachable,
+                          uint64_t dominators[][ZLANG_CFG_WORDS]) {
+    if (cfg == NULL || dominators == NULL || cfg->node_count_ > ZLANG_CFG_MAX_NODES) {
+        return false;
+    }
+    zlang_cfg_t _reversed_k;
+    zlang_cfg_init(&_reversed_k);
+    if (!zlang_cfg_set_node_count(&_reversed_k, cfg->node_count_)) {
+        return false;
+    }
+    for (size_t _edge_k = 0U; _edge_k < cfg->edge_count_; ++_edge_k) {
+        if (!zlang_cfg_add_edge(&_reversed_k, cfg->edges_[_edge_k][1U], cfg->edges_[_edge_k][0U])) {
+            return false;
+        }
+    }
+    return zlang_cfg_postdominators(&_reversed_k, reachable, dominators);
+}
+
 void zlang_bitset_clear(uint64_t *bits) {
     if (bits != NULL) {
         memset(bits, 0, ZLANG_CFG_WORDS * sizeof(uint64_t));

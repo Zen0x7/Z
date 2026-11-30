@@ -1,0 +1,8 @@
+function main(): clone int32 {
+    weak heap int32 observer;
+    {
+        shared heap int32 owner = 7;
+        observer = owner;
+    }
+    return observer;
+}

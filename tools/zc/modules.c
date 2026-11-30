@@ -347,6 +347,11 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
                                                sizeof(modules->bootstrap_header_))) {
                         return false;
                     }
+                } else if (strcmp(_key_k, "certificate") == 0) {
+                    if (!zlang_modules_unquote(_value_k, modules->certificate_,
+                                               sizeof(modules->certificate_))) {
+                        return false;
+                    }
                 }
             }
             _line_k = strtok(NULL, "\n");
@@ -1466,6 +1471,10 @@ bool zlang_modules_compiler_source(const zlang_modules_t *modules, size_t index,
                                    size_t capacity) {
     return modules != NULL && index < modules->source_count_ && output != NULL && capacity > 0U &&
            zlang_modules_copy(output, capacity, modules->sources_[index]);
+}
+
+const char *zlang_modules_compiler_certificate(const zlang_modules_t *modules) {
+    return modules != NULL && modules->certificate_[0] != '\0' ? modules->certificate_ : NULL;
 }
 
 bool zlang_modules_native_library(const zlang_native_t *native, size_t index, char *output,

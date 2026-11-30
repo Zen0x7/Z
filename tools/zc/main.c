@@ -2,6 +2,7 @@
  * @brief Command line driver that emits C or builds a native binary.
  */
 
+#include "zlang/compiler/certificate.h"
 #include "zlang/compiler/diagnostics.h"
 #include "zlang/compiler/emitter.h"
 #include "zlang/compiler/lifetime.h"
@@ -64,7 +65,8 @@ static bool zlang_cli_runtime_include_dir(const char *self_path, char *output, s
 
 static void zlang_cli_usage(void) {
     (void)fprintf(stderr, "usage: zlang <source.zlang> [--emit-c] [--c-output PATH] "
-                          "[--output PATH] [--disable-comments] [--tto] [--timing] [--dump]\n"
+                          "[--output PATH] [--certificate PATH] [--disable-comments] [--tto] "
+                          "[--timing] [--dump]\n"
                           "       zlang init [path]\n");
 }
 
@@ -992,6 +994,21 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
     return true;
 }
 
+static bool zlang_cli_read_source(const char *path, char *buffer, size_t capacity) {
+    FILE *const _stream_k = fopen(path, "rb");
+    if (_stream_k == NULL || buffer == NULL || capacity == 0U) {
+        return false;
+    }
+    const size_t _length_k = fread(buffer, 1U, capacity - 1U, _stream_k);
+    const bool _failed_k = ferror(_stream_k) != 0 || _length_k >= capacity - 1U;
+    (void)fclose(_stream_k);
+    if (_failed_k) {
+        return false;
+    }
+    buffer[_length_k] = '\0';
+    return true;
+}
+
 static bool zlang_cli_copy_file(const char *source, const char *destination) {
     FILE *const _input_k = fopen(source, "rb");
     if (_input_k == NULL) {
@@ -1186,6 +1203,7 @@ int main(int argc, char **argv) {
     bool _dump_lifetime_json_k = false;
     const char *_c_output_k = NULL;
     const char *_executable_output_k = NULL;
+    const char *_certificate_k = NULL;
     for (int _argument = 2; _argument < argc; ++_argument) {
         if (strcmp(argv[_argument], "--emit-c") == 0) {
             _emit_only_k = true;
@@ -1201,6 +1219,12 @@ int main(int argc, char **argv) {
                 return 1;
             }
             _executable_output_k = argv[_argument];
+        } else if (strcmp(argv[_argument], "--certificate") == 0) {
+            if (++_argument >= argc) {
+                zlang_cli_usage();
+                return 1;
+            }
+            _certificate_k = argv[_argument];
         } else if (strcmp(argv[_argument], "--disable-comments") == 0) {
             _disable_comments_k = true;
         } else if (strcmp(argv[_argument], "--tto") == 0) {
@@ -1311,6 +1335,24 @@ int main(int argc, char **argv) {
     zlang_cli_ensure_dir(_c_dir_k);
     if (!zlang_cli_write_output(_c_path, _output)) {
         return 2;
+    }
+    const char *const _configured_certificate_k =
+        _certificate_k != NULL ? _certificate_k : zlang_modules_compiler_certificate(&_modules);
+    if (_configured_certificate_k != NULL) {
+        char _certificate_path_k[ZLANG_CLI_PATH_CAPACITY];
+        char _certificate_dir_k[ZLANG_CLI_PATH_CAPACITY];
+        if (!zlang_cli_path_join(_modules.root_, _configured_certificate_k, _certificate_path_k,
+                                 sizeof(_certificate_path_k)) ||
+            !zlang_cli_dirname(_certificate_path_k, _certificate_dir_k,
+                               sizeof(_certificate_dir_k))) {
+            return 2;
+        }
+        zlang_cli_ensure_dir(_certificate_dir_k);
+        static char _source_file_k[ZLANG_CLI_SOURCE_CAPACITY];
+        if (!zlang_cli_read_source(_source_path_k, _source_file_k, sizeof(_source_file_k)) ||
+            !zlang_certificate_write(_certificate_path_k, _source_file_k, _output, &_lifetime)) {
+            return 2;
+        }
     }
     if (_emit_only_k) {
         return 0;

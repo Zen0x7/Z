@@ -1,0 +1,27 @@
+/** @file
+ * @brief Deterministic lifecycle certificate writer and verifier API.
+ */
+
+#ifndef ZLANG_COMPILER_CERTIFICATE_H
+#define ZLANG_COMPILER_CERTIFICATE_H
+
+#include "zlang/compiler/lifetime.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define ZLANG_CERTIFICATE_SCHEMA 1U
+#define ZLANG_CERTIFICATE_TOOLCHAIN "0.49.0"
+#define ZLANG_CERTIFICATE_LANGUAGE "0.49"
+#define ZLANG_CERTIFICATE_HASH_ALGORITHM "fnv1a64"
+
+uint64_t zlang_certificate_hash(const char *bytes, size_t length);
+
+bool zlang_certificate_write(const char *path, const char *source_file, const char *c_source,
+                             const zlang_lifetime_plan_t *plan);
+
+bool zlang_certificate_verify(const char *certificate_path, const char *source_path,
+                              const char *c_path, char *message, size_t capacity);
+
+#endif /* ZLANG_COMPILER_CERTIFICATE_H */

@@ -1,0 +1,11 @@
+function pick(clone boolean flag): clone int32 {
+    unique heap int32 value = 7;
+    if (flag) {
+        return 1;
+    }
+    return 2;
+}
+
+function main(): clone int32 {
+    return pick(true);
+}

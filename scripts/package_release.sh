@@ -24,6 +24,7 @@ cmake --build "${build_dir}" --target zlang_driver --parallel \
     "${ZLANG_JOBS:-$(nproc 2>/dev/null || printf '4')}"
 
 install -m 755 "${build_dir}/tools/zc/zlang" "${stage}/bin/zlang"
+install -m 755 "${build_dir}/tools/zlang_verify/zlang_verify" "${stage}/bin/zlang_verify"
 cp -R "${root}/include/zlang" "${stage}/include/zlang"
 mkdir -p "${stage}/include/zlang/version"
 cp "${build_dir}/generated/include/zlang/version/version.h" "${stage}/include/zlang/version/"

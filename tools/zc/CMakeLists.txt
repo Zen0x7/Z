@@ -72,6 +72,16 @@ if(ZLANG_BUILD_TESTS)
     set_tests_properties(zlang.cli.init.compiles PROPERTIES LABELS module:cli
                                                             DEPENDS zlang.cli.init)
 
+    add_test(NAME zlang.cli.certificate
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DZLANG_VERIFY=$<TARGET_FILE:zlang_verify_driver>
+                     -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/certificate_project
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/certificate_project
+                     -DC_COMPILER=${CMAKE_C_COMPILER}
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_certificate.cmake)
+    set_tests_properties(zlang.cli.certificate PROPERTIES LABELS module:cli)
+
     add_test(NAME zlang.cli.diagnostic_format
              COMMAND ${CMAKE_COMMAND}
                      -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>

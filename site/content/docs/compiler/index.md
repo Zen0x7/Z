@@ -21,3 +21,5 @@ The compiler is a set of small stages. Each stage uses buffers owned by its call
 - [Emitted C](/docs/compiler/emitted-c)
 - [Diagnostics](/docs/compiler/diagnostics)
 - [Architecture decisions](/docs/compiler/architecture-decisions)
+- [Self-hosting](/docs/compiler/self-hosting)
+- [Lifecycle certificates](/docs/compiler/certificates)

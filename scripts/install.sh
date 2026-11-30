@@ -39,7 +39,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 package_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-for _asset in bin/zlang include/zlang/zlang.h starter.tar.gz; do
+for _asset in bin/zlang bin/zlang_verify include/zlang/zlang.h starter.tar.gz; do
     if [ ! -e "${package_dir}/${_asset}" ]; then
         printf 'error: release bundle is incomplete: missing %s\n' "${_asset}" >&2
         exit 1
@@ -49,6 +49,7 @@ done
 target="${destdir}${prefix}"
 mkdir -p "${target}/bin" "${target}/include" "${target}/share/zlang"
 install -m 755 "${package_dir}/bin/zlang" "${target}/bin/zlang"
+install -m 755 "${package_dir}/bin/zlang_verify" "${target}/bin/zlang_verify"
 rm -rf "${target}/include/zlang"
 cp -R "${package_dir}/include/zlang" "${target}/include/zlang"
 install -m 644 "${package_dir}/starter.tar.gz" "${target}/share/zlang/starter.tar.gz"

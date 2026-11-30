@@ -45,6 +45,7 @@ jobs:
           gh release create "${tag}" \
               "zlang-${version}-linux-amd64.tar.gz" \
               "${bundle}/bin/zlang" \
+              "${bundle}/bin/zlang_verify" \
               "${bundle}/starter.tar.gz" \
               "${bundle}/install.sh" \
               --generate-notes --verify-tag

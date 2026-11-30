@@ -15,6 +15,7 @@
 #define ZLANG_TWO 2U
 
 /* generated user types */
+typedef struct app_struct_pair_int32_boolean_t app_struct_pair_int32_boolean_t;
 typedef struct app_struct_pair_int32_boolean_t {
     int32_t first_;
     bool second_;

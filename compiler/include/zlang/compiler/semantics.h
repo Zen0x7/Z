@@ -33,6 +33,7 @@ typedef struct zlang_symbol_t {
     bool is_heap_;
     bool is_moved_;
     bool is_joined_;
+    bool is_weak_heap_;
 } zlang_symbol_t;
 
 typedef struct zlang_semantic_context_t {
@@ -50,6 +51,10 @@ typedef struct zlang_semantic_context_t {
     const zlang_ast_statement_t *current_struct_;
     const zlang_ast_statement_t *current_function_;
     const zlang_ast_statement_t *current_generic_declaration_;
+    /* Composed type names such as `result_type<shared Node,status_code>`; a small ring keeps the
+       returned pointers stable while the surrounding expression is analyzed. */
+    char composed_[8][ZLANG_GENERIC_NAME_CAPACITY];
+    size_t composed_index_;
 } zlang_semantic_context_t;
 
 void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol_t *symbols,

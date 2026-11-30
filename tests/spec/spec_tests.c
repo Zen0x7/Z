@@ -3479,6 +3479,67 @@ static void emits_shared_retain_for_copy(zlang_test_context_t *const context) {
                 zlang_spec_count_occurrences(_session.output_, "zlang_shared_release(") == 2U);
 }
 
+static void emits_heap_struct_aggregates_with_a_destructor(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Child {\n"
+                                  "    int32 value;\n"
+                                  "    constructor() { self.value = 0; }\n"
+                                  "}\n"
+                                  "struct Parent {\n"
+                                  "    shared heap Child child;\n"
+                                  "    constructor() { }\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    shared heap Child child = Child();\n"
+                                  "    shared heap Parent parent = Parent();\n"
+                                  "    parent.child = child;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* Forward declarations come before the definitions so a field can name a later struct. */
+    ZLANG_CHECK(context, strstr(_session.output_, "typedef struct app_struct_parent_t "
+                                                  "app_struct_parent_t;\n") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "static void app_destroy_parent(void *raw)") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "zlang_shared_allocate(sizeof(app_struct_parent_t), app_destroy_parent)") !=
+                    NULL);
+}
+
+static void emits_weak_upgrade_envelope(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Node {\n"
+        "    int32 value;\n"
+        "    constructor() { self.value = 0; }\n"
+        "}\n"
+        "function main(): clone int32 {\n"
+        "    shared heap Node owner = Node();\n"
+        "    weak heap Node borrowed = owner;\n"
+        "    stack result_type<shared Node, status_code> maybe = borrowed.upgrade();\n"
+        "    if (maybe.is_ok()) {\n"
+        "        shared heap Node strong = maybe.get();\n"
+        "        return strong.value;\n"
+        "    }\n"
+        "    return 0;\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_shared_upgrade_result(app_local_borrowed)") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_shared_result_is_ok(app_local_maybe)") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_shared_retain_handle((void *)(app_struct_node_t *)"
+                                         "app_local_maybe.value_)") != NULL);
+    /* The envelope owns one strong reference and releases it on every exit. */
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_,
+                                             "zlang_shared_release(app_local_maybe.value_)") >= 1U);
+}
+
 static void emits_weak_handle_retain_and_release(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function main(): clone int32 {\n"

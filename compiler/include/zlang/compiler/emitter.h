@@ -189,6 +189,8 @@ typedef struct zlang_emitter_t {
     bool in_move_declaration_;
     bool has_explicit_main_;
     bool wrote_entry_point_;
+    /* Set while emitting an initializer that binds the handle a heap field points at. */
+    bool emit_field_handle_;
     const zlang_lifetime_plan_t *lifetime_;
     const zlang_program_t *program_;
     const zlang_ast_statement_t *current_struct_;

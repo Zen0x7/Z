@@ -41,6 +41,7 @@ typedef struct zlang_gen_array_i32_2_3_t {
 } zlang_gen_array_i32_2_3_t;
 
 /* generated user types */
+typedef struct app_struct_matrix_t app_struct_matrix_t;
 typedef struct app_struct_matrix_t {
     zlang_gen_array_i32_2_3_t cells_;
 } app_struct_matrix_t;

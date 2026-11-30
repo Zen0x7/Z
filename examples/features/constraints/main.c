@@ -13,6 +13,7 @@
 #define ZLANG_TWO 2U
 
 /* generated user types */
+typedef struct app_struct_counter_t app_struct_counter_t;
 typedef struct app_struct_counter_t {
     int32_t value_;
 } app_struct_counter_t;

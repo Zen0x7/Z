@@ -41,6 +41,8 @@ void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol
     context->current_struct_ = NULL;
     context->current_function_ = NULL;
     context->current_generic_declaration_ = NULL;
+    context->composed_index_ = 0U;
+    memset(context->composed_, 0, sizeof(context->composed_));
 }
 
 static zlang_symbol_t *zlang_find_mutable_symbol(zlang_semantic_context_t *context,
@@ -282,6 +284,37 @@ static const zlang_ast_statement_t *zlang_find_struct_method(const zlang_program
 static const char *zlang_generic_result_payload(const zlang_program_t *program,
                                                 const char *record_name);
 
+#define ZLANG_SEMANTIC_COMPOSED_CAPACITY 8U
+
+static const char *zlang_semantic_compose(zlang_semantic_context_t *context, const char *prefix,
+                                          const char *name, const char *suffix) {
+    if (context == NULL || prefix == NULL || name == NULL || suffix == NULL) {
+        return NULL;
+    }
+    char *const _slot_k =
+        context->composed_[context->composed_index_ % ZLANG_SEMANTIC_COMPOSED_CAPACITY];
+    ++context->composed_index_;
+    const int _written_k =
+        snprintf(_slot_k, ZLANG_GENERIC_NAME_CAPACITY, "%s%s%s", prefix, name, suffix);
+    if (_written_k < 0 || (size_t)_written_k >= ZLANG_GENERIC_NAME_CAPACITY) {
+        return NULL;
+    }
+    return _slot_k;
+}
+
+/* `shared Node` names the handle type an upgrade returns; the element type follows the qualifier.
+ */
+static const char handle_qualifier_k[] = "shared ";
+
+static const char *zlang_semantic_handle_element(const char *name) {
+    const size_t _qualifier_k = sizeof(handle_qualifier_k) - 1U;
+    if (name == NULL || strncmp(name, handle_qualifier_k, _qualifier_k) != 0 ||
+        name[_qualifier_k] == '\0') {
+        return NULL;
+    }
+    return name + _qualifier_k;
+}
+
 static bool zlang_method_signature_matches(const zlang_ast_statement_t *left,
                                            const zlang_ast_statement_t *right,
                                            const zlang_program_t *program) {
@@ -470,6 +503,7 @@ static bool zlang_is_integral_type(const char *name) {
                             strcmp(name, "int64") == 0 || strcmp(name, "uint64") == 0);
 }
 
+// NOLINTNEXTLINE(misc-no-recursion)
 static bool zlang_is_known_type(const zlang_semantic_context_t *context, const char *name) {
     if (zlang_is_builtin_type(name) || zlang_is_user_type(context->program_, name)) {
         return true;
@@ -477,6 +511,11 @@ static bool zlang_is_known_type(const zlang_semantic_context_t *context, const c
     if (context->current_generic_declaration_ != NULL &&
         zlang_generic_parameter_index(context->current_generic_declaration_, name, NULL)) {
         return true;
+    }
+    const char *const _handle_element_k = zlang_semantic_handle_element(name);
+    if (_handle_element_k != NULL) {
+        return zlang_is_known_type(context, _handle_element_k) ||
+               zlang_is_user_type(context->program_, _handle_element_k);
     }
     if (name == NULL || strchr(name, '<') == NULL) {
         return false;
@@ -676,6 +715,7 @@ static bool zlang_add_symbol(zlang_semantic_context_t *context,
     _symbol_k->is_reference_ = false;
     _symbol_k->is_moved_ = false;
     _symbol_k->is_joined_ = false;
+    _symbol_k->is_weak_heap_ = statement->is_weak_heap_;
     return true;
 }
 
@@ -771,6 +811,11 @@ static const char *zlang_generic_result_payload(const zlang_program_t *program,
         return NULL;
     }
     const char *const _payload_k = _application_k->arguments_[0];
+    /* A handle payload carries ownership instead of a value, so it needs no dump() method. */
+    const char *const _handle_payload_k = zlang_semantic_handle_element(_payload_k);
+    if (_handle_payload_k != NULL && zlang_find_struct(program, _handle_payload_k) != NULL) {
+        return _payload_k;
+    }
     const zlang_ast_statement_t *const _payload_struct_k = zlang_find_struct(program, _payload_k);
     if (_payload_struct_k == NULL) {
         return NULL;
@@ -1723,6 +1768,11 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             _struct_name_k = _expression_k->base_name_;
             _static_k = true;
         }
+        if (_base_k != NULL && _base_k->is_weak_heap_ &&
+            strcmp(_expression_k->name_, "upgrade") == 0 && _expression_k->argument_count_ == 0U) {
+            return zlang_semantic_compose(context, "result_type<shared ", _base_k->type_name_,
+                                          ",status_code>");
+        }
         const bool _async_method_k =
             _struct_name_k != NULL &&
             (strcmp(_struct_name_k, "executor") == 0 || strcmp(_struct_name_k, "strand") == 0 ||
@@ -1801,7 +1851,9 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             } else if (strcmp(_expression_k->name_, "is_ok") == 0) {
                 _method_type_k = "boolean";
             } else if (strcmp(_expression_k->name_, "get") == 0) {
-                _method_type_k = _generic_payload_k;
+                const char *const _handle_element_k =
+                    zlang_semantic_handle_element(_generic_payload_k);
+                _method_type_k = _handle_element_k != NULL ? _handle_element_k : _generic_payload_k;
             } else if (strcmp(_expression_k->name_, "message") == 0 ||
                        strcmp(_expression_k->name_, "dump") == 0) {
                 _method_type_k = "string";
@@ -2675,8 +2727,8 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                                          "heap storage is valid only inside a function");
                 break;
             }
+            /* Heap scalars and heap structs are supported; strings and variants are not. */
             if (strcmp(statement->type_name_, "string") == 0 ||
-                zlang_find_struct(context->program_, statement->type_name_) != NULL ||
                 zlang_find_variant(context->program_, statement->type_name_) != NULL) {
                 _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
                                          "heap aggregates are not implemented");

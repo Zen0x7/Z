@@ -512,6 +512,10 @@ static bool zlang_ownership_expression_has_identifier(const zlang_program_t *pro
         strcmp(_expression_k->name_, name) == 0) {
         return true;
     }
+    /* `value.field` and `value.method()` reference the receiver through `base_name_`. */
+    if (_expression_k->base_name_ != NULL && strcmp(_expression_k->base_name_, name) == 0) {
+        return true;
+    }
     if (zlang_ownership_expression_has_identifier(program, _expression_k->left_, name,
                                                   depth + 1U) ||
         zlang_ownership_expression_has_identifier(program, _expression_k->right_, name,
@@ -524,6 +528,45 @@ static bool zlang_ownership_expression_has_identifier(const zlang_program_t *pro
         if (zlang_ownership_expression_has_identifier(
                 program, _expression_k->argument_indices_[_argument], name, depth + 1U)) {
             return true;
+        }
+    }
+    return false;
+}
+
+/* A weak handle observes its strong owner, so the owner must not be released before the weak handle
+   is used: `upgrade` after an early release would fail for a handle the program still observes. */
+static bool zlang_ownership_owner_observed_by_weak(const zlang_program_t *program,
+                                                   const zlang_ast_statement_t *function,
+                                                   const char *name) {
+    if (function == NULL || name == NULL) {
+        return false;
+    }
+    const size_t _end_k = function->body_start_ + function->body_count_;
+    for (size_t _index = function->body_start_;
+         _index < _end_k && _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->expression_ >= program->expression_count_) {
+            continue;
+        }
+        const zlang_ast_expression_t *const _source_k =
+            &program->expressions_[_statement_k->expression_];
+        if (_statement_k->is_weak_heap_) {
+            if ((_source_k->kind_ == zlang_expression_identifier_ && _source_k->name_ != NULL &&
+                 strcmp(_source_k->name_, name) == 0) ||
+                (_source_k->base_name_ != NULL && strcmp(_source_k->base_name_, name) == 0)) {
+                return true;
+            }
+            continue;
+        }
+        /* `holder.field = owner` stores a reference that a later `upgrade` observes. */
+        if (_source_k->kind_ == zlang_expression_field_assignment_ &&
+            _source_k->right_ < program->expression_count_) {
+            const zlang_ast_expression_t *const _value_k =
+                &program->expressions_[_source_k->right_];
+            if (_value_k->kind_ == zlang_expression_identifier_ && _value_k->name_ != NULL &&
+                strcmp(_value_k->name_, name) == 0) {
+                return true;
+            }
         }
     }
     return false;
@@ -780,6 +823,7 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
                     !zlang_ownership_has(_in_k[_candidate].live_, _owner) ||
                     zlang_ownership_has(_in_k[_candidate].released_, _owner) ||
                     _owner_k->field_name_ != NULL ||
+                    zlang_ownership_owner_observed_by_weak(program, function, _owner_k->name_) ||
                     zlang_ownership_owner_used_from(program, _owner_k->name_, _index_k,
                                                     _owner_k->scope_end_)) {
                     continue;

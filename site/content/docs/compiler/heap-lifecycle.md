@@ -125,6 +125,10 @@ Lock order is validated on the same CFG: any reachable acquisition of a lower-or
 Each function also gets a transitive minimum lock order, so calling a function that locks a
 lower-order mutex inside a lock region is rejected as well.
 
+A `shared heap` aggregate carries a generated destructor (`app_destroy_<type>`) into its control
+block. It runs once, when the last strong owner drops, and releases every `shared` and `weak` field;
+`unique heap` aggregates release their fields statically instead.
+
 A struct with more than one owning field keeps one owner entry per field: the first release inside
 `pair` is `strong_` and the second is `weak_link_` in declaration order.
 

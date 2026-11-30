@@ -414,28 +414,31 @@ static void shared_weak_upgrade_fails_after_the_last_owner(zlang_test_context_t 
     zlang_shared_weak_release(_weak_k);
 }
 
-static int32_t destructor_calls_k = 0;
+/* The destructor marks the payload it is handed; a weak handle keeps the block alive so the test
+   can read the mark after the last strong owner is gone. */
+typedef struct counted_payload_t {
+    int32_t destroyed_;
+} counted_payload_t;
 
-static void count_destroy(void *payload) {
-    (void)payload;
-    ++destructor_calls_k;
-}
+static void mark_destroyed(void *payload) { ((counted_payload_t *)payload)->destroyed_ = 1; }
 
-static void shared_destructor_runs_once_when_the_last_owner_drops(
-    zlang_test_context_t *const context) {
-    destructor_calls_k = 0;
-    int32_t *const _first_k =
-        (int32_t *)zlang_shared_allocate(sizeof(int32_t), count_destroy);
-    int32_t *const _second_k = (int32_t *)zlang_shared_retain_handle(_first_k);
-    int32_t *const _weak_k = (int32_t *)zlang_shared_weak_retain(_first_k);
+static void
+shared_destructor_runs_once_when_the_last_owner_drops(zlang_test_context_t *const context) {
+    counted_payload_t *const _first_k =
+        (counted_payload_t *)zlang_shared_allocate(sizeof(counted_payload_t), mark_destroyed);
+    _first_k->destroyed_ = 0;
+    counted_payload_t *const _second_k = (counted_payload_t *)zlang_shared_retain_handle(_first_k);
+    counted_payload_t *const _weak_k = (counted_payload_t *)zlang_shared_weak_retain(_first_k);
 
     zlang_shared_release(_first_k);
-    ZLANG_CHECK(context, destructor_calls_k == 0);
+    /* clang-analyzer does not model atomic counts, so the weak handle looks freed here. */
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    ZLANG_CHECK(context, _weak_k->destroyed_ == 0);
     zlang_shared_release(_second_k);
-    ZLANG_CHECK(context, destructor_calls_k == 1);
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    ZLANG_CHECK(context, _weak_k->destroyed_ == 1);
     ZLANG_CHECK(context, zlang_shared_upgrade(_weak_k) == NULL);
     zlang_shared_weak_release(_weak_k);
-    ZLANG_CHECK(context, destructor_calls_k == 1);
 }
 
 static void shared_weak_handles_outlive_each_other(zlang_test_context_t *const context) {

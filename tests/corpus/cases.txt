@@ -27,6 +27,7 @@ docs:site/content/docs/language/ownership.md:0|ok
 docs:site/content/docs/language/ownership.md:1|ok
 docs:site/content/docs/language/ownership.md:2|ok
 docs:site/content/docs/language/ownership.md:3|ok
+docs:site/content/docs/language/ownership.md:4|ok
 docs:site/content/docs/language/statements.md:0|ok
 docs:site/content/docs/language/types.md:0|ok
 docs:site/content/docs/language/types.md:1|ok

@@ -330,7 +330,26 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                 plan->owners_[plan->owner_count_ - 1U].is_weak_ = _statement_k->is_weak_heap_;
             }
         }
-        if (_statement_k->kind_ == zlang_statement_declaration_) {
+        /* An upgrade envelope owns the strong reference it carries; the release drops `value_`. */
+        if (_statement_k->kind_ == zlang_statement_declaration_ &&
+            _statement_k->type_name_ != NULL &&
+            strncmp(_statement_k->type_name_, "result_type<shared ",
+                    sizeof("result_type<shared ") - 1U) == 0) {
+            size_t _scope_start_k = 0U;
+            size_t _scope_end_k = 0U;
+            zlang_lifetime_scope_range(program, _index, function->body_start_,
+                                       function->body_start_ + function->body_count_,
+                                       &_scope_start_k, &_scope_end_k);
+            if (!zlang_lifetime_add_field_owner(plan, _statement_k->name_, "value_", _statement_k,
+                                                function, _index, _scope_start_k, _scope_end_k,
+                                                mask)) {
+                return false;
+            }
+            plan->owners_[plan->owner_count_ - 1U].is_shared_ = true;
+        }
+        /* A shared aggregate owns its fields through the generated destructor, which runs when the
+           last strong owner drops; only `unique heap` fields are released statically here. */
+        if (_statement_k->kind_ == zlang_statement_declaration_ && !_statement_k->is_shared_heap_) {
             const zlang_ast_statement_t *const _struct_k =
                 zlang_lifetime_find_struct(program, _statement_k->type_name_);
             if (_struct_k != NULL) {

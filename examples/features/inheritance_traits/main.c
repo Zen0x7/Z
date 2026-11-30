@@ -20,6 +20,8 @@
 typedef struct zlang_vtable_shape_t zlang_vtable_shape_t;
 
 /* generated user types */
+typedef struct app_struct_shape_t app_struct_shape_t;
+typedef struct app_struct_square_t app_struct_square_t;
 typedef struct app_struct_shape_t {
     const zlang_vtable_shape_t *zlang_vtable_;
     uint32_t zlang_type_;

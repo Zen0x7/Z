@@ -13,6 +13,7 @@
 #define ZLANG_TWO 2U
 
 /* generated user types */
+typedef struct app_struct_point_t app_struct_point_t;
 // File-level traceability comment.
 typedef struct app_struct_point_t {
     // Field comment.

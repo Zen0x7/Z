@@ -78,6 +78,56 @@ function main(): clone int32 {
 
 ## Views
 
+## Heap aggregates
+
+A struct or a scalar can live on the heap. A constructor call builds the value and the compiler
+stores it behind the handle:
+
+```zlang
+struct Parent {
+    int32 value;
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+struct Child {
+    int32 value;
+    weak heap Parent parent;
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+function main(): clone int32 {
+    shared heap Parent parent = Parent(1);
+    shared heap Child child = Child(2);
+    child.parent = parent;
+    weak heap Parent borrowed = child.parent;
+    stack result_type<shared Parent, status_code> upgraded = borrowed.upgrade();
+    shared heap Parent strong = upgraded.get();
+    stack int32 result = -1;
+    if (upgraded.is_ok()) {
+        result = strong.value;
+    }
+    return result;
+}
+```
+
+A `shared` aggregate owns its fields: when the last strong owner drops, a generated destructor
+releases every `shared` and `weak` field before the payload stops being reachable. A `unique`
+aggregate releases its fields statically at the end of the scope.
+
+## Upgrading a weak handle
+
+`weak` never keeps the payload alive, so reading it directly is not allowed. `upgrade()` returns
+`result_type<shared T, status_code>`: on success it adds one strong reference that the result owns,
+and `get()` borrows it. Binding the borrowed handle to a `shared heap` declaration retains a second
+reference, exactly like copying a `std::shared_ptr`. When the payload is already gone, `is_ok()` is
+false and the status message explains why.
+
+## Views
+
 A view borrows a window over an array without copying it.
 
 ```zlang

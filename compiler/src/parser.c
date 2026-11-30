@@ -180,15 +180,37 @@ static bool zlang_parser_parse_generic_arguments(zlang_parser_t *parser, const c
             return false;
         }
         const zlang_token_t *const _argument_k = zlang_parser_current(parser);
-        if (_argument_k->kind_ != zlang_token_identifier_ &&
-            _argument_k->kind_ != zlang_token_auto_ &&
-            !zlang_parser_is_declaration_type(parser, _argument_k) &&
-            !zlang_parser_is_active_generic_parameter(parser, _argument_k)) {
-            zlang_parser_unsupported(parser, "expected a type argument");
-            return false;
+        if (_argument_k->kind_ == zlang_token_shared_) {
+            /* A handle type argument: `result_type<shared Node, status_code>`. */
+            zlang_parser_advance(parser);
+            const zlang_token_t *const _element_k = zlang_parser_current(parser);
+            if (_element_k->kind_ != zlang_token_identifier_) {
+                zlang_parser_unsupported(parser, "expected a type after the shared qualifier");
+                return false;
+            }
+            const size_t _remaining_k =
+                parser->lexer_.scratch_capacity_ - parser->lexer_.scratch_length_;
+            char *const _stored_k = parser->lexer_.scratch_ + parser->lexer_.scratch_length_;
+            const int _written_k =
+                snprintf(_stored_k, _remaining_k, "shared %s", _element_k->text_);
+            if (_written_k < 0 || (size_t)_written_k >= _remaining_k) {
+                zlang_parser_unsupported(parser, "generic argument is too long");
+                return false;
+            }
+            parser->lexer_.scratch_length_ += (size_t)_written_k + 1U;
+            _arguments_k[_argument_count_k++] = _stored_k;
+            zlang_parser_advance(parser);
+        } else {
+            if (_argument_k->kind_ != zlang_token_identifier_ &&
+                _argument_k->kind_ != zlang_token_auto_ &&
+                !zlang_parser_is_declaration_type(parser, _argument_k) &&
+                !zlang_parser_is_active_generic_parameter(parser, _argument_k)) {
+                zlang_parser_unsupported(parser, "expected a type argument");
+                return false;
+            }
+            _arguments_k[_argument_count_k++] = _argument_k->text_;
+            zlang_parser_advance(parser);
         }
-        _arguments_k[_argument_count_k++] = _argument_k->text_;
-        zlang_parser_advance(parser);
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
             break;
         }

@@ -167,6 +167,11 @@ static bool zlang_element_size(const zlang_program_t *program, const char *type_
         _application_k->argument_count_ == 2U && _application_k->arguments_[1] != NULL &&
         strcmp(_application_k->arguments_[1], "status_code") == 0) {
         uint32_t _total_k = (uint32_t)(sizeof(void *) + (sizeof(uint32_t) * 2U));
+        /* A handle payload is one pointer: `zlang_std_result_handle_status_t`. */
+        if (strncmp(_application_k->arguments_[0], "shared ", sizeof("shared ") - 1U) == 0) {
+            *size = (uint32_t)((sizeof(void *) * 2U) + (sizeof(uint32_t) * 2U));
+            return true;
+        }
         uint32_t _value_size_k = 0U;
         if (!zlang_element_size(program, _application_k->arguments_[0], depth + 1U,
                                 &_value_size_k) ||

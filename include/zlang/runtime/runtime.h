@@ -696,6 +696,18 @@ ZLANG_STATIC_INLINE void zlang_heap_release(void *const pointer) {
  * handle is released, exactly like `std::weak_ptr`. The block never frees the payload separately:
  * the payload is inline, so it is reclaimed with the block.
  */
+/**
+ * @brief Result envelope for a payload that is an owned `shared heap` handle.
+ *
+ * `code_` and `what_` mirror `zlang_std_status_t` and `zlang_std_status_message` without pulling
+ * the standard status header into the runtime; the values are the same by contract.
+ */
+typedef struct zlang_std_result_handle_status_t {
+    void *value_;
+    int code_;
+    zlang_string_t what_;
+} zlang_std_result_handle_status_t;
+
 typedef struct zlang_shared_block_t {
     atomic_uint strong_;
     atomic_uint weak_;
@@ -708,9 +720,17 @@ typedef struct zlang_shared_block_t {
 /* clang-analyzer assumes every fetch_sub reaches zero at the same time, so two weak owners look
    like a use after free. The counts are atomic and the block outlives every weak handle by
    construction. */
+/* GCC reports a false positive for the container_of arithmetic below when the payload is small; the
+   layout is exact, so the diagnostic is scoped to these helpers. */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
 ZLANG_STATIC_INLINE zlang_shared_block_t *zlang_shared_block_of(void *const pointer) {
     const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
-    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    /* clang-analyzer does not model the atomic counts; GCC warns about the container_of pattern on
+       a small payload. Both are false positives for this layout. */
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc, performance-no-int-to-ptr)
     return (zlang_shared_block_t *)((unsigned char *)pointer - _offset_k);
 }
 
@@ -721,6 +741,12 @@ ZLANG_STATIC_INLINE zlang_shared_block_t *zlang_shared_block_of(void *const poin
  * fields. The payload memory itself is reclaimed with the block, after the last weak handle.
  */
 ZLANG_STATIC_INLINE void *zlang_shared_allocate(const size_t size, void (*destroy)(void *)) {
+    /* GCC's -Warray-bounds reports a false positive on this allocation: the block is
+       `offsetof(align_) + size` bytes and the payload starts at `offsetof(align_)`. */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
     const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
     zlang_shared_block_t *const _block_k = (zlang_shared_block_t *)ZLANG_ALLOCATE(_offset_k + size);
     if (_block_k == NULL) {
@@ -730,6 +756,9 @@ ZLANG_STATIC_INLINE void *zlang_shared_allocate(const size_t size, void (*destro
     atomic_init(&_block_k->strong_, 1U);
     atomic_init(&_block_k->weak_, 1U);
     _block_k->destroy_ = destroy;
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
     return (void *)((unsigned char *)_block_k + _offset_k);
 }
 
@@ -827,6 +856,33 @@ ZLANG_STATIC_INLINE void *zlang_shared_upgrade(void *pointer) {
         }
     }
     return NULL;
+}
+
+/**
+ * @brief Promote a weak handle into the result envelope for handle payloads.
+ *
+ * A successful upgrade adds one strong reference that the envelope owns; the plan releases it when
+ * the envelope leaves scope.
+ */
+ZLANG_STATIC_INLINE zlang_std_result_handle_status_t zlang_shared_upgrade_result(void *pointer) {
+    zlang_std_result_handle_status_t _result_k;
+    _result_k.value_ = zlang_shared_upgrade(pointer);
+    if (_result_k.value_ != NULL) {
+        _result_k.code_ = 0;
+        _result_k.what_ = (zlang_string_t){"success", 7U};
+    } else {
+        _result_k.code_ = 3;
+        _result_k.what_ = (zlang_string_t){"invalid argument", 16U};
+    }
+    return _result_k;
+}
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+
+/** @brief True when the envelope carries a live handle. */
+ZLANG_STATIC_INLINE bool zlang_shared_result_is_ok(const zlang_std_result_handle_status_t result) {
+    return result.code_ == 0;
 }
 
 /**

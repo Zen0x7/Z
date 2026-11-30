@@ -3465,6 +3465,21 @@ static void exports_cfg_identity_in_lifetime_json(zlang_test_context_t *const co
     ZLANG_CHECK(context, strstr(_json_k, "specializations") != NULL);
 }
 
+static void rejects_borrowed_owner_in_spawned_domain(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function consume(clone int32 value) { return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    unique heap int32 value = 7;\n"
+                                  "    stack thread worker = spawn consume(value);\n"
+                                  "    join worker;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_OWNERSHIP_ESCAPE));
+}
+
 #define ZLANG_TEST_CASE(name) {#name, name},
 static const zlang_test_case_t cases_k[] = {
 #include "test_cases.h"

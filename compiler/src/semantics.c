@@ -3975,65 +3975,6 @@ static const zlang_ast_statement_t *zlang_find_declaration_statement(const zlang
     return NULL;
 }
 
-static bool zlang_validate_lock_order(const zlang_program_t *program,
-                                      zlang_diagnostics_t *diagnostics) {
-    if (program == NULL || diagnostics == NULL) {
-        return false;
-    }
-    bool _result_k = true;
-    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
-        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        const bool _lock_k = _statement_k->kind_ == zlang_statement_synchronized_ ||
-                             _statement_k->kind_ == zlang_statement_unique_lock_ ||
-                             _statement_k->kind_ == zlang_statement_shared_lock_;
-        if (!_lock_k || _statement_k->expression_ >= program->expression_count_) {
-            continue;
-        }
-        const zlang_ast_expression_t *const _mutex_k =
-            &program->expressions_[_statement_k->expression_];
-        const zlang_ast_statement_t *const _declaration_k =
-            _mutex_k->kind_ == zlang_expression_identifier_
-                ? zlang_find_declaration_statement(program, _mutex_k->name_)
-                : NULL;
-        if (_declaration_k == NULL) {
-            continue;
-        }
-        const size_t _order_k = (size_t)(_declaration_k - program->statements_);
-        for (size_t _outer = 0U; _outer < program->statement_count_; ++_outer) {
-            const zlang_ast_statement_t *const _outer_k = &program->statements_[_outer];
-            const bool _outer_lock_k = _outer_k->kind_ == zlang_statement_synchronized_ ||
-                                       _outer_k->kind_ == zlang_statement_unique_lock_ ||
-                                       _outer_k->kind_ == zlang_statement_shared_lock_;
-            if (!_outer_lock_k || _outer == _index || _outer_k->body_count_ == 0U ||
-                _outer_k->body_start_ >= _outer_k->body_start_ + _outer_k->body_count_) {
-                continue;
-            }
-            const size_t _outer_end_k = _outer_k->body_start_ + _outer_k->body_count_;
-            if (_index < _outer_k->body_start_ || _index >= _outer_end_k ||
-                _outer_k->expression_ >= program->expression_count_) {
-                continue;
-            }
-            const zlang_ast_expression_t *const _outer_mutex_k =
-                &program->expressions_[_outer_k->expression_];
-            const zlang_ast_statement_t *const _outer_declaration_k =
-                _outer_mutex_k->kind_ == zlang_expression_identifier_
-                    ? zlang_find_declaration_statement(program, _outer_mutex_k->name_)
-                    : NULL;
-            if (_outer_declaration_k == NULL) {
-                continue;
-            }
-            const size_t _outer_order_k = (size_t)(_outer_declaration_k - program->statements_);
-            if (_order_k <= _outer_order_k) {
-                (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,
-                                            _statement_k->line_, _statement_k->column_,
-                                            "nested lock order is not strictly increasing");
-                _result_k = false;
-            }
-        }
-    }
-    return _result_k;
-}
-
 static bool zlang_validate_thread_domains(const zlang_program_t *program,
                                           zlang_diagnostics_t *diagnostics) {
     if (program == NULL || diagnostics == NULL) {
@@ -4183,7 +4124,6 @@ bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *c
         !zlang_validate_jumps(program, context->diagnostics_) ||
         !zlang_validate_heap_control_flow(program, context->diagnostics_) ||
         !zlang_validate_thread_handles(program, context->diagnostics_) ||
-        !zlang_validate_lock_order(program, context->diagnostics_) ||
         !zlang_validate_thread_domains(program, context->diagnostics_) ||
         !zlang_validate_generic_applications(context) ||
         !zlang_validate_inferred_shapes(program, context->diagnostics_)) {

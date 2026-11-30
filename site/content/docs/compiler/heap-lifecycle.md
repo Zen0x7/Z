@@ -105,3 +105,8 @@ The CFG pass is now the sole author of release actions. It places a release at e
 at nested scope ends, and at a shared post-dominating exit when several exits need the same owner.
 The emitter only reads that plan. Release actions carry stable block and value IDs so the lifecycle
 explorer can reproduce the proof.
+
+Cross-thread borrows are rejected in the ownership pass. A heap owner in the `main` domain cannot be
+passed into a spawned, posted or timer function without `move`; doing so emits `ZLANG3016`. Lock order
+is also validated in the ownership pass: nested locks must follow strictly increasing declaration
+order (`ZLANG3018`), so the same analysis covers ownership, domains and locking.

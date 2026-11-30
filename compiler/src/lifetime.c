@@ -39,18 +39,15 @@ static void zlang_lifetime_scope_range(const zlang_program_t *program, size_t in
     }
 }
 
-static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *name,
-                                     const zlang_ast_statement_t *declaration,
-                                     const zlang_ast_statement_t *function,
-                                     size_t declaration_index, size_t scope_start, size_t scope_end,
-                                     uint32_t mask) {
+/* Appends an owner without deduplicating: a struct with two owning fields needs two entries that
+   share the declaration name. */
+static bool zlang_lifetime_append_owner(zlang_lifetime_plan_t *plan, const char *name,
+                                        const zlang_ast_statement_t *declaration,
+                                        const zlang_ast_statement_t *function,
+                                        size_t declaration_index, size_t scope_start,
+                                        size_t scope_end, uint32_t mask) {
     if (name == NULL || plan->owner_count_ >= ZLANG_LIFETIME_MAX_OWNERS) {
         return false;
-    }
-    for (size_t _index = 0U; _index < plan->owner_count_; ++_index) {
-        if (plan->owners_[_index].mask_ == mask && strcmp(plan->owners_[_index].name_, name) == 0) {
-            return true;
-        }
     }
     plan->owners_[plan->owner_count_].name_ = name;
     plan->owners_[plan->owner_count_].field_name_ = NULL;
@@ -69,6 +66,24 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     return true;
 }
 
+static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *name,
+                                     const zlang_ast_statement_t *declaration,
+                                     const zlang_ast_statement_t *function,
+                                     size_t declaration_index, size_t scope_start, size_t scope_end,
+                                     uint32_t mask) {
+    if (name == NULL) {
+        return false;
+    }
+    for (size_t _index = 0U; _index < plan->owner_count_; ++_index) {
+        if (plan->owners_[_index].field_name_ == NULL && plan->owners_[_index].mask_ == mask &&
+            strcmp(plan->owners_[_index].name_, name) == 0) {
+            return true;
+        }
+    }
+    return zlang_lifetime_append_owner(plan, name, declaration, function, declaration_index,
+                                       scope_start, scope_end, mask);
+}
+
 static bool zlang_lifetime_add_field_owner(zlang_lifetime_plan_t *plan, const char *name,
                                            const char *field_name,
                                            const zlang_ast_statement_t *declaration,
@@ -85,8 +100,8 @@ static bool zlang_lifetime_add_field_owner(zlang_lifetime_plan_t *plan, const ch
             return true;
         }
     }
-    if (!zlang_lifetime_add_owner(plan, name, declaration, function, declaration_index, scope_start,
-                                  scope_end, mask)) {
+    if (!zlang_lifetime_append_owner(plan, name, declaration, function, declaration_index,
+                                     scope_start, scope_end, mask)) {
         return false;
     }
     plan->owners_[plan->owner_count_ - 1U].field_name_ = field_name;
@@ -500,32 +515,44 @@ bool zlang_lifetime_release_is_element_heap(const zlang_lifetime_plan_t *plan,
     return false;
 }
 
+/* Releases are addressed by their ordinal among the releases attached to one statement, the same
+   way `zlang_lifetime_release_name` resolves them. */
+static const zlang_lifetime_owner_t *
+zlang_lifetime_release_owner(const zlang_lifetime_plan_t *plan,
+                             const zlang_ast_statement_t *statement, bool is_fallthrough,
+                             uint32_t move_mask, size_t index) {
+    if (plan == NULL || statement == NULL) {
+        return NULL;
+    }
+    size_t _seen_k = 0U;
+    for (size_t _release = 0U; _release < plan->release_count_; ++_release) {
+        const zlang_lifetime_release_t *const _entry_k = &plan->releases_[_release];
+        if (_entry_k->statement_ != statement || _entry_k->is_fallthrough_ != is_fallthrough ||
+            _entry_k->mask_ != move_mask) {
+            continue;
+        }
+        if (_seen_k == index && _entry_k->owner_index_ < plan->owner_count_) {
+            return &plan->owners_[_entry_k->owner_index_];
+        }
+        ++_seen_k;
+    }
+    return NULL;
+}
+
 bool zlang_lifetime_release_is_shared(const zlang_lifetime_plan_t *plan,
                                       const zlang_ast_statement_t *statement, bool is_fallthrough,
                                       uint32_t move_mask, size_t index) {
-    if (plan == NULL || index >= plan->release_count_) {
-        return false;
-    }
-    const zlang_lifetime_release_t *const _release_k = &plan->releases_[index];
-    if (_release_k->statement_ != statement || _release_k->is_fallthrough_ != is_fallthrough ||
-        _release_k->mask_ != move_mask || _release_k->owner_index_ >= plan->owner_count_) {
-        return false;
-    }
-    return plan->owners_[_release_k->owner_index_].is_shared_;
+    const zlang_lifetime_owner_t *const _owner_k =
+        zlang_lifetime_release_owner(plan, statement, is_fallthrough, move_mask, index);
+    return _owner_k != NULL && _owner_k->is_shared_;
 }
 
 bool zlang_lifetime_release_is_weak(const zlang_lifetime_plan_t *plan,
                                     const zlang_ast_statement_t *statement, bool is_fallthrough,
                                     uint32_t move_mask, size_t index) {
-    if (plan == NULL || index >= plan->release_count_) {
-        return false;
-    }
-    const zlang_lifetime_release_t *const _release_k = &plan->releases_[index];
-    if (_release_k->statement_ != statement || _release_k->is_fallthrough_ != is_fallthrough ||
-        _release_k->mask_ != move_mask || _release_k->owner_index_ >= plan->owner_count_) {
-        return false;
-    }
-    return plan->owners_[_release_k->owner_index_].is_weak_;
+    const zlang_lifetime_owner_t *const _owner_k =
+        zlang_lifetime_release_owner(plan, statement, is_fallthrough, move_mask, index);
+    return _owner_k != NULL && _owner_k->is_weak_;
 }
 
 bool zlang_lifetime_specialization_key_text(const zlang_lifetime_specialization_key_t *key,

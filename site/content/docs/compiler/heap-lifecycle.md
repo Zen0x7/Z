@@ -125,6 +125,9 @@ Lock order is validated on the same CFG: any reachable acquisition of a lower-or
 Each function also gets a transitive minimum lock order, so calling a function that locks a
 lower-order mutex inside a lock region is rejected as well.
 
+A struct with more than one owning field keeps one owner entry per field: the first release inside
+`pair` is `strong_` and the second is `weak_link_` in declaration order.
+
 `weak heap` declares a `std::weak_ptr`-style handle: it counts against the control block, never
 retains the payload and never releases it, and does not contribute to shared cycles, so it can break
 `A -> B -> A` ownership graphs. The plan records a weak owner and the emitter releases its weak count,

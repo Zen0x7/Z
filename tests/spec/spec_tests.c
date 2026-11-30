@@ -3515,6 +3515,11 @@ static void emits_shared_and_weak_field_assignment(zlang_test_context_t *const c
     ZLANG_CHECK(context,
                 strstr(_session.output_, "zlang_shared_weak_assign((void **)&app_local_pair."
                                          "weak_link_, app_local_owner)") != NULL);
+    /* Field owners are released with the helper that matches their ownership kind. */
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_shared_release(app_local_pair.strong_)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_shared_weak_release(app_local_pair.weak_link_)") != NULL);
 }
 
 static void accepts_weak_shared_cycle_break(zlang_test_context_t *const context) {

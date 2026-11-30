@@ -73,6 +73,7 @@ typedef enum zlang_token_kind_t {
     zlang_token_work_guard_,
     zlang_token_unique_,
     zlang_token_shared_,
+    zlang_token_weak_,
     zlang_token_recursive_,
     zlang_token_repeat_,
     zlang_token_return_,

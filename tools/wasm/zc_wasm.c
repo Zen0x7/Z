@@ -136,9 +136,12 @@ int zlang_wasm_compile(const char *source, const int optimize, char *output,
     }
 
     zlang_emitter_t _emitter;
+    memset(&_emitter, 0, sizeof(_emitter));
     zlang_emitter_init(&_emitter, output, output_capacity, &_diagnostic_state, &_plan);
     zlang_emitter_set_lifetime(&_emitter, &_lifetime);
-    if (!zlang_emit_program(&_result.program_, &_emitter)) {
+    const bool _emitted_k = zlang_emit_program(&_result.program_, &_emitter);
+    zlang_emitter_destroy(&_emitter);
+    if (!_emitted_k) {
         zlang_wasm_report(&_diagnostic_state, diagnostics, diagnostics_capacity);
         return ZLANG_WASM_EMIT_FAILED;
     }

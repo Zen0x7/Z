@@ -274,7 +274,10 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
                     }
                     const unsigned long _parsed_k = strtoul(_number_k, NULL, 10);
                     modules->max_specializations_ =
-                        _parsed_k > 0U && _parsed_k <= UINT32_MAX ? (uint32_t)_parsed_k : 0U;
+                        _parsed_k <= UINT32_MAX ? (uint32_t)_parsed_k : 0U;
+                } else if (strcmp(_key_k, "specialization_growth") == 0) {
+                    modules->specialization_growth_ =
+                        strcmp(_value_k, "true") == 0 || strcmp(_value_k, "yes") == 0;
                 }
             }
             _line_k = strtok(NULL, "\n");
@@ -1312,7 +1315,8 @@ static bool zlang_modules_load(zlang_modules_t *modules, const char *path, bool 
 
 void zlang_modules_init(zlang_modules_t *modules) {
     memset(modules, 0, sizeof(*modules));
-    modules->max_specializations_ = 512U;
+    modules->max_specializations_ = 0U;
+    modules->specialization_growth_ = false;
     if (!zlang_modules_copy(modules->alias_names_[0], ZLANG_MODULE_NAME_CAPACITY, "app") ||
         !zlang_modules_copy(modules->alias_paths_[0], ZLANG_MODULE_PATH_CAPACITY, ".")) {
         return;

@@ -424,6 +424,79 @@ static bool zlang_ownership_ends_with_return(const zlang_ast_statement_t *functi
            program->statements_[end - 1U].kind_ == zlang_statement_return_;
 }
 
+static void zlang_ownership_apply_call_summary(const zlang_program_t *program,
+                                               zlang_lifetime_plan_t *plan,
+                                               zlang_lifetime_summary_t *caller,
+                                               const zlang_ast_statement_t *function,
+                                               size_t expression, size_t depth, bool *changed) {
+    if (depth > 16U || expression >= program->expression_count_) {
+        return;
+    }
+    const zlang_ast_expression_t *const _expression_k = &program->expressions_[expression];
+    if (_expression_k->kind_ == zlang_expression_call_ && _expression_k->name_ != NULL) {
+        const zlang_ast_statement_t *const _callee_k =
+            zlang_ownership_find_function(program, _expression_k->name_);
+        if (_callee_k != NULL) {
+            const uint32_t _callee_mask_k = zlang_ownership_call_mask(_expression_k);
+            const zlang_lifetime_summary_t *const _found_summary_k =
+                zlang_ownership_find_summary(plan, _callee_k, _callee_mask_k);
+            if (_found_summary_k != NULL) {
+                const zlang_lifetime_summary_t _callee_k_summary = *_found_summary_k;
+                if (_callee_k_summary.escapes_native_ && !caller->escapes_native_) {
+                    caller->escapes_native_ = true;
+                    *changed = true;
+                }
+                for (size_t _argument = 0U; _argument < _expression_k->argument_count_ &&
+                                            _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+                     ++_argument) {
+                    const char *const _actual_k = zlang_ownership_identifier(
+                        program, _expression_k->argument_indices_[_argument]);
+                    if (_actual_k == NULL) {
+                        continue;
+                    }
+                    size_t _caller_parameter_k = program->parameter_count_;
+                    const size_t _parameter_end_k =
+                        function->parameter_start_ + function->parameter_count_;
+                    for (size_t _parameter = function->parameter_start_;
+                         _parameter < _parameter_end_k && _parameter < program->parameter_count_;
+                         ++_parameter) {
+                        if (strcmp(program->parameters_[_parameter].name_, _actual_k) == 0) {
+                            _caller_parameter_k = _parameter;
+                            break;
+                        }
+                    }
+                    if (_caller_parameter_k >= program->parameter_count_) {
+                        continue;
+                    }
+                    const uint32_t _bit_k = (uint32_t)1U << (uint32_t)_argument;
+                    const uint32_t _caller_bit_k = (uint32_t)1U << (uint32_t)_caller_parameter_k;
+                    if ((_callee_k_summary.returned_ & _bit_k) != 0U &&
+                        (caller->returned_ & _caller_bit_k) == 0U) {
+                        caller->returned_ |= _caller_bit_k;
+                        *changed = true;
+                    }
+                    if ((_callee_k_summary.borrowed_ & _bit_k) != 0U &&
+                        (caller->borrowed_ & _caller_bit_k) == 0U) {
+                        caller->borrowed_ |= _caller_bit_k;
+                        *changed = true;
+                    }
+                }
+            }
+        }
+    }
+    zlang_ownership_apply_call_summary(program, plan, caller, function, _expression_k->left_,
+                                       depth + 1U, changed);
+    zlang_ownership_apply_call_summary(program, plan, caller, function, _expression_k->right_,
+                                       depth + 1U, changed);
+    for (size_t _argument = 0U;
+         _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+         ++_argument) {
+        zlang_ownership_apply_call_summary(program, plan, caller, function,
+                                           _expression_k->argument_indices_[_argument], depth + 1U,
+                                           changed);
+    }
+}
+
 static void zlang_ownership_propagate_summaries(const zlang_program_t *program,
                                                 zlang_lifetime_plan_t *plan) {
     bool _changed_k = true;
@@ -439,65 +512,16 @@ static void zlang_ownership_propagate_summaries(const zlang_program_t *program,
             for (size_t _index = _function_k->body_start_;
                  _index < _end_k && _index < program->statement_count_; ++_index) {
                 const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-                if (_statement_k->kind_ != zlang_statement_expression_ ||
-                    _statement_k->expression_ >= program->expression_count_) {
-                    continue;
-                }
-                const zlang_ast_expression_t *const _expression_k =
-                    &program->expressions_[_statement_k->expression_];
-                if (_expression_k->kind_ != zlang_expression_call_ ||
-                    _expression_k->name_ == NULL) {
-                    continue;
-                }
-                const zlang_ast_statement_t *const _callee_k =
-                    zlang_ownership_find_function(program, _expression_k->name_);
-                if (_callee_k == NULL) {
-                    continue;
-                }
-                const uint32_t _callee_mask_k = zlang_ownership_call_mask(_expression_k);
-                const zlang_lifetime_summary_t *const _callee_summary_k =
-                    zlang_ownership_find_summary(plan, _callee_k, _callee_mask_k);
-                if (_callee_summary_k == NULL) {
-                    continue;
-                }
-                if (_callee_summary_k->escapes_native_ && !_caller_k->escapes_native_) {
-                    _caller_k->escapes_native_ = true;
-                    _changed_k = true;
-                }
-                for (size_t _argument = 0U; _argument < _expression_k->argument_count_ &&
-                                            _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
-                     ++_argument) {
-                    const char *const _actual_k = zlang_ownership_identifier(
-                        program, _expression_k->argument_indices_[_argument]);
-                    if (_actual_k == NULL) {
-                        continue;
-                    }
-                    size_t _caller_parameter_k = program->parameter_count_;
-                    const size_t _parameter_end_k =
-                        _function_k->parameter_start_ + _function_k->parameter_count_;
-                    for (size_t _parameter = _function_k->parameter_start_;
-                         _parameter < _parameter_end_k && _parameter < program->parameter_count_;
-                         ++_parameter) {
-                        if (strcmp(program->parameters_[_parameter].name_, _actual_k) == 0) {
-                            _caller_parameter_k = _parameter;
-                            break;
-                        }
-                    }
-                    if (_caller_parameter_k >= program->parameter_count_) {
-                        continue;
-                    }
-                    const uint32_t _bit_k = (uint32_t)1U << (uint32_t)_argument;
-                    const uint32_t _caller_bit_k = (uint32_t)1U << (uint32_t)_caller_parameter_k;
-                    if ((_callee_summary_k->returned_ & _bit_k) != 0U &&
-                        (_caller_k->returned_ & _caller_bit_k) == 0U) {
-                        _caller_k->returned_ |= _caller_bit_k;
-                        _changed_k = true;
-                    }
-                    if ((_callee_summary_k->borrowed_ & _bit_k) != 0U &&
-                        (_caller_k->borrowed_ & _caller_bit_k) == 0U) {
-                        _caller_k->borrowed_ |= _caller_bit_k;
-                        _changed_k = true;
-                    }
+                zlang_ownership_apply_call_summary(program, plan, _caller_k, _function_k,
+                                                   _statement_k->expression_, 0U, &_changed_k);
+                zlang_ownership_apply_call_summary(program, plan, _caller_k, _function_k,
+                                                   _statement_k->update_expression_, 0U,
+                                                   &_changed_k);
+                for (size_t _initializer = 0U; _initializer < _statement_k->initializer_count_;
+                     ++_initializer) {
+                    zlang_ownership_apply_call_summary(
+                        program, plan, _caller_k, _function_k,
+                        _statement_k->initializer_start_ + _initializer, 0U, &_changed_k);
                 }
             }
         }
@@ -983,54 +1007,54 @@ static const zlang_ast_statement_t *zlang_ownership_find_declaration(const zlang
 static bool zlang_ownership_check_lock_order(const zlang_program_t *program,
                                              zlang_diagnostics_t *diagnostics) {
     bool _valid_k = true;
-    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
-        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
-        const bool _lock_k = _statement_k->kind_ == zlang_statement_synchronized_ ||
-                             _statement_k->kind_ == zlang_statement_unique_lock_ ||
-                             _statement_k->kind_ == zlang_statement_shared_lock_;
-        if (!_lock_k || _statement_k->expression_ >= program->expression_count_) {
+    for (size_t _function = 0U; _function < program->statement_count_; ++_function) {
+        const zlang_ast_statement_t *const _function_k = &program->statements_[_function];
+        if (_function_k->kind_ != zlang_statement_function_) {
             continue;
         }
-        const zlang_ast_expression_t *const _mutex_k =
-            &program->expressions_[_statement_k->expression_];
-        const zlang_ast_statement_t *const _declaration_k =
-            _mutex_k->kind_ == zlang_expression_identifier_
-                ? zlang_ownership_find_declaration(program, _mutex_k->name_)
-                : NULL;
-        if (_declaration_k == NULL) {
-            continue;
-        }
-        const size_t _order_k = (size_t)(_declaration_k - program->statements_);
-        for (size_t _outer = 0U; _outer < program->statement_count_; ++_outer) {
-            const zlang_ast_statement_t *const _outer_k = &program->statements_[_outer];
-            const bool _outer_lock_k = _outer_k->kind_ == zlang_statement_synchronized_ ||
-                                       _outer_k->kind_ == zlang_statement_unique_lock_ ||
-                                       _outer_k->kind_ == zlang_statement_shared_lock_;
-            if (!_outer_lock_k || _outer == _index || _outer_k->body_count_ == 0U ||
-                _outer_k->body_start_ >= _outer_k->body_start_ + _outer_k->body_count_) {
+        const size_t _end_k = _function_k->body_start_ + _function_k->body_count_;
+        const zlang_ast_statement_t *_lock_statements_k[ZLANG_OWNERSHIP_MAX_NODES];
+        size_t _lock_orders_k[ZLANG_OWNERSHIP_MAX_NODES];
+        size_t _lock_count_k = 0U;
+        for (size_t _index = _function_k->body_start_;
+             _index < _end_k && _index < program->statement_count_; ++_index) {
+            const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+            const bool _lock_k = _statement_k->kind_ == zlang_statement_synchronized_ ||
+                                 _statement_k->kind_ == zlang_statement_unique_lock_ ||
+                                 _statement_k->kind_ == zlang_statement_shared_lock_;
+            if (!_lock_k || _statement_k->expression_ >= program->expression_count_) {
                 continue;
             }
-            const size_t _outer_end_k = _outer_k->body_start_ + _outer_k->body_count_;
-            if (_index < _outer_k->body_start_ || _index >= _outer_end_k ||
-                _outer_k->expression_ >= program->expression_count_) {
-                continue;
-            }
-            const zlang_ast_expression_t *const _outer_mutex_k =
-                &program->expressions_[_outer_k->expression_];
-            const zlang_ast_statement_t *const _outer_declaration_k =
-                _outer_mutex_k->kind_ == zlang_expression_identifier_
-                    ? zlang_ownership_find_declaration(program, _outer_mutex_k->name_)
+            const zlang_ast_expression_t *const _mutex_k =
+                &program->expressions_[_statement_k->expression_];
+            const zlang_ast_statement_t *const _declaration_k =
+                _mutex_k->kind_ == zlang_expression_identifier_
+                    ? zlang_ownership_find_declaration(program, _mutex_k->name_)
                     : NULL;
-            if (_outer_declaration_k == NULL) {
+            if (_declaration_k == NULL) {
                 continue;
             }
-            const size_t _outer_order_k = (size_t)(_outer_declaration_k - program->statements_);
-            if (_order_k <= _outer_order_k) {
-                (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,
-                                            _statement_k->line_, _statement_k->column_,
-                                            "nested lock order is not strictly increasing");
-                _valid_k = false;
-                break;
+            _lock_statements_k[_lock_count_k] = _statement_k;
+            _lock_orders_k[_lock_count_k] = (size_t)(_declaration_k - program->statements_);
+            ++_lock_count_k;
+        }
+        for (size_t _outer = 0U; _outer < _lock_count_k; ++_outer) {
+            const zlang_ast_statement_t *const _outer_k = _lock_statements_k[_outer];
+            const size_t _outer_end_k = _outer_k->body_start_ + _outer_k->body_count_;
+            for (size_t _inner = 0U; _inner < _lock_count_k; ++_inner) {
+                if (_outer == _inner) {
+                    continue;
+                }
+                const zlang_ast_statement_t *const _inner_k = _lock_statements_k[_inner];
+                if (_inner_k <= _outer_k || _inner_k >= &program->statements_[_outer_end_k]) {
+                    continue;
+                }
+                if (_lock_orders_k[_inner] <= _lock_orders_k[_outer]) {
+                    (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,
+                                                _inner_k->line_, _inner_k->column_,
+                                                "nested lock order is not strictly increasing");
+                    _valid_k = false;
+                }
             }
         }
     }

@@ -40,3 +40,15 @@ compiler:
 The default is 512. Reaching the limit is a stable error (`ZLANG3019`). Each reachable combination
 of function, move mask, type, storage outer, element storage, rank, extents and result category gets
 its own C body.
+
+Specialization growth is configurable:
+
+```yaml
+compiler:
+  max_specializations: 512
+  specialization_growth: true
+```
+
+`max_specializations: 0` means no configured cap. With growth enabled the emitter grows its
+function table dynamically until memory is exhausted; with growth disabled reaching the cap is
+`ZLANG3019`.

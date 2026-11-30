@@ -228,7 +228,9 @@ static bool zlang_element_size(const zlang_program_t *program, const char *type_
             continue;
         }
         uint32_t _field_size_k = 0U;
-        if (!zlang_element_size(program, _field_k->type_name_, depth + 1U, &_field_size_k)) {
+        if (_field_k->is_weak_heap_) {
+            _field_size_k = (uint32_t)sizeof(void *);
+        } else if (!zlang_element_size(program, _field_k->type_name_, depth + 1U, &_field_size_k)) {
             return false;
         }
         if (_field_k->kind_ == zlang_statement_array_declaration_) {

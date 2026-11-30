@@ -225,6 +225,7 @@ typedef struct zlang_ast_statement_t {
     bool is_element_shared_heap_;
     bool is_unique_heap_;
     bool is_shared_heap_;
+    bool is_weak_heap_;
     bool is_recursive_;
     bool is_const_;
     bool is_inferred_;

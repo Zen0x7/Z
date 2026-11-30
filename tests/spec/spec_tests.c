@@ -148,7 +148,9 @@ static bool zlang_spec_transpile(zlang_spec_session_t *session, const char *sour
     zlang_emitter_init(&session->emitter_, session->output_, sizeof(session->output_),
                        &session->diagnostics_, &session->plan_);
     zlang_emitter_set_lifetime(&session->emitter_, &session->lifetime_);
-    return zlang_emit_program(&session->result_.program_, &session->emitter_);
+    const bool _emitted_k = zlang_emit_program(&session->result_.program_, &session->emitter_);
+    zlang_emitter_destroy(&session->emitter_);
+    return _emitted_k;
 }
 
 static void
@@ -1212,7 +1214,9 @@ static bool zlang_spec_transpile_tto(zlang_spec_session_t *session, const char *
     zlang_emitter_init(&session->emitter_, session->output_, sizeof(session->output_),
                        &session->diagnostics_, &session->plan_);
     zlang_emitter_set_lifetime(&session->emitter_, &session->lifetime_);
-    return zlang_emit_program(&session->result_.program_, &session->emitter_);
+    const bool _emitted_k = zlang_emit_program(&session->result_.program_, &session->emitter_);
+    zlang_emitter_destroy(&session->emitter_);
+    return _emitted_k;
 }
 
 static void folds_proven_loop_indices(zlang_test_context_t *const context) {
@@ -3412,6 +3416,21 @@ static void emits_shared_retain_for_copy(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_shared_retain(app_local_first)") != NULL);
     ZLANG_CHECK(context,
                 zlang_spec_count_occurrences(_session.output_, "zlang_shared_release(") == 2U);
+}
+
+static void accepts_weak_shared_cycle_break(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Node { weak heap Node parent; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Node node;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                !zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_SHARED_CYCLE));
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_heap_release") == 0U);
 }
 
 static void emits_work_guard(zlang_test_context_t *const context) {

@@ -81,6 +81,7 @@ typedef struct zlang_modules_t {
     zlang_native_t natives_[ZLANG_NATIVE_MAX];
     size_t native_count_;
     uint32_t max_specializations_;
+    bool specialization_growth_;
 } zlang_modules_t;
 
 void zlang_modules_init(zlang_modules_t *modules);

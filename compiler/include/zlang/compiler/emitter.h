@@ -42,6 +42,7 @@ typedef struct zlang_emitted_symbol_t {
     bool is_element_heap_;
     bool is_heap_handle_;
     bool is_shared_heap_;
+    bool is_weak_heap_;
     bool is_reference_;
     bool is_array_;
     uint32_t array_rank_;
@@ -140,6 +141,7 @@ typedef struct zlang_emitter_t {
     const zlang_memory_plan_t *plan_;
     uint32_t next_index_;
     uint32_t specialization_limit_;
+    bool specialization_growth_;
     zlang_emitted_symbol_t emitted_symbols_[ZLANG_EMITTED_SYMBOL_CAPACITY];
     size_t emitted_symbol_count_;
     size_t active_symbol_count_;
@@ -172,7 +174,8 @@ typedef struct zlang_emitter_t {
     zlang_emitted_array_helper_t requested_array_helpers_[ZLANG_EMITTED_ARRAY_HELPER_CAPACITY];
     size_t requested_array_helper_count_;
     bool collecting_array_helpers_;
-    zlang_emitted_function_t emitted_functions_[ZLANG_EMITTED_SYMBOL_CAPACITY];
+    zlang_emitted_function_t *emitted_functions_;
+    size_t emitted_function_capacity_;
     size_t emitted_function_count_;
     zlang_array_specialization_t array_specializations_[ZLANG_MAX_ARRAY_SPECIALIZATIONS];
     size_t array_specialization_count_;
@@ -211,7 +214,8 @@ typedef struct zlang_emitter_t {
 } zlang_emitter_t;
 
 void zlang_emitter_set_lifetime(zlang_emitter_t *emitter, const zlang_lifetime_plan_t *plan);
-void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t limit);
+void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t limit, bool growth);
+void zlang_emitter_destroy(zlang_emitter_t *emitter);
 
 void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
                         zlang_diagnostics_t *diagnostics, const zlang_memory_plan_t *plan);

@@ -38,6 +38,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *const data, size_t size) {
     zlang_memory_plan_t _plan_k;
     zlang_lifetime_plan_t _lifetime_k;
     zlang_emitter_t _emitter_k;
+    memset(&_emitter_k, 0, sizeof(_emitter_k));
 
     zlang_fuzz_source(_source_k, sizeof(_source_k), data, size);
     zlang_diagnostics_init(&_diagnostic_sink_k, _diagnostics_k, ZLANG_FUZZ_DIAGNOSTIC_CAPACITY);
@@ -68,5 +69,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *const data, size_t size) {
     zlang_emitter_init(&_emitter_k, _output_k, sizeof(_output_k), &_diagnostic_sink_k, &_plan_k);
     zlang_emitter_set_lifetime(&_emitter_k, &_lifetime_k);
     (void)zlang_emit_program(&_result_k.program_, &_emitter_k);
+    zlang_emitter_destroy(&_emitter_k);
     return 0;
 }

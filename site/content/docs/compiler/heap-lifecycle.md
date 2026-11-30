@@ -110,3 +110,8 @@ Cross-thread borrows are rejected in the ownership pass. A heap owner in the `ma
 passed into a spawned, posted or timer function without `move`; doing so emits `ZLANG3016`. Lock order
 is also validated in the ownership pass: nested locks must follow strictly increasing declaration
 order (`ZLANG3018`), so the same analysis covers ownership, domains and locking.
+
+`weak heap` declares a non-owning handle. It never retains, never releases and does not contribute
+to shared cycles, so it can break `A -> B -> A` ownership graphs. Native ownership transfer uses a
+generated `<native>_release(void *handle)` callback: `move` gives ownership to the native side and
+`reference` remains a call-scoped borrow.

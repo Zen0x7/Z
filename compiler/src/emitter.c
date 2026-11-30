@@ -7,6 +7,7 @@
 #include "zlang/compiler/stdlib.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const zlang_ast_statement_t *zlang_find_trait_statement(const zlang_program_t *program,
@@ -79,6 +80,54 @@ static const char *zlang_std_domain(const char *specifier) {
                                                                 : specifier;
 }
 
+void zlang_emitter_destroy(zlang_emitter_t *emitter) {
+    if (emitter == NULL) {
+        return;
+    }
+    free(emitter->emitted_functions_);
+    emitter->emitted_functions_ = NULL;
+    emitter->emitted_function_capacity_ = 0U;
+    emitter->emitted_function_count_ = 0U;
+}
+
+static bool zlang_emitter_reserve_functions(zlang_emitter_t *emitter, size_t required) {
+    if (emitter == NULL) {
+        return false;
+    }
+    if (required <= emitter->emitted_function_capacity_) {
+        return true;
+    }
+    if (!emitter->specialization_growth_) {
+        (void)zlang_diagnostics_add(emitter->diagnostics_, ZLANG_DIAGNOSTIC_SPECIALIZATION_LIMIT,
+                                    0U, 0U, "specialization capacity exceeded");
+        return false;
+    }
+    if (emitter->specialization_limit_ > 0U && required > (size_t)emitter->specialization_limit_) {
+        (void)zlang_diagnostics_add(emitter->diagnostics_, ZLANG_DIAGNOSTIC_SPECIALIZATION_LIMIT,
+                                    0U, 0U, "specialization capacity exceeded");
+        return false;
+    }
+    size_t _capacity_k = emitter->emitted_function_capacity_ > 0U
+                             ? emitter->emitted_function_capacity_
+                             : ZLANG_EMITTED_SYMBOL_CAPACITY;
+    while (_capacity_k < required) {
+        if (_capacity_k > SIZE_MAX / 2U) {
+            return false;
+        }
+        _capacity_k *= 2U;
+    }
+    zlang_emitted_function_t *const _grown_k = (zlang_emitted_function_t *)realloc(
+        emitter->emitted_functions_, _capacity_k * sizeof(zlang_emitted_function_t));
+    if (_grown_k == NULL) {
+        return false;
+    }
+    memset(_grown_k + emitter->emitted_function_capacity_, 0,
+           (_capacity_k - emitter->emitted_function_capacity_) * sizeof(zlang_emitted_function_t));
+    emitter->emitted_functions_ = _grown_k;
+    emitter->emitted_function_capacity_ = _capacity_k;
+    return true;
+}
+
 void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
                         zlang_diagnostics_t *diagnostics, const zlang_memory_plan_t *plan) {
     emitter->buffer_ = buffer;
@@ -117,7 +166,15 @@ void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
     memset(emitter->requested_array_helpers_, 0, sizeof(emitter->requested_array_helpers_));
     emitter->requested_array_helper_count_ = 0U;
     emitter->collecting_array_helpers_ = false;
-    memset(emitter->emitted_functions_, 0, sizeof(emitter->emitted_functions_));
+    if (emitter->emitted_functions_ == NULL) {
+        emitter->emitted_function_capacity_ = ZLANG_EMITTED_SYMBOL_CAPACITY;
+        emitter->emitted_functions_ = (zlang_emitted_function_t *)calloc(
+            emitter->emitted_function_capacity_, sizeof(zlang_emitted_function_t));
+    }
+    if (emitter->emitted_functions_ != NULL) {
+        memset(emitter->emitted_functions_, 0,
+               emitter->emitted_function_capacity_ * sizeof(zlang_emitted_function_t));
+    }
     emitter->emitted_function_count_ = 0U;
     memset(emitter->array_specializations_, 0, sizeof(emitter->array_specializations_));
     emitter->array_specialization_count_ = 0U;
@@ -132,7 +189,8 @@ void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
     emitter->in_move_declaration_ = false;
     emitter->has_explicit_main_ = false;
     emitter->lifetime_ = NULL;
-    emitter->specialization_limit_ = 512U;
+    emitter->specialization_limit_ = 0U;
+    emitter->specialization_growth_ = false;
     emitter->program_ = NULL;
     emitter->current_struct_ = NULL;
     emitter->current_return_type_ = NULL;
@@ -719,9 +777,10 @@ void zlang_emitter_set_lifetime(zlang_emitter_t *emitter, const zlang_lifetime_p
     }
 }
 
-void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t limit) {
+void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t limit, bool growth) {
     if (emitter != NULL) {
-        emitter->specialization_limit_ = limit > 0U ? limit : 512U;
+        emitter->specialization_limit_ = limit;
+        emitter->specialization_growth_ = growth;
     }
 }
 
@@ -4976,7 +5035,8 @@ static bool zlang_register_function_names(const zlang_program_t *program,
             const size_t _mask_count_k = zlang_collect_function_masks(
                 program, _function_k, _masks_k, sizeof(_masks_k) / sizeof(_masks_k[0]));
             for (size_t _mask_index = 0U; _mask_index < _mask_count_k; ++_mask_index) {
-                if (emitter->emitted_function_count_ >= ZLANG_EMITTED_SYMBOL_CAPACITY) {
+                if (!zlang_emitter_reserve_functions(emitter,
+                                                     emitter->emitted_function_count_ + 1U)) {
                     return false;
                 }
                 zlang_emitted_function_t *const _entry_k =
@@ -5017,7 +5077,8 @@ static bool zlang_register_function_names(const zlang_program_t *program,
                 if (!_function_k->is_extern_ && _mask_k != 0U &&
                     zlang_function_returns_moved_param(program, _function_k, _mask_k) &&
                     zlang_function_has_heap_result_call(program, _function_k, _mask_k)) {
-                    if (emitter->emitted_function_count_ >= ZLANG_EMITTED_SYMBOL_CAPACITY) {
+                    if (!zlang_emitter_reserve_functions(emitter,
+                                                         emitter->emitted_function_count_ + 1U)) {
                         return false;
                     }
                     zlang_emitted_function_t *const _handle_k =
@@ -7299,6 +7360,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
         if (_heap_k) {
             _symbol_k->is_heap_handle_ = true;
             _symbol_k->is_shared_heap_ = statement->is_shared_heap_;
+            _symbol_k->is_weak_heap_ = statement->is_weak_heap_;
             if (_heap_move_symbol_k != NULL) {
                 if (!zlang_copy_name(_heap_move_symbol_k->generated_name_,
                                      _symbol_k->generated_name_,
@@ -7307,6 +7369,24 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 }
                 return zlang_append_unused_guard(program, emitter, statement->name_,
                                                  _symbol_k->generated_name_, depth);
+            }
+            if (statement->is_weak_heap_) {
+                const char *const _emitted_type_k =
+                    zlang_generated_type(program, emitter, statement->type_name_);
+                if (_emitted_type_k == NULL || !zlang_append_text(emitter, _emitted_type_k) ||
+                    !zlang_append_text(emitter, " *") || !zlang_append_text(emitter, _name)) {
+                    return false;
+                }
+                if (statement->expression_ != ZLANG_NO_EXPRESSION) {
+                    if (!zlang_append_text(emitter, " = ") ||
+                        !zlang_emit_expression(program, statement->expression_, emitter)) {
+                        return false;
+                    }
+                }
+                if (!zlang_append_text(emitter, ";\n")) {
+                    return false;
+                }
+                return zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
             }
             const bool _heap_call_result_k = _initializer_k != NULL &&
                                              _initializer_k->kind_ == zlang_expression_call_ &&
@@ -11143,7 +11223,8 @@ static bool zlang_emit_program_pass(const zlang_program_t *program, zlang_emitte
             "async decls")) {
         return false;
     }
-    if (emitter->emitted_function_count_ > emitter->specialization_limit_) {
+    if (emitter->specialization_limit_ > 0U &&
+        emitter->emitted_function_count_ > emitter->specialization_limit_) {
         (void)zlang_diagnostics_add(emitter->diagnostics_, ZLANG_DIAGNOSTIC_SPECIALIZATION_LIMIT,
                                     0U, 0U, "specialization capacity exceeded");
         return false;

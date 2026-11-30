@@ -500,13 +500,13 @@ static bool zlang_parser_starts_declaration(const zlang_parser_t *parser) {
     const zlang_token_t *const _token_k = zlang_parser_current(parser);
     if (_token_k->kind_ == zlang_token_const_ || _token_k->kind_ == zlang_token_stack_ ||
         _token_k->kind_ == zlang_token_unique_ || _token_k->kind_ == zlang_token_shared_ ||
-        _token_k->kind_ == zlang_token_heap_ || _token_k->kind_ == zlang_token_thread_local_ ||
-        _token_k->kind_ == zlang_token_thread_ || _token_k->kind_ == zlang_token_executor_ ||
-        _token_k->kind_ == zlang_token_strand_ || _token_k->kind_ == zlang_token_work_guard_ ||
-        _token_k->kind_ == zlang_token_timer_ || _token_k->kind_ == zlang_token_static_ ||
-        _token_k->kind_ == zlang_token_array_ || _token_k->kind_ == zlang_token_view_ ||
-        _token_k->kind_ == zlang_token_auto_ || zlang_token_is_type(_token_k) ||
-        zlang_std_is_native_generic_base(_token_k->text_)) {
+        _token_k->kind_ == zlang_token_weak_ || _token_k->kind_ == zlang_token_heap_ ||
+        _token_k->kind_ == zlang_token_thread_local_ || _token_k->kind_ == zlang_token_thread_ ||
+        _token_k->kind_ == zlang_token_executor_ || _token_k->kind_ == zlang_token_strand_ ||
+        _token_k->kind_ == zlang_token_work_guard_ || _token_k->kind_ == zlang_token_timer_ ||
+        _token_k->kind_ == zlang_token_static_ || _token_k->kind_ == zlang_token_array_ ||
+        _token_k->kind_ == zlang_token_view_ || _token_k->kind_ == zlang_token_auto_ ||
+        zlang_token_is_type(_token_k) || zlang_std_is_native_generic_base(_token_k->text_)) {
         return true;
     }
     if (_token_k->kind_ != zlang_token_identifier_) {
@@ -1780,13 +1780,16 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     bool _is_thread_local_k = false;
     bool _is_unique_heap_k = false;
     bool _is_shared_heap_k = false;
-    if (zlang_parser_current(parser)->kind_ == zlang_token_unique_ ||
-        zlang_parser_current(parser)->kind_ == zlang_token_shared_) {
-        _is_unique_heap_k = zlang_parser_current(parser)->kind_ == zlang_token_unique_;
-        _is_shared_heap_k = !_is_unique_heap_k;
+    bool _is_weak_heap_k = false;
+    const zlang_token_kind_t _ownership_kind_k = zlang_parser_current(parser)->kind_;
+    if (_ownership_kind_k == zlang_token_unique_ || _ownership_kind_k == zlang_token_shared_ ||
+        _ownership_kind_k == zlang_token_weak_) {
+        _is_unique_heap_k = _ownership_kind_k == zlang_token_unique_;
+        _is_shared_heap_k = _ownership_kind_k == zlang_token_shared_;
+        _is_weak_heap_k = _ownership_kind_k == zlang_token_weak_;
         zlang_parser_advance(parser);
         if (zlang_parser_current(parser)->kind_ != zlang_token_heap_) {
-            zlang_parser_unsupported(parser, "unique and shared require heap storage");
+            zlang_parser_unsupported(parser, "unique, shared and weak require heap storage");
             return false;
         }
     }
@@ -1813,7 +1816,7 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
         zlang_parser_advance(parser);
     } else if (zlang_parser_current(parser)->kind_ == zlang_token_heap_) {
         _storage_k = zlang_storage_kind_heap_;
-        if (!_is_unique_heap_k && !_is_shared_heap_k) {
+        if (!_is_unique_heap_k && !_is_shared_heap_k && !_is_weak_heap_k) {
             (void)zlang_diagnostics_add(
                 parser->diagnostics_, ZLANG_DIAGNOSTIC_HEAP_OWNERSHIP_REQUIRED,
                 zlang_parser_current(parser)->line_, zlang_parser_current(parser)->column_,
@@ -2042,6 +2045,7 @@ static bool zlang_parse_declaration(zlang_parser_t *parser) {
     _statement_ptr_k->is_element_shared_heap_ = _is_element_shared_heap_k;
     _statement_ptr_k->is_unique_heap_ = _is_unique_heap_k;
     _statement_ptr_k->is_shared_heap_ = _is_shared_heap_k;
+    _statement_ptr_k->is_weak_heap_ = _is_weak_heap_k;
     _statement_ptr_k->is_thread_local_ = _is_thread_local_k;
     _statement_ptr_k->rank_ = _rank_k;
     for (uint32_t _index = 0U; _index < _rank_k; ++_index) {

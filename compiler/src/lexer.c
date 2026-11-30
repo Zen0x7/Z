@@ -88,6 +88,7 @@ static const zlang_keyword_t keywords_k[] = {{"boolean", zlang_token_boolean_},
                                              {"work_guard", zlang_token_work_guard_},
                                              {"unique", zlang_token_unique_},
                                              {"shared", zlang_token_shared_},
+                                             {"weak", zlang_token_weak_},
                                              {"recursive", zlang_token_recursive_}};
 
 static void zlang_lexer_advance(zlang_lexer_t *lexer) {

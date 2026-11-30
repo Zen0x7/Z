@@ -2559,7 +2559,7 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             if (_field_k->storage_ == zlang_storage_kind_heap_) {
                 if (strcmp(_field_k->type_name_, "string") == 0 ||
                     _field_k->expression_ != ZLANG_NO_EXPRESSION || _field_k->is_const_ ||
-                    (!_field_k->is_shared_heap_ &&
+                    (!_field_k->is_shared_heap_ && !_field_k->is_weak_heap_ &&
                      (zlang_find_struct(context->program_, _field_k->type_name_) != NULL ||
                       zlang_find_variant(context->program_, _field_k->type_name_) != NULL))) {
                     _result_k =

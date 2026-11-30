@@ -786,7 +786,24 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
                 return false;
             }
         }
-        if (!zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, "\n#endif\n") ||
+        if (!zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, "\n")) {
+            return false;
+        }
+        for (size_t _index = 0U; _index < _entry_k->export_count_; ++_index) {
+            if (_entry_k->export_names_[_index][0] == '\0') {
+                continue;
+            }
+            char _release_k[ZLANG_MODULE_NAME_CAPACITY * 2U];
+            const int _written_k =
+                snprintf(_release_k, sizeof(_release_k), "void zlang_%s_release(void *handle);\n",
+                         _entry_k->alias_);
+            if (_written_k < 0 || (size_t)_written_k >= sizeof(_release_k) ||
+                !zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, _release_k)) {
+                return false;
+            }
+            break;
+        }
+        if (!zlang_cli_append(_content_k, sizeof(_content_k), &_length_k, "#endif\n") ||
             !zlang_cli_overwrite_file(_header_k, _content_k) ||
             !zlang_cli_overwrite_file(_output_k, _source_k)) {
             return false;
@@ -984,7 +1001,8 @@ int main(int argc, char **argv) {
     }
     zlang_emitter_init(&_emitter, _output, sizeof(_output), &_diagnostic_state, &_plan);
     zlang_emitter_set_lifetime(&_emitter, &_lifetime);
-    zlang_emitter_set_specialization_limit(&_emitter, _modules.max_specializations_);
+    zlang_emitter_set_specialization_limit(&_emitter, _modules.max_specializations_,
+                                           _modules.specialization_growth_);
     _emitter.emit_comments_ = !_disable_comments_k;
     _emitter.force_timing_ = _timing_k;
     _emitter.force_dump_ = _dump_k;
@@ -993,6 +1011,7 @@ int main(int argc, char **argv) {
     }
     (void)zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k);
 
+    zlang_emitter_destroy(&_emitter);
     if (!zlang_cli_make_output_path(_source_path_k, ".c", _c_path, sizeof(_c_path))) {
         (void)fprintf(stderr, "error: output path is too long\n");
         return 2;

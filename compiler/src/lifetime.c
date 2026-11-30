@@ -280,7 +280,8 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
         if ((_statement_k->kind_ == zlang_statement_declaration_ ||
              _statement_k->kind_ == zlang_statement_array_declaration_) &&
             (_statement_k->storage_ == zlang_storage_kind_heap_ ||
-             _statement_k->is_element_heap_)) {
+             _statement_k->is_element_heap_) &&
+            !_statement_k->is_weak_heap_) {
             const char *const _moved_k =
                 _statement_k->is_move_expression_
                     ? zlang_lifetime_identifier(program, _statement_k->expression_)
@@ -320,6 +321,7 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                     const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
                     if (_field_k->kind_ == zlang_statement_declaration_ &&
                         _field_k->storage_ == zlang_storage_kind_heap_ &&
+                        !_field_k->is_weak_heap_ &&
                         !zlang_lifetime_add_field_owner(
                             plan, _statement_k->name_, _field_k->name_, _statement_k, function,
                             _index, function->body_start_,

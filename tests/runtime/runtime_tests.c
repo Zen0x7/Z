@@ -386,6 +386,47 @@ static void streams_use_the_same_contract(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, _ops_ok_k);
 }
 
+
+static void shared_weak_upgrade_succeeds_while_the_owner_lives(
+    zlang_test_context_t *const context) {
+    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t));
+    *_owner_k = 7;
+    int32_t *const _weak_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
+    int32_t *const _upgraded_k = (int32_t *)zlang_shared_upgrade(_weak_k);
+
+    ZLANG_CHECK(context, _weak_k == _owner_k);
+    ZLANG_CHECK(context, _upgraded_k == _owner_k);
+    ZLANG_CHECK(context, _upgraded_k != NULL && *_upgraded_k == 7);
+
+    zlang_shared_release(_upgraded_k);
+    zlang_shared_release(_owner_k);
+    ZLANG_CHECK(context, zlang_shared_upgrade(_weak_k) == NULL);
+    zlang_shared_weak_release(_weak_k);
+}
+
+static void shared_weak_upgrade_fails_after_the_last_owner(zlang_test_context_t *const context) {
+    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t));
+    int32_t *const _weak_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
+
+    zlang_shared_release(_owner_k);
+    ZLANG_CHECK(context, zlang_shared_upgrade(_weak_k) == NULL);
+    /* The block is still alive: reading through the weak handle must not touch freed memory. */
+    ZLANG_CHECK(context, _weak_k == _owner_k);
+    zlang_shared_weak_release(_weak_k);
+}
+
+static void shared_weak_handles_outlive_each_other(zlang_test_context_t *const context) {
+    int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t));
+    int32_t *const _first_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
+    int32_t *const _second_k = (int32_t *)zlang_shared_weak_retain(_owner_k);
+
+    zlang_shared_release(_owner_k);
+    zlang_shared_weak_release(_first_k);
+    ZLANG_CHECK(context, zlang_shared_upgrade(_second_k) == NULL);
+    zlang_shared_weak_release(_second_k);
+    ZLANG_CHECK(context, _first_k == _second_k);
+}
+
 int main(const int argc, char **const argv) {
     return zlang_test_main(argc, argv, "zlang.runtime", cases_k,
                            sizeof(cases_k) / sizeof(cases_k[0]));

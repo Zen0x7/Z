@@ -865,9 +865,14 @@ static bool zlang_emit_lifetime_releases(zlang_emitter_t *emitter,
         const bool _shared_release_k =
             zlang_lifetime_release_is_shared(emitter->lifetime_, statement, is_fallthrough,
                                              emitter->current_move_mask_, _index - 1U);
+        const bool _weak_release_k =
+            zlang_lifetime_release_is_weak(emitter->lifetime_, statement, is_fallthrough,
+                                           emitter->current_move_mask_, _index - 1U);
+        const char *const _release_function_k =
+            _weak_release_k ? "zlang_shared_weak_release("
+                            : (_shared_release_k ? "zlang_shared_release(" : "zlang_heap_release(");
         if (!zlang_append_indent(emitter, depth) ||
-            !zlang_append_text(emitter, _shared_release_k ? "zlang_shared_release("
-                                                          : "zlang_heap_release(") ||
+            !zlang_append_text(emitter, _release_function_k) ||
             !zlang_append_text(emitter, _release_name_k) ||
             (_field_k != NULL &&
              (!zlang_append_text(emitter, ".") || !zlang_append_field_name(emitter, _field_k))) ||
@@ -3697,6 +3702,51 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             _expression_k->kind_ == zlang_expression_field_assignment_
                 ? &program->expressions_[_expression_k->left_]
                 : _expression_k;
+        /* Assigning a `shared` or `weak` handle to a struct field keeps a reference, not a
+           copy: retain the new handle and then drop the previous one. */
+        if (_expression_k->kind_ == zlang_expression_field_assignment_ &&
+            _field_k->base_name_ != NULL && _field_k->right_ == ZLANG_NO_EXPRESSION) {
+            const zlang_emitted_symbol_t *const _object_k =
+                zlang_find_active_symbol(emitter, _field_k->base_name_);
+            const zlang_ast_statement_t *const _record_k =
+                _object_k != NULL ? zlang_find_struct_statement(program, _object_k->type_name_)
+                                  : NULL;
+            uint32_t _handle_depth_k = 0U;
+            const zlang_ast_statement_t *const _handle_field_k =
+                _record_k != NULL ? zlang_find_field_owner(program, _record_k, _field_k->name_,
+                                                           &_handle_depth_k, 0U)
+                                  : NULL;
+            if (_handle_field_k != NULL && _handle_field_k->kind_ == zlang_statement_declaration_ &&
+                _handle_field_k->storage_ == zlang_storage_kind_heap_ &&
+                (_handle_field_k->is_shared_heap_ || _handle_field_k->is_weak_heap_)) {
+                const zlang_ast_expression_t *const _value_k =
+                    &program->expressions_[_expression_k->right_];
+                const zlang_emitted_symbol_t *const _source_k =
+                    _value_k->kind_ == zlang_expression_identifier_
+                        ? zlang_find_active_symbol(emitter, _value_k->name_)
+                        : NULL;
+                if (_object_k == NULL || _handle_depth_k != 0U || _source_k == NULL ||
+                    !_source_k->is_heap_handle_) {
+                    (void)zlang_diagnostics_add(
+                        emitter->diagnostics_, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT,
+                        _expression_k->line_, _expression_k->column_,
+                        "assigning a shared or weak handle field takes a heap handle value");
+                    return false;
+                }
+                const char *const _assign_k = _handle_field_k->is_weak_heap_
+                                                  ? "zlang_shared_weak_assign("
+                                                  : "zlang_shared_assign(";
+                const char *const _separator_assignment_k = _object_k->is_reference_ ? "->" : ".";
+                return zlang_append_text(emitter, _assign_k) &&
+                       zlang_append_text(emitter, "(void **)&") &&
+                       zlang_append_text(emitter, _object_k->generated_name_) &&
+                       zlang_append_text(emitter, _separator_assignment_k) &&
+                       zlang_append_field_name(emitter, _field_k->name_) &&
+                       zlang_append_text(emitter, ", ") &&
+                       zlang_append_text(emitter, _source_k->generated_name_) &&
+                       zlang_append_text(emitter, ")");
+            }
+        }
         if (_expression_k->kind_ == zlang_expression_field_) {
             const char *const _pointer_k = zlang_find_pointer_cse(emitter, index);
             if (_pointer_k != NULL) {
@@ -7472,7 +7522,11 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                         return false;
                     }
                     if (_source_k != NULL && _source_k->is_heap_handle_) {
-                        if (!zlang_append_text(emitter, _source_k->generated_name_)) {
+                        /* weak_ptr semantics: the weak handle keeps the block alive, so retain the
+                           weak count and release it when the handle leaves scope. */
+                        if (!zlang_append_text(emitter, "zlang_shared_weak_retain(") ||
+                            !zlang_append_text(emitter, _source_k->generated_name_) ||
+                            !zlang_append_text(emitter, ")")) {
                             return false;
                         }
                     } else if (!zlang_emit_expression(program, statement->expression_, emitter)) {

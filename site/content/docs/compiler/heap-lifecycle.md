@@ -125,8 +125,10 @@ Lock order is validated on the same CFG: any reachable acquisition of a lower-or
 Each function also gets a transitive minimum lock order, so calling a function that locks a
 lower-order mutex inside a lock region is rejected as well.
 
-`weak heap` declares a non-owning handle. It never retains, never releases and does not contribute
-to shared cycles, so it can break `A -> B -> A` ownership graphs. Native ownership transfer uses a
+`weak heap` declares a `std::weak_ptr`-style handle: it counts against the control block, never
+retains the payload and never releases it, and does not contribute to shared cycles, so it can break
+`A -> B -> A` ownership graphs. The plan records a weak owner and the emitter releases its weak count,
+which is why `zlang_shared_weak_release` appears in the certificate. Native ownership transfer uses a
 generated `<native>_release(void *handle)` callback: `move` gives ownership to the native side and
 `reference` remains a call-scoped borrow.
 

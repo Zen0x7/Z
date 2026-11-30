@@ -50,6 +50,11 @@ function main(): clone int32 {
 Writing `heap T` without a kind is `ZLANG3021`. The kind applies to heap scalars and to heap array
 elements.
 
+`weak` follows `std::weak_ptr`: it keeps the control block alive without keeping the payload alive,
+and it never releases the payload. Assigning one weak handle to another retains the weak count, and
+leaving scope releases it. The block is freed when the last strong and the last weak reference are
+gone.
+
 ## Moving
 
 `move` transfers ownership instead of copying bytes.

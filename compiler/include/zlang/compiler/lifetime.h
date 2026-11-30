@@ -54,6 +54,7 @@ typedef struct zlang_lifetime_owner_t {
     bool transferred_;
     bool is_element_heap_;
     bool is_shared_;
+    bool is_weak_;
     bool native_transferred_;
 } zlang_lifetime_owner_t;
 
@@ -136,5 +137,10 @@ bool zlang_lifetime_specialization_key_text(const zlang_lifetime_specialization_
 bool zlang_lifetime_release_is_shared(const zlang_lifetime_plan_t *plan,
                                       const zlang_ast_statement_t *statement, bool is_fallthrough,
                                       uint32_t move_mask, size_t index);
+
+/* A weak handle releases its weak count, not the payload. */
+bool zlang_lifetime_release_is_weak(const zlang_lifetime_plan_t *plan,
+                                    const zlang_ast_statement_t *statement, bool is_fallthrough,
+                                    uint32_t move_mask, size_t index);
 
 #endif /* ZLANG_COMPILER_LIFETIME_H */

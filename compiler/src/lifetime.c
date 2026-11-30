@@ -63,6 +63,7 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     plan->owners_[plan->owner_count_].transferred_ = false;
     plan->owners_[plan->owner_count_].is_element_heap_ = false;
     plan->owners_[plan->owner_count_].is_shared_ = false;
+    plan->owners_[plan->owner_count_].is_weak_ = false;
     plan->owners_[plan->owner_count_].native_transferred_ = false;
     ++plan->owner_count_;
     return true;
@@ -283,8 +284,7 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
         if ((_statement_k->kind_ == zlang_statement_declaration_ ||
              _statement_k->kind_ == zlang_statement_array_declaration_) &&
             (_statement_k->storage_ == zlang_storage_kind_heap_ ||
-             _statement_k->is_element_heap_) &&
-            !_statement_k->is_weak_heap_) {
+             _statement_k->is_element_heap_)) {
             const char *const _moved_k =
                 _statement_k->is_move_expression_
                     ? zlang_lifetime_identifier(program, _statement_k->expression_)
@@ -312,6 +312,7 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                 }
                 plan->owners_[plan->owner_count_ - 1U].is_shared_ =
                     _statement_k->is_shared_heap_ || _statement_k->is_element_shared_heap_;
+                plan->owners_[plan->owner_count_ - 1U].is_weak_ = _statement_k->is_weak_heap_;
             }
         }
         if (_statement_k->kind_ == zlang_statement_declaration_) {
@@ -322,15 +323,19 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                 for (size_t _field = _struct_k->body_start_;
                      _field < _field_end_k && _field < program->statement_count_; ++_field) {
                     const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
-                    if (_field_k->kind_ == zlang_statement_declaration_ &&
-                        _field_k->storage_ == zlang_storage_kind_heap_ &&
-                        !_field_k->is_weak_heap_ &&
-                        !zlang_lifetime_add_field_owner(
+                    if (_field_k->kind_ != zlang_statement_declaration_ ||
+                        _field_k->storage_ != zlang_storage_kind_heap_) {
+                        continue;
+                    }
+                    if (!zlang_lifetime_add_field_owner(
                             plan, _statement_k->name_, _field_k->name_, _statement_k, function,
                             _index, function->body_start_,
                             function->body_start_ + function->body_count_, mask)) {
                         return false;
                     }
+                    /* A weak field releases its weak count, not the payload. */
+                    plan->owners_[plan->owner_count_ - 1U].is_weak_ = _field_k->is_weak_heap_;
+                    plan->owners_[plan->owner_count_ - 1U].is_shared_ = _field_k->is_shared_heap_;
                 }
             }
         }
@@ -507,6 +512,20 @@ bool zlang_lifetime_release_is_shared(const zlang_lifetime_plan_t *plan,
         return false;
     }
     return plan->owners_[_release_k->owner_index_].is_shared_;
+}
+
+bool zlang_lifetime_release_is_weak(const zlang_lifetime_plan_t *plan,
+                                    const zlang_ast_statement_t *statement, bool is_fallthrough,
+                                    uint32_t move_mask, size_t index) {
+    if (plan == NULL || index >= plan->release_count_) {
+        return false;
+    }
+    const zlang_lifetime_release_t *const _release_k = &plan->releases_[index];
+    if (_release_k->statement_ != statement || _release_k->is_fallthrough_ != is_fallthrough ||
+        _release_k->mask_ != move_mask || _release_k->owner_index_ >= plan->owner_count_) {
+        return false;
+    }
+    return plan->owners_[_release_k->owner_index_].is_weak_;
 }
 
 bool zlang_lifetime_specialization_key_text(const zlang_lifetime_specialization_key_t *key,

@@ -83,12 +83,12 @@ static bool zlang_certificate_write_string(FILE *stream, const char *value) {
 }
 
 static size_t zlang_certificate_count_releases(const char *c_source) {
-    static const char *const markers[] = {"zlang_heap_release(", "zlang_shared_release("};
+    static const char *const markers_k[] = {"zlang_heap_release(", "zlang_shared_release("};
     size_t _count_k = 0U;
-    for (size_t _marker = 0U; _marker < sizeof(markers) / sizeof(markers[0U]); ++_marker) {
+    for (size_t _marker = 0U; _marker < sizeof(markers_k) / sizeof(markers_k[0U]); ++_marker) {
         const char *_cursor_k = c_source;
-        const size_t _length_k = strlen(markers[_marker]);
-        while ((_cursor_k = strstr(_cursor_k, markers[_marker])) != NULL) {
+        const size_t _length_k = strlen(markers_k[_marker]);
+        while ((_cursor_k = strstr(_cursor_k, markers_k[_marker])) != NULL) {
             ++_count_k;
             _cursor_k += _length_k;
         }

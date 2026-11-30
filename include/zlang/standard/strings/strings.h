@@ -72,7 +72,8 @@ ZLANG_STATIC_INLINE zlang_std_result_i32_status_t
 zlang_std_strings_parse_int32(zlang_string_t value) {
     ZLANG_STD_TIMING_BEGIN();
     if (value.data_ == NULL || value.length_ == 0U) {
-        return ZLANG_STD_TIMED_CALL(i32, zlang_std_result_i32(zlang_std_status_success_, 0));
+        return ZLANG_STD_TIMED_CALL(i32,
+                                    zlang_std_result_i32(zlang_std_status_invalid_argument_, 0));
     }
     size_t _index_k = 0U;
     bool _negative_k = false;

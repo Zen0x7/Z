@@ -67,6 +67,8 @@ static void zlang_cli_usage(void) {
     (void)fprintf(stderr, "usage: zlang <source.zlang> [--emit-c] [--c-output PATH] "
                           "[--output PATH] [--certificate PATH] [--disable-comments] [--tto] "
                           "[--timing] [--dump]\n"
+                          "       zlang check <source.zlang>\n"
+                          "       zlang explain <ZLANGnnnn>\n"
                           "       zlang init [path]\n");
 }
 
@@ -1057,6 +1059,109 @@ static bool zlang_cli_embed_runtime(const char *root, const char *source_root) {
     return true;
 }
 
+typedef struct zlang_cli_explanation_t {
+    uint16_t code_;
+    const char *message_;
+    const char *advice_;
+} zlang_cli_explanation_t;
+
+static const zlang_cli_explanation_t explanations_k[] = {
+    {ZLANG_DIAGNOSTIC_UNEXPECTED_TOKEN, "unexpected token",
+     "Check the grammar for the construct at that position."},
+    {ZLANG_DIAGNOSTIC_UNTERMINATED_STRING, "unterminated string literal",
+     "Close the string with a double quote on the same line."},
+    {ZLANG_DIAGNOSTIC_INVALID_CHARACTER, "invalid character",
+     "Remove the byte or escape it inside a string literal."},
+    {ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, "unsupported construct",
+     "The construct is not part of the current language level."},
+    {ZLANG_DIAGNOSTIC_LITERAL_OUT_OF_RANGE, "literal out of range",
+     "Use a wider suffix such as i64 or u64, or a smaller literal."},
+    {ZLANG_DIAGNOSTIC_DUPLICATE_DECLARATION, "duplicate declaration",
+     "Rename one of the declarations; shadowing needs a nested scope."},
+    {ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, "undefined identifier",
+     "Declare the name first or import it from its module."},
+    {ZLANG_DIAGNOSTIC_TYPE_MISMATCH, "type mismatch",
+     "Zlang has no implicit numeric conversion; convert explicitly."},
+    {ZLANG_DIAGNOSTIC_SHADOWED_DECLARATION, "shadowed declaration",
+     "Pick a distinct name to keep every binding readable."},
+    {ZLANG_DIAGNOSTIC_STRING_CAPACITY_REQUIRED, "string capacity required",
+     "Declare the destination as string[N] with an explicit capacity."},
+    {ZLANG_DIAGNOSTIC_NON_EXHAUSTIVE_MATCH, "non-exhaustive match",
+     "Cover every variant constructor or add a default arm."},
+    {ZLANG_DIAGNOSTIC_DEFAULT_HIDES_VARIANTS, "default hides unhandled variants",
+     "List the constructors you meant to handle before the default arm."},
+    {ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE, "unbounded array",
+     "Give the array an explicit extent such as array[8] int32."},
+    {ZLANG_DIAGNOSTIC_UNUSED_CAPACITY, "explicit array capacity is never mutated",
+     "Drop the extent or write to the sequence."},
+    {ZLANG_DIAGNOSTIC_INITIALIZER_TOO_LONG, "initializer too long",
+     "Grow the declared capacity or shorten the initializer."},
+    {ZLANG_DIAGNOSTIC_UNNECESSARY_REFERENCE, "reference parameter is never mutated",
+     "Use clone for read-only parameters."},
+    {ZLANG_DIAGNOSTIC_STATIC_CONTAINER_CONFLICT, "static container conflict",
+     "Give each static container a distinct name or an exact matching type."},
+    {ZLANG_DIAGNOSTIC_STACK_OVERFLOW, "stack declaration exceeds the stack limit",
+     "Use heap or static storage for the value."},
+    {ZLANG_DIAGNOSTIC_MOVE_DOWNGRADE, "move requested but storage change requires a copy",
+     "Use clone for a copy or move between heap handles."},
+    {ZLANG_DIAGNOSTIC_VIEW_ESCAPE, "view would escape the storage it borrows",
+     "Keep the view inside the lifetime of its source storage."},
+    {ZLANG_DIAGNOSTIC_SHARED_STATIC_NESTING, "nested call reuses shared static storage",
+     "Split the nested call into separate statements."},
+    {ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, "move argument must be a heap handle",
+     "Move a heap handle, or pass a clone instead."},
+    {ZLANG_DIAGNOSTIC_HEAP_CONTROL_FLOW, "control flow re-enters heap storage lifetime",
+     "Declare the heap value outside the loop or jump target."},
+    {ZLANG_DIAGNOSTIC_UNJOINED_THREAD, "thread is never joined",
+     "Join every thread handle in the declaring function."},
+    {ZLANG_DIAGNOSTIC_UNSUPPORTED_SPAWN, "spawn arguments must be owned scalar values",
+     "Pack the data into scalars or move a heap handle."},
+    {ZLANG_DIAGNOSTIC_OWNERSHIP_LEAK, "heap owner would leak on this return",
+     "Move the handle out or let the compiler release it before returning."},
+    {ZLANG_DIAGNOSTIC_OWNERSHIP_DOUBLE_RELEASE, "heap owner would be released twice",
+     "Remove the extra release path; only one path may release an owner."},
+    {ZLANG_DIAGNOSTIC_OWNERSHIP_ESCAPE, "borrowed owner crosses into spawned domain",
+     "Move the handle into the task instead of borrowing it."},
+    {ZLANG_DIAGNOSTIC_INVALID_NATIVE_MOVE, "move into native code requires an owned handle",
+     "Pass a heap handle with move, or a borrow with reference."},
+    {ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER, "nested lock order is not strictly increasing",
+     "Acquire mutexes in declaration order on every path."},
+    {ZLANG_DIAGNOSTIC_SPECIALIZATION_LIMIT, "specialization capacity exceeded",
+     "Raise compiler.max_specializations or enable specialization_growth."},
+    {ZLANG_DIAGNOSTIC_SHARED_CYCLE, "shared heap ownership cycle",
+     "Break the cycle with a weak heap field."},
+    {ZLANG_DIAGNOSTIC_HEAP_OWNERSHIP_REQUIRED, "heap requires unique or shared ownership",
+     "Declare the handle as unique heap or shared heap."},
+    {ZLANG_DIAGNOSTIC_RECURSIVE_REQUIRED, "recursion requires the recursive annotation",
+     "Annotate the function with recursive."},
+    {ZLANG_DIAGNOSTIC_WEAK_DANGLING, "weak heap handle is used after its shared owner",
+     "Use the weak handle while its owner is still live."}};
+
+static bool zlang_cli_explain(const char *argument) {
+    const char *const _digits_k = strncmp(argument, "ZLANG", 5U) == 0 ? argument + 5U : argument;
+    unsigned long _code_k = 0U;
+    size_t _digit_count_k = 0U;
+    while (_digits_k[_digit_count_k] >= '0' && _digits_k[_digit_count_k] <= '9') {
+        _code_k = _code_k * 10U + (unsigned long)(_digits_k[_digit_count_k] - '0');
+        ++_digit_count_k;
+    }
+    if (_digit_count_k == 0U || _digits_k[_digit_count_k] != '\0' || _code_k > UINT16_MAX) {
+        (void)fprintf(stderr, "error: expected a diagnostic code such as ZLANG3014\n");
+        return false;
+    }
+    for (size_t _index_k = 0U; _index_k < sizeof(explanations_k) / sizeof(explanations_k[0]);
+         ++_index_k) {
+        if ((unsigned long)explanations_k[_index_k].code_ != _code_k) {
+            continue;
+        }
+        (void)printf("ZLANG%04u %s\n  %s\n", (unsigned int)explanations_k[_index_k].code_,
+                     explanations_k[_index_k].message_, explanations_k[_index_k].advice_);
+        return true;
+    }
+    (void)fprintf(stderr, "error: unknown diagnostic code ZLANG%04lu\n", _code_k);
+    return false;
+}
+
 static bool zlang_cli_init(const char *root, const char *self_path) {
     static const char app_k[] = "import { write } from \"@std/io\";\n\n"
                                 "function main(): clone int32 {\n"
@@ -1174,6 +1279,29 @@ int main(int argc, char **argv) {
         zlang_cli_usage();
         return argc < 2 ? 1 : 0;
     }
+    bool _check_only_k = false;
+    if (strcmp(argv[1], "explain") == 0) {
+        if (argc != 3) {
+            zlang_cli_usage();
+            return 1;
+        }
+        return zlang_cli_explain(argv[2]) ? 0 : 1;
+    }
+    if (strcmp(argv[1], "check") == 0) {
+        if (argc > 4 || (argc == 4 && strcmp(argv[3], "--tto") != 0)) {
+            zlang_cli_usage();
+            return 1;
+        }
+        _check_only_k = true;
+        if (argc == 3) {
+            argv[1] = argv[2];
+            argc = 2;
+        } else {
+            argv[1] = argv[2];
+            argv[2] = argv[3];
+            argc = 3;
+        }
+    }
     if (strcmp(argv[1], "init") == 0) {
         if (argc > 3) {
             zlang_cli_usage();
@@ -1195,6 +1323,8 @@ int main(int argc, char **argv) {
     for (int _argument = 2; _argument < argc; ++_argument) {
         if (strcmp(argv[_argument], "--emit-c") == 0) {
             _emit_only_k = true;
+        } else if (strcmp(argv[_argument], "--check") == 0) {
+            _check_only_k = true;
         } else if (strcmp(argv[_argument], "--c-output") == 0) {
             if (++_argument >= argc) {
                 zlang_cli_usage();
@@ -1286,6 +1416,9 @@ int main(int argc, char **argv) {
             zlang_lifetime_dump(&_lifetime, stdout);
         }
         return 0;
+    }
+    if (_check_only_k) {
+        return zlang_cli_report_diagnostics(&_diagnostic_state, _source_path_k) ? 4 : 0;
     }
     if (!zlang_plan_memory(&_result.program_, &_plan)) {
         return 2;

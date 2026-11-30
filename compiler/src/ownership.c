@@ -1404,6 +1404,131 @@ static bool zlang_ownership_cycle_from(const zlang_program_t *program, size_t st
     return false;
 }
 
+static size_t zlang_ownership_lock_order_of(const zlang_program_t *program,
+                                            const zlang_ast_statement_t *statement) {
+    const bool _lock_k = statement->kind_ == zlang_statement_synchronized_ ||
+                         statement->kind_ == zlang_statement_unique_lock_ ||
+                         statement->kind_ == zlang_statement_shared_lock_;
+    if (!_lock_k || statement->expression_ >= program->expression_count_) {
+        return ZLANG_OWNERSHIP_MAX_NODES;
+    }
+    const zlang_ast_expression_t *const _mutex_k = &program->expressions_[statement->expression_];
+    if (_mutex_k->kind_ != zlang_expression_identifier_) {
+        return ZLANG_OWNERSHIP_MAX_NODES;
+    }
+    const zlang_ast_statement_t *const _declaration_k =
+        zlang_ownership_find_declaration(program, _mutex_k->name_);
+    if (_declaration_k == NULL) {
+        return ZLANG_OWNERSHIP_MAX_NODES;
+    }
+    return (size_t)(_declaration_k - program->statements_);
+}
+
+static size_t zlang_ownership_function_index(const zlang_program_t *program, const char *name) {
+    if (name == NULL) {
+        return ZLANG_OWNERSHIP_MAX_NODES;
+    }
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->kind_ == zlang_statement_function_ && _statement_k->name_ != NULL &&
+            strcmp(_statement_k->name_, name) == 0) {
+            return _index;
+        }
+    }
+    return ZLANG_OWNERSHIP_MAX_NODES;
+}
+
+/* Smallest declaration order among the mutexes a function acquires, transitively through
+   direct calls. ZLANG_OWNERSHIP_MAX_NODES means the function never locks. */
+static void zlang_ownership_collect_lock_orders(const zlang_program_t *program, size_t *orders) {
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _function_k = &program->statements_[_index];
+        orders[_index] = ZLANG_OWNERSHIP_MAX_NODES;
+        if (_function_k->kind_ != zlang_statement_function_) {
+            continue;
+        }
+        const size_t _end_k = _function_k->body_start_ + _function_k->body_count_;
+        for (size_t _body = _function_k->body_start_;
+             _body < _end_k && _body < program->statement_count_; ++_body) {
+            const size_t _order_k =
+                zlang_ownership_lock_order_of(program, &program->statements_[_body]);
+            if (_order_k < orders[_index]) {
+                orders[_index] = _order_k;
+            }
+        }
+    }
+    bool _changed_k = true;
+    size_t _rounds_k = 0U;
+    while (_changed_k && _rounds_k++ <= program->statement_count_) {
+        _changed_k = false;
+        for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+            const zlang_ast_statement_t *const _function_k = &program->statements_[_index];
+            if (_function_k->kind_ != zlang_statement_function_ || orders[_index] == 0U) {
+                continue;
+            }
+            const size_t _end_k = _function_k->body_start_ + _function_k->body_count_;
+            for (size_t _body = _function_k->body_start_;
+                 _body < _end_k && _body < program->statement_count_; ++_body) {
+                const zlang_ast_statement_t *const _candidate_k = &program->statements_[_body];
+                if (_candidate_k->expression_ >= program->expression_count_) {
+                    continue;
+                }
+                const zlang_ast_expression_t *const _call_k =
+                    &program->expressions_[_candidate_k->expression_];
+                if (_call_k->kind_ != zlang_expression_call_) {
+                    continue;
+                }
+                const size_t _callee_k = zlang_ownership_function_index(program, _call_k->name_);
+                if (_callee_k < program->statement_count_ && orders[_callee_k] < orders[_index]) {
+                    orders[_index] = orders[_callee_k];
+                    _changed_k = true;
+                }
+            }
+        }
+    }
+}
+
+/* A lock region that calls a function acquiring a mutex of lower declaration order inverts the
+   global lock order, even when the two acquisitions happen in different functions. */
+static bool zlang_ownership_check_call_lock_order(const zlang_program_t *program,
+                                                  zlang_diagnostics_t *diagnostics) {
+    size_t _orders_k[ZLANG_OWNERSHIP_MAX_NODES];
+    if (program->statement_count_ > ZLANG_OWNERSHIP_MAX_NODES) {
+        return true;
+    }
+    zlang_ownership_collect_lock_orders(program, _orders_k);
+    for (size_t _index = 0U; _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _lock_k = &program->statements_[_index];
+        const size_t _held_k = zlang_ownership_lock_order_of(program, _lock_k);
+        if (_held_k >= ZLANG_OWNERSHIP_MAX_NODES) {
+            continue;
+        }
+        const size_t _end_k = _lock_k->body_start_ + _lock_k->body_count_;
+        for (size_t _body = _lock_k->body_start_;
+             _body < _end_k && _body < program->statement_count_; ++_body) {
+            const zlang_ast_statement_t *const _statement_k = &program->statements_[_body];
+            if (_statement_k->expression_ >= program->expression_count_) {
+                continue;
+            }
+            const zlang_ast_expression_t *const _call_k =
+                &program->expressions_[_statement_k->expression_];
+            if (_call_k->kind_ != zlang_expression_call_) {
+                continue;
+            }
+            const size_t _callee_k = zlang_ownership_function_index(program, _call_k->name_);
+            if (_callee_k >= program->statement_count_ || _orders_k[_callee_k] == 0U ||
+                _orders_k[_callee_k] <= _held_k) {
+                continue;
+            }
+            (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_LOCK_ORDER,
+                                        _statement_k->line_, _statement_k->column_,
+                                        "nested lock order is not strictly increasing");
+            return false;
+        }
+    }
+    return true;
+}
+
 static void zlang_ownership_check_shared_cycles(const zlang_program_t *program,
                                                 zlang_diagnostics_t *diagnostics) {
     unsigned char _colors_k[ZLANG_OWNERSHIP_MAX_NODES];
@@ -1435,7 +1560,8 @@ bool zlang_analyze_ownership(const zlang_program_t *program, zlang_lifetime_plan
     if (!zlang_ownership_check_thread_borrows(program, plan, diagnostics)) {
         result->valid_ = false;
     }
-    if (!zlang_ownership_check_lock_order(program, diagnostics)) {
+    if (!zlang_ownership_check_lock_order(program, diagnostics) ||
+        !zlang_ownership_check_call_lock_order(program, diagnostics)) {
         result->valid_ = false;
     }
     zlang_ownership_check_shared_cycles(program, diagnostics);

@@ -72,6 +72,33 @@ if(ZLANG_BUILD_TESTS)
     set_tests_properties(zlang.cli.init.compiles PROPERTIES LABELS module:cli
                                                             DEPENDS zlang.cli.init)
 
+    add_test(NAME zlang.cli.explanations_complete
+             COMMAND ${CMAKE_COMMAND}
+                     -DDIAGNOSTICS_HEADER=${CMAKE_SOURCE_DIR}/compiler/include/zlang/compiler/diagnostics.h
+                     -DDRIVER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/main.c
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_explanations.cmake)
+    set_tests_properties(zlang.cli.explanations_complete PROPERTIES LABELS module:cli)
+
+    add_test(NAME zlang.cli.check
+             COMMAND $<TARGET_FILE:zlang_driver> check
+                     ${CMAKE_SOURCE_DIR}/examples/features/hello/main.zlang)
+    set_tests_properties(zlang.cli.check PROPERTIES LABELS module:cli)
+
+    add_test(NAME zlang.cli.check_rejects
+             COMMAND $<TARGET_FILE:zlang_driver> check
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/negative/unjoined_thread.zlang)
+    set_tests_properties(zlang.cli.check_rejects PROPERTIES WILL_FAIL TRUE LABELS module:cli)
+
+    add_test(NAME zlang.cli.explain
+             COMMAND $<TARGET_FILE:zlang_driver> explain ZLANG3016)
+    set_tests_properties(zlang.cli.explain PROPERTIES
+                         PASS_REGULAR_EXPRESSION "borrowed owner crosses into spawned domain"
+                         LABELS module:cli)
+
+    add_test(NAME zlang.cli.explain_unknown
+             COMMAND $<TARGET_FILE:zlang_driver> explain ZLANG9999)
+    set_tests_properties(zlang.cli.explain_unknown PROPERTIES WILL_FAIL TRUE LABELS module:cli)
+
     add_test(NAME zlang.cli.wasm_sources
              COMMAND ${CMAKE_COMMAND}
                      -DCOMPILER_CMAKE=${CMAKE_SOURCE_DIR}/compiler/CMakeLists.txt

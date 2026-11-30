@@ -114,6 +114,8 @@ Cross-thread borrows are rejected in the ownership pass. A heap owner in the `ma
 passed into a spawned, executor, strand or timer function without `move`; doing so emits `ZLANG3016`.
 Lock order is validated on the same CFG: any reachable acquisition of a lower-order mutex is
 `ZLANG3018`, so sequential and branch-dependent inversions are rejected as well as nested ones.
+Each function also gets a transitive minimum lock order, so calling a function that locks a
+lower-order mutex inside a lock region is rejected as well.
 
 `weak heap` declares a non-owning handle. It never retains, never releases and does not contribute
 to shared cycles, so it can break `A -> B -> A` ownership graphs. Native ownership transfer uses a

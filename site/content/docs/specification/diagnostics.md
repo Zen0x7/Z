@@ -63,6 +63,8 @@ file:line:column: error[ZLANGxxxx]: message
 | `ZLANG3022` | recursion requires the `recursive` annotation |
 | `ZLANG3023` | weak heap handle is used after its shared owner |
 
+`zlang explain ZLANGnnnn` prints the meaning and a short remedy for every code in this table, and
+`zlang check <source>` runs the whole front end plus the lifetime plan without emitting C.
 `ZLANG3014`–`ZLANG3023` are produced by the CFG ownership pass. Exact messages are stable; the
 negative corpus checks both the code and the one-based line and column for every fixture.
 

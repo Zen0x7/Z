@@ -11,6 +11,8 @@ navigation:
 
 ```console
 zlang init .                                      # scaffold a self-contained project
+zlang check app/app.zlang                         # parse, type-check and plan without emitting C
+zlang explain ZLANG3016                           # print a diagnostic explanation
 zlang input.zlang --emit-c                        # write input.c next to the source
 zlang input.zlang --emit-c --c-output build/app.c # choose the generated C path
 zlang input.zlang --output bin/app                # choose the executable path

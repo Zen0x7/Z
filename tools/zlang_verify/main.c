@@ -17,11 +17,27 @@ int main(int argc, char **argv) {
     const char *_source_k = NULL;
     const char *_c_k = NULL;
     for (int _index_k = 1; _index_k < argc; ++_index_k) {
-        if (strcmp(argv[_index_k], "--certificate") == 0 && ++_index_k < argc) {
+        const char *const _argument_k = argv[_index_k];
+        if (strcmp(_argument_k, "--certificate") == 0) {
+            ++_index_k;
+            if (_index_k >= argc) {
+                usage();
+                return 1;
+            }
             _certificate_k = argv[_index_k];
-        } else if (strcmp(argv[_index_k], "--source") == 0 && ++_index_k < argc) {
+        } else if (strcmp(_argument_k, "--source") == 0) {
+            ++_index_k;
+            if (_index_k >= argc) {
+                usage();
+                return 1;
+            }
             _source_k = argv[_index_k];
-        } else if (strcmp(argv[_index_k], "--c") == 0 && ++_index_k < argc) {
+        } else if (strcmp(_argument_k, "--c") == 0) {
+            ++_index_k;
+            if (_index_k >= argc) {
+                usage();
+                return 1;
+            }
             _c_k = argv[_index_k];
         } else {
             usage();

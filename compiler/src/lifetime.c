@@ -261,13 +261,17 @@ static const zlang_ast_statement_t *zlang_lifetime_find_struct(const zlang_progr
     return NULL;
 }
 
+static uint32_t zlang_lifetime_mask_bit(size_t index) {
+    return index < 32U ? (uint32_t)1U << (uint32_t)index : 0U;
+}
+
 static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_lifetime_plan_t *plan,
                                         const zlang_ast_statement_t *function, uint32_t mask) {
     const size_t _end_k = function->body_start_ + function->body_count_;
     const size_t _parameter_end_k = function->parameter_start_ + function->parameter_count_;
     for (size_t _index = function->parameter_start_;
          _index < _parameter_end_k && _index < program->parameter_count_; ++_index) {
-        if (mask & ((uint32_t)1U << (uint32_t)_index)) {
+        if ((mask & zlang_lifetime_mask_bit(_index - function->parameter_start_)) != 0U) {
             if (!zlang_lifetime_add_owner(plan, program->parameters_[_index].name_, function,
                                           function, function->body_start_, function->body_start_,
                                           function->body_start_ + function->body_count_, mask)) {

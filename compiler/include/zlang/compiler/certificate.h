@@ -14,7 +14,7 @@
 #define ZLANG_CERTIFICATE_SCHEMA 1U
 #define ZLANG_CERTIFICATE_TOOLCHAIN "0.49.0"
 #define ZLANG_CERTIFICATE_LANGUAGE "0.49"
-#define ZLANG_CERTIFICATE_HASH_ALGORITHM "fnv1a64"
+#define ZLANG_CERTIFICATE_HASH_ALGORITHM "zlang-rot64"
 
 uint64_t zlang_certificate_hash(const char *bytes, size_t length);
 

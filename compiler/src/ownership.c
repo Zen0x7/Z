@@ -50,13 +50,17 @@ static bool zlang_ownership_has(const uint64_t *bits, size_t owner) {
     return owner / 64U < ZLANG_OWNERSHIP_WORDS &&
            (bits[owner / 64U] & ((uint64_t)1U << (owner % 64U))) != 0U;
 }
+
+static uint32_t zlang_ownership_mask_bit(size_t index) {
+    return index < 32U ? (uint32_t)1U << (uint32_t)index : 0U;
+}
 static uint32_t zlang_ownership_call_mask(const zlang_ast_expression_t *expression) {
     uint32_t _mask_k = 0U;
     for (size_t _argument = 0U;
          _argument < expression->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
          ++_argument) {
         if (expression->argument_is_move_[_argument]) {
-            _mask_k |= (uint32_t)1U << (uint32_t)_argument;
+            _mask_k |= zlang_ownership_mask_bit(_argument);
         }
     }
     return _mask_k;
@@ -274,7 +278,7 @@ static void zlang_ownership_expression_transfer(const zlang_program_t *program,
                 /* Native move transfers ownership; the native release callback owns cleanup. */
             } else if (_callee_k != NULL &&
                        (_summary_k == NULL ||
-                        (_summary_k->consumed_ & ((uint32_t)1U << (uint32_t)_argument)) == 0U)) {
+                        (_summary_k->consumed_ & zlang_ownership_mask_bit(_argument)) == 0U)) {
                 (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_OWNERSHIP_ESCAPE,
                                             _expression_k->line_, _expression_k->column_,
                                             "callee has no ownership summary for this move");
@@ -344,7 +348,8 @@ static bool zlang_ownership_build_summary(const zlang_program_t *program,
     for (size_t _parameter = function->parameter_start_;
          _parameter < _parameter_end_k && _parameter < program->parameter_count_; ++_parameter) {
         if (program->parameters_[_parameter].is_reference_) {
-            _summary_k->borrowed_ |= (uint32_t)1U << (uint32_t)_parameter;
+            _summary_k->borrowed_ |=
+                zlang_ownership_mask_bit(_parameter - function->parameter_start_);
         }
     }
     _summary_k->valid_ = true;
@@ -374,7 +379,8 @@ static bool zlang_ownership_build_summary(const zlang_program_t *program,
                  ++_parameter) {
                 if (_name_k != NULL &&
                     strcmp(_name_k, program->parameters_[_parameter].name_) == 0) {
-                    _summary_k->returned_ |= (uint32_t)1U << (uint32_t)_parameter;
+                    _summary_k->returned_ |=
+                        zlang_ownership_mask_bit(_parameter - function->parameter_start_);
                 }
             }
         }
@@ -433,8 +439,9 @@ static void zlang_ownership_apply_call_summary(const zlang_program_t *program,
                     if (_caller_parameter_k >= program->parameter_count_) {
                         continue;
                     }
-                    const uint32_t _bit_k = (uint32_t)1U << (uint32_t)_argument;
-                    const uint32_t _caller_bit_k = (uint32_t)1U << (uint32_t)_caller_parameter_k;
+                    const uint32_t _bit_k = zlang_ownership_mask_bit(_argument);
+                    const uint32_t _caller_bit_k =
+                        zlang_ownership_mask_bit(_caller_parameter_k - function->parameter_start_);
                     if ((_callee_summary_k.returned_ & _bit_k) != 0U &&
                         (caller->returned_ & _caller_bit_k) == 0U) {
                         caller->returned_ |= _caller_bit_k;
@@ -557,7 +564,7 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
     const size_t _parameter_end_k = function->parameter_start_ + function->parameter_count_;
     for (size_t _parameter = function->parameter_start_;
          _parameter < _parameter_end_k && _parameter < program->parameter_count_; ++_parameter) {
-        if ((mask & ((uint32_t)1U << (uint32_t)_parameter)) == 0U) {
+        if ((mask & zlang_ownership_mask_bit(_parameter - function->parameter_start_)) == 0U) {
             continue;
         }
         const size_t _owner_k = zlang_ownership_find_owner(

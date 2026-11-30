@@ -95,6 +95,7 @@ if(ZLANG_COVERAGE)
     # build directories in the source tree are never scanned.
     get_property(_zlang_test_targets GLOBAL PROPERTY ZLANG_TEST_TARGETS)
     list(APPEND _zlang_test_targets zlang_driver)
+    list(APPEND _zlang_test_targets zlang_verify_driver)
 
     add_custom_target(zlang_coverage
         DEPENDS ${_zlang_test_targets}

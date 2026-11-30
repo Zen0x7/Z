@@ -23,7 +23,7 @@ plan used to produce it. It is emitted with `--certificate PATH` or `compiler.ce
 
 ## Hash contract
 
-Hashes use 64-bit FNV-1a over exact bytes. This is a deterministic integrity digest, not a
+Hashes use 64-bit zlang-rot64 over exact bytes. This is a deterministic integrity digest, not a
 cryptographic signature. The certificate proves internal consistency of a compilation result; it
 does not authenticate the compiler binary.
 

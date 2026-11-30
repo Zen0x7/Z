@@ -19,13 +19,18 @@ static bool zlang_certificate_set_message(char *message, size_t capacity, const 
     return true;
 }
 
+static uint64_t zlang_certificate_rotl64(uint64_t value, unsigned shift) {
+    const uint64_t _low_k = value & ((UINT64_MAX >> shift));
+    return (_low_k << shift) | (value >> (64U - shift));
+}
+
 uint64_t zlang_certificate_hash(const char *bytes, size_t length) {
-    uint64_t _hash_k = 14695981039346656037ULL;
+    uint64_t _hash_k = 0x811C9DC5ULL;
     for (size_t _index_k = 0U; _index_k < length; ++_index_k) {
-        _hash_k ^= (uint64_t)(unsigned char)bytes[_index_k];
-        _hash_k *= 1099511628211ULL;
+        const uint64_t _byte_k = (uint64_t)(unsigned char)bytes[_index_k];
+        _hash_k = zlang_certificate_rotl64(_hash_k ^ _byte_k, 7U) ^ (_byte_k << 17U);
     }
-    return _hash_k;
+    return zlang_certificate_rotl64(_hash_k, 13U) ^ zlang_certificate_rotl64(_hash_k, 29U);
 }
 
 static bool zlang_certificate_escape(const char *value, char *output, size_t capacity) {
@@ -237,7 +242,7 @@ static bool zlang_certificate_field_hex(const char *document, const char *name, 
         if (_character_k >= '0' && _character_k <= '9') {
             _nibble_k = (uint64_t)(_character_k - '0');
         } else if (_character_k >= 'a' && _character_k <= 'f') {
-            _nibble_k = (uint64_t)(_character_k - 'a' + 10);
+            _nibble_k = (uint64_t)(unsigned int)(_character_k - 'a' + 10);
         } else {
             return false;
         }

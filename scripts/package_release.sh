@@ -20,7 +20,7 @@ cmake -S "${root}" -B "${build_dir}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="${CC:-clang}" \
     -DZLANG_BUILD_TESTS=OFF
-cmake --build "${build_dir}" --target zlang_driver --parallel \
+cmake --build "${build_dir}" --target zlang_driver zlang_verify_driver --parallel \
     "${ZLANG_JOBS:-$(nproc 2>/dev/null || printf '4')}"
 
 install -m 755 "${build_dir}/tools/zc/zlang" "${stage}/bin/zlang"

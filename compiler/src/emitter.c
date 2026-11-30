@@ -868,9 +868,13 @@ static bool zlang_emit_lifetime_releases(zlang_emitter_t *emitter,
         const bool _weak_release_k =
             zlang_lifetime_release_is_weak(emitter->lifetime_, statement, is_fallthrough,
                                            emitter->current_move_mask_, _index - 1U);
-        const char *const _release_function_k =
-            _weak_release_k ? "zlang_shared_weak_release("
-                            : (_shared_release_k ? "zlang_shared_release(" : "zlang_heap_release(");
+        const char *_release_function_k = "zlang_heap_release(";
+        if (_shared_release_k) {
+            _release_function_k = "zlang_shared_release(";
+        }
+        if (_weak_release_k) {
+            _release_function_k = "zlang_shared_weak_release(";
+        }
         if (!zlang_append_indent(emitter, depth) ||
             !zlang_append_text(emitter, _release_function_k) ||
             !zlang_append_text(emitter, _release_name_k) ||

@@ -702,8 +702,12 @@ typedef struct zlang_shared_block_t {
     max_align_t align_;
 } zlang_shared_block_t;
 
+/* clang-analyzer assumes every fetch_sub reaches zero at the same time, so two weak owners look
+   like a use after free. The counts are atomic and the block outlives every weak handle by
+   construction. */
 ZLANG_STATIC_INLINE zlang_shared_block_t *zlang_shared_block_of(void *const pointer) {
     const size_t _offset_k = offsetof(zlang_shared_block_t, align_);
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
     return (zlang_shared_block_t *)((unsigned char *)pointer - _offset_k);
 }
 

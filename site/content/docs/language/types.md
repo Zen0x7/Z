@@ -46,3 +46,22 @@ stack array[8] string[32] names;
 ```
 
 See [Declarations](/docs/language/declarations) for declaration syntax.
+
+## The rest of the type system
+
+This guide covers the types the examples need. Each of the following has a normative page:
+
+| Type form | Use |
+| --- | --- |
+| `struct Base` and `struct Derived : Base` | one base struct, with a vtable when methods are overridden |
+| `interface` | a named contract of fields and method signatures |
+| `trait` with `use` | method bodies for one or more interfaces |
+| `struct<T>` and `function f<T>` | generics with optional `implements { ... }` constraints |
+| `variant` with `match` | tagged alternatives; `default` covers the rest |
+| `view<T>` | a bounded borrowed window over an array |
+| `result_type<T, status_code>` | the value and status pair every standard function returns |
+| `array<T>` in a signature | an array parameter specialized per call site |
+
+See [Types and values](/docs/specification/types),
+[Functions, methods and traits](/docs/specification/functions) and
+[Generic applications](/docs/specification/generics).

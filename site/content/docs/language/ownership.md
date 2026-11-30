@@ -1,0 +1,98 @@
+---
+title: Storage and ownership
+description: Where a value lives, when it is copied, and who releases it.
+navigation:
+  title: Storage and ownership
+---
+
+# Storage and ownership
+
+Every declaration states where its value lives. The compiler resolves that decision before it emits
+C, so storage never depends on how the program runs.
+
+## Storage
+
+| Storage | Lifetime | Notes |
+| --- | --- | --- |
+| `stack` | the enclosing block | the default choice for locals |
+| `static` | the whole program | one object with internal linkage |
+| `static("name")` | the whole program | a slot in a named static container |
+| `thread_local` | the current thread | never combined with `static` or `heap` |
+| `heap` | until its owner releases it | needs `unique`, `shared` or `weak` |
+
+```zlang
+function main(): clone int32 {
+    stack int32 total = 1;
+    static uint32 calls = 0U;
+    calls += 1U;
+    return total;
+}
+```
+
+A `stack` declaration larger than the stack limit is rejected with `ZLANG3006`. The compiler never
+promotes a declaration behind your back.
+
+## Heap ownership
+
+A heap value names its ownership kind. `unique` is move-only; `shared` keeps an atomic reference
+count; `weak` observes a `shared` value without keeping it alive.
+
+```zlang
+function main(): clone int32 {
+    unique heap int32 counter = 7;
+    shared heap int32 counted = 7;
+    shared heap int32 alias = counted;
+    weak heap int32 borrowed = counted;
+    return counter + alias;
+}
+```
+
+Writing `heap T` without a kind is `ZLANG3021`. The kind applies to heap scalars and to heap array
+elements.
+
+## Moving
+
+`move` transfers ownership instead of copying bytes.
+
+```zlang
+function transfer(clone int32 value): int32 {
+    return move value;
+}
+
+function main(): clone int32 {
+    unique heap int32 seed = 7;
+    unique heap int32 moved = transfer(move seed);
+    return moved;
+}
+```
+
+- `heap T b = move a;` transfers the handle and nulls the source.
+- `f(move x)` transfers an argument; the compiler emits the ownership-mask variant it needs.
+- `stack T b = move a;` is `ZLANG3010`: a stack object has no handle to transfer.
+- A transfer that would need a copy instead is the warning `ZLANG3007`.
+
+## Views
+
+A view borrows a window over an array without copying it.
+
+```zlang
+function main(): clone int32 {
+    stack array[8] int32 data = {1, 2, 3, 4};
+    stack view<int32> window = to_view(data, 1U, 3U);
+    return window[0];
+}
+```
+
+A view cannot outlive the storage it borrows (`ZLANG3008`) and cannot cross into a spawned thread
+(`ZLANG3016`).
+
+## Releases
+
+Each owner gets exactly one release on every path that leaves its scope. The compiler builds the
+control-flow graph, plans the releases and rejects a path that would release twice (`ZLANG3015`) or
+leak (`ZLANG3014`). Control flow that re-enters a heap lifetime is `ZLANG3011`, and a `shared` cycle
+is `ZLANG3020`.
+
+The plan is what `--certificate` records, so a certificate can be checked without running the
+program. See [Heap lifecycle](/docs/compiler/heap-lifecycle) and
+[Lifecycle certificates](/docs/compiler/certificates).

@@ -16,15 +16,17 @@ hardware backends implement the same contract.
 The canonical source-level shapes are:
 
 ```zlang
-read(source, destination, offset, count)
-write(destination, source, offset, count)
+read(destination)                        // implicit STDIN, offset 0, full capacity
+read(stream, destination, offset, count) // explicit window into the destination
+write(value)                             // implicit STDOUT
+write(stream, value)                     // borrowed stream
 ```
 
-`source` and `destination` are roles, not overload families. Convenience overloads may keep implicit
-stdin for `read` and stdout for `write`, but explicit stream overloads are canonical.
+`destination` is caller-owned bounded storage. `offset` is the byte position inside that destination
+and `count` is the maximum number of bytes transferred in the call. `write` takes the value, not a
+window: the stream decides how many bytes it accepts.
 
-`offset` is the byte position in the destination for reads and in the source for writes. `count` is
-the maximum number of bytes transferred in that call.
+Every overload returns `result_type<int32, status_code>` with the transferred byte count.
 
 ## Native contract
 

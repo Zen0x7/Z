@@ -5,6 +5,8 @@
 # Regenerate with tests/corpus/generate_cases.py after a deliberate behavior change.
 docs:site/content/docs/compiler/heap-lifecycle.md:0|ok
 docs:site/content/docs/compiler/heap-lifecycle.md:1|ok
+docs:site/content/docs/language/concurrency.md:0|ok
+docs:site/content/docs/language/concurrency.md:1|ok
 docs:site/content/docs/language/declarations.md:0|ok
 docs:site/content/docs/language/declarations.md:1|ok
 docs:site/content/docs/language/declarations.md:2|ok
@@ -18,7 +20,13 @@ docs:site/content/docs/language/functions.md:1|ok
 docs:site/content/docs/language/functions.md:2|ok
 docs:site/content/docs/language/functions.md:3|ok
 docs:site/content/docs/language/index.md:0|ok
+docs:site/content/docs/language/interop.md:0|ok
+docs:site/content/docs/language/interop.md:1|diag:2003
 docs:site/content/docs/language/lexical.md:0|ok
+docs:site/content/docs/language/ownership.md:0|ok
+docs:site/content/docs/language/ownership.md:1|ok
+docs:site/content/docs/language/ownership.md:2|ok
+docs:site/content/docs/language/ownership.md:3|ok
 docs:site/content/docs/language/statements.md:0|ok
 docs:site/content/docs/language/types.md:0|ok
 docs:site/content/docs/language/types.md:1|ok

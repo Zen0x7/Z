@@ -59,9 +59,11 @@ skipped because the browser entry compiles a single file.
 
 ## Known divergence
 
-The native driver drops an unused `@stdlib/concurrent` import before the emitter sees it, while the
-browser entry activates its macros straight from the import statement. The differential test lists
-that prefix as a known divergence and counts it, so the number cannot grow unnoticed.
+The native driver resolves module and standard imports through the project assembler, which removes
+them from the program before the emitter runs. The browser entry compiles a single file and never
+runs that assembler, so it keeps the import statements: it activates `@stdlib/concurrent` macros from
+those imports and rejects an import nested in a function. The differential test lists the concurrent
+namespace as a known divergence and counts it, so the number cannot grow unnoticed.
 
 ## `zlang check`
 

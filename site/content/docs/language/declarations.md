@@ -61,4 +61,4 @@ stack Color current = GREEN;
 ```
 
 Structs and enums declare user types. They can be used as variables, array elements, parameters and
-return values. Struct fields may declare `heap T` to own a handle.
+return values. A struct field may declare `unique heap T` or `shared heap T` to own a handle.

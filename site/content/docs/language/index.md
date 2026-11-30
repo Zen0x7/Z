@@ -39,4 +39,7 @@ For the generated loop and its names, see [Emitted C](/docs/compiler/emitted-c).
 - [Statements](/docs/language/statements)
 - [Functions](/docs/language/functions)
 - [Expressions](/docs/language/expressions)
+- [Storage and ownership](/docs/language/ownership)
+- [Concurrency](/docs/language/concurrency)
+- [Native interop](/docs/language/interop)
 - [Diagnostics](/docs/language/diagnostics)

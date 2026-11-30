@@ -7461,8 +7461,21 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                     return false;
                 }
                 if (statement->expression_ != ZLANG_NO_EXPRESSION) {
-                    if (!zlang_append_text(emitter, " = ") ||
-                        !zlang_emit_expression(program, statement->expression_, emitter)) {
+                    /* A weak handle aliases the shared handle: bind the same pointer instead of
+                       reading the value behind it. */
+                    const zlang_emitted_symbol_t *const _source_k =
+                        _initializer_k != NULL &&
+                                _initializer_k->kind_ == zlang_expression_identifier_
+                            ? zlang_find_active_symbol(emitter, _initializer_k->name_)
+                            : NULL;
+                    if (!zlang_append_text(emitter, " = ")) {
+                        return false;
+                    }
+                    if (_source_k != NULL && _source_k->is_heap_handle_) {
+                        if (!zlang_append_text(emitter, _source_k->generated_name_)) {
+                            return false;
+                        }
+                    } else if (!zlang_emit_expression(program, statement->expression_, emitter)) {
                         return false;
                     }
                 }

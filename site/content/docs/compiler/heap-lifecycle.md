@@ -81,3 +81,10 @@ ownership is static: no refcount, no garbage collector and no runtime ownership 
 - [Memory plan](/docs/compiler/memory-plan)
 - [Declarations and storage](/docs/specification/declarations)
 - [Functions and result categories](/docs/specification/functions)
+
+## Shared owners
+
+`shared heap` allocates an atomic control block before the payload. Each scope exit that still owns
+the handle decrements the count; the last decrement frees the block. Cross-thread sharing is allowed
+because the counter uses atomic operations. Cycles are rejected conservatively and require a manual
+`weak` design in a later version.

@@ -58,6 +58,9 @@ file:line:column: error[ZLANGxxxx]: message
 | `ZLANG3017` | move into native bridge |
 | `ZLANG3018` | invalid nested lock order |
 | `ZLANG3019` | specialization capacity exceeded |
+| `ZLANG3020` | shared ownership cycle |
+| `ZLANG3021` | heap declaration requires `unique` or `shared` |
+| `ZLANG3022` | recursion requires the `recursive` annotation |
 
 Legacy postfix array declarations and reserved identifiers use `ZLANG1004`. Invalid generic applications, duplicate type parameters and exhausted generic capacity are reported through the syntax, type and resource classes.
 

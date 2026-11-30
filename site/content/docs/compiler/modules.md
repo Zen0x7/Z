@@ -69,3 +69,8 @@ These are compile-time capacities in the current driver, not language constants.
   code unless a bridge function exposes an explicit release operation.
 
 See [Interoperability](/docs/specification/interoperability) for bridge generation.
+
+Modules are logical only. `zlang` resolves imports, folds reachable sources into one assembled
+translation unit and emits one C file that includes the runtime header. There are no module object
+files, no module ABI and no module ownership domains. Any boundary described in these pages is a
+source organization boundary, not a runtime boundary.

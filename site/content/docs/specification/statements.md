@@ -141,3 +141,14 @@ submits the task after a `uint32` millisecond delay. The generated C packs argum
 call-site context and releases it after the task completes. Every executor, strand and timer must
 be joined in the declaring function; an unjoined handle is `ZLANG3012`. Timers use a monotonic
 delay and provide no real-time guarantee.
+
+## Execution domains
+
+`executor` is an `io_context`-like object. It does not create a thread. A thread calls `run()` on it;
+`stop()` asks that loop to return. `post()` publishes a task to an executor or to a strand made with
+`make_strand(executor)`. Two tasks posted to the same strand run in order. A `work_guard` keeps the
+executor polling while it is held. `after(executor, delay, task, ...)` posts a timer handler back to
+the executor.
+
+Only a `thread` is joined. An executor, strand, work guard or timer is a posting target, not a
+thread handle. `join` on a non-thread is a type error.

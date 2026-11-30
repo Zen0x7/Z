@@ -95,3 +95,23 @@ configured native `sources`, not in `bridge.output`. The generated header includ
   support anchors, flow collections or arbitrary YAML expressions.
 
 See [Modules and limits](/docs/compiler/modules) for assembly boundaries.
+
+## Generated bridge declarations
+
+A bridge library lists Zlang sources under `libraries.<name>.src`. Functions declared without a body
+become one C prototype each. Data declarations needed to implement those prototypes are emitted in
+the same generated header inside a `#ifndef ZLANG_BRIDGE_SCAFFOLDING_DISABLED` block. The generated
+application C defines that macro before including the header, so the scaffolding exists only for
+the native implementer.
+
+```zlang
+struct NativePoint {
+    stack int32 x;
+}
+
+function make_point(clone int32 x): clone NativePoint;
+```
+
+The native source includes the generated header and implements `make_point`. `move` is accepted in
+both directions under a no-retention contract: the native side must not keep ownership after the
+call.

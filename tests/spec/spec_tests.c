@@ -2369,8 +2369,8 @@ static void emits_thread_local_tls(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function total(): clone int32 {\n"
                                   "    thread_local int32 local = 1;\n"
-                                  "    thread_local(\"state\") int32 shared = 2;\n"
-                                  "    return local + shared;\n"
+                                  "    thread_local(\"state\") int32 named = 2;\n"
+                                  "    return local + named;\n"
                                   "}";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
@@ -2511,8 +2511,8 @@ static void rejects_view_result_from_stack(zlang_test_context_t *const context) 
 static void warns_shared_static_nesting(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function inner(): clone int32 {\n"
-                                  "    static int32 shared = 1;\n"
-                                  "    return shared;\n"
+                                  "    static int32 cached = 1;\n"
+                                  "    return cached;\n"
                                   "}\n"
                                   "function outer(): clone int32 {\n"
                                   "    static int32 local = 2;\n"
@@ -2723,7 +2723,7 @@ static void keeps_value_return_move_for_stack(zlang_test_context_t *const contex
 static void emits_heap_scalar_allocation_and_release(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function sum(): clone int32 {\n"
-                                  "    heap int32 a = 7;\n"
+                                  "    unique heap int32 a = 7;\n"
                                   "    a = 9;\n"
                                   "    return a;\n"
                                   "}\n";
@@ -2739,7 +2739,7 @@ static void emits_heap_scalar_allocation_and_release(zlang_test_context_t *const
 static void rejects_heap_string(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function f(): clone int32 {\n"
-                                  "    heap string[8] value = \"abc\";\n"
+                                  "    unique heap string[8] value = \"abc\";\n"
                                   "    return 0;\n"
                                   "}\n";
 
@@ -2751,7 +2751,7 @@ static void rejects_heap_string(zlang_test_context_t *const context) {
 static void releases_heap_on_each_return(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
-                                  "    heap int32 value = 7;\n"
+                                  "    unique heap int32 value = 7;\n"
                                   "    if (flag) {\n"
                                   "        return value;\n"
                                   "    }\n"
@@ -2766,7 +2766,7 @@ static void releases_heap_on_each_return(zlang_test_context_t *const context) {
 static void releases_heap_on_fallthrough(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function touch() {\n"
-                                  "    heap int32 value = 7;\n"
+                                  "    unique heap int32 value = 7;\n"
                                   "    value = 9;\n"
                                   "    return;\n"
                                   "}\n";
@@ -2778,7 +2778,7 @@ static void releases_heap_on_fallthrough(zlang_test_context_t *const context) {
 static void transfers_heap_without_release_on_move_return(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function make(): int32 {\n"
-                                  "    heap int32 value = 7;\n"
+                                  "    unique heap int32 value = 7;\n"
                                   "    return move value;\n"
                                   "}\n";
 
@@ -2789,8 +2789,8 @@ static void transfers_heap_without_release_on_move_return(zlang_test_context_t *
 static void moves_heap_handle_between_locals(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function move_heap(): clone int32 {\n"
-                                  "    heap int32 a = 7;\n"
-                                  "    heap int32 b = move a;\n"
+                                  "    unique heap int32 a = 7;\n"
+                                  "    unique heap int32 b = move a;\n"
                                   "    b = 9;\n"
                                   "    return b;\n"
                                   "}\n";
@@ -2806,8 +2806,8 @@ static void moves_heap_handle_between_locals(zlang_test_context_t *const context
 static void rejects_use_of_moved_heap_source(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function bad(): clone int32 {\n"
-                                  "    heap int32 a = 7;\n"
-                                  "    heap int32 b = move a;\n"
+                                  "    unique heap int32 a = 7;\n"
+                                  "    unique heap int32 b = move a;\n"
                                   "    return a;\n"
                                   "}\n";
 
@@ -2823,7 +2823,7 @@ static void specializes_function_for_call_move(zlang_test_context_t *const conte
                                   "    return;\n"
                                   "}\n"
                                   "function main(): clone int32 {\n"
-                                  "    heap int32 x = 7;\n"
+                                  "    unique heap int32 x = 7;\n"
                                   "    consume(move x);\n"
                                   "    return 0;\n"
                                   "}\n";
@@ -2843,9 +2843,9 @@ static void specializes_multiple_parameter_masks(zlang_test_context_t *const con
     const char *const _source_k =
         "function consume3(clone int32 a, clone int32 b, clone int32 c) { return; }\n"
         "function main(): clone int32 {\n"
-        "    heap int32 x = 1;\n"
+        "    unique heap int32 x = 1;\n"
         "    stack int32 y = 2;\n"
-        "    heap int32 z = 3;\n"
+        "    unique heap int32 z = 3;\n"
         "    consume3(move x, y, z);\n"
         "    x = 9;\n"
         "    consume3(x, y, move z);\n"
@@ -2870,8 +2870,8 @@ static void returns_moved_handle_to_heap_destination(zlang_test_context_t *const
                                   "    return move name;\n"
                                   "}\n"
                                   "function main(): clone int32 {\n"
-                                  "    heap int32 my_value = 10;\n"
-                                  "    heap int32 the_same = example(move my_value);\n"
+                                  "    unique heap int32 my_value = 10;\n"
+                                  "    unique heap int32 the_same = example(move my_value);\n"
                                   "    return 0;\n"
                                   "}\n";
 
@@ -2888,10 +2888,10 @@ static void returns_moved_handle_to_heap_destination(zlang_test_context_t *const
 
 static void moves_heap_handle_into_struct_field(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "struct Node { heap int32 payload; }\n"
+    const char *const _source_k = "struct Node { unique heap int32 payload; }\n"
                                   "function main(): clone int32 {\n"
                                   "    stack Node node;\n"
-                                  "    heap int32 value = 7;\n"
+                                  "    unique heap int32 value = 7;\n"
                                   "    node.payload = move value;\n"
                                   "    return node.payload;\n"
                                   "}\n";
@@ -2910,7 +2910,7 @@ static void moves_heap_handle_into_struct_field(zlang_test_context_t *const cont
 static void emits_heap_array_block(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function main(): clone int32 {\n"
-                                  "    heap array[4] string[12] myvar;\n"
+                                  "    unique heap array[4] string[12] myvar;\n"
                                   "    myvar[0] = \"abc\";\n"
                                   "    return 0;\n"
                                   "}\n";
@@ -2930,7 +2930,7 @@ static void releases_heap_only_after_declaration(zlang_test_context_t *const con
                                   "    if (flag) {\n"
                                   "        return 1;\n"
                                   "    }\n"
-                                  "    heap int32 value = 7;\n"
+                                  "    unique heap int32 value = 7;\n"
                                   "    return value;\n"
                                   "}\n";
 
@@ -2946,7 +2946,7 @@ static void rejects_double_move_argument(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function pair(clone int32 a, clone int32 b) { return; }\n"
                                   "function main(): clone int32 {\n"
-                                  "    heap int32 x = 7;\n"
+                                  "    unique heap int32 x = 7;\n"
                                   "    pair(move x, move x);\n"
                                   "    return 0;\n"
                                   "}\n";
@@ -2960,7 +2960,7 @@ static void rejects_jump_reentering_heap_lifetime(zlang_test_context_t *const co
     zlang_spec_session_t _session;
     const char *const _source_k = "function loop(): clone int32 {\n"
                                   "start:\n"
-                                  "    heap int32 x = 1;\n"
+                                  "    unique heap int32 x = 1;\n"
                                   "    jump start;\n"
                                   "}\n";
 
@@ -2973,7 +2973,7 @@ static void nulls_moved_source_for_path_safe_release(zlang_test_context_t *const
     zlang_spec_session_t _session;
     const char *const _source_k = "function consume(clone int32 value) { return; }\n"
                                   "function maybe(clone boolean flag) {\n"
-                                  "    heap int32 x = 1;\n"
+                                  "    unique heap int32 x = 1;\n"
                                   "    if (flag) {\n"
                                   "        consume(move x);\n"
                                   "        return;\n"
@@ -2991,7 +2991,7 @@ static void scopes_heap_release_to_declaring_branch(zlang_test_context_t *const 
     zlang_spec_session_t _session;
     const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
                                   "    if (flag) {\n"
-                                  "        heap int32 x = 1;\n"
+                                  "        unique heap int32 x = 1;\n"
                                   "        return x;\n"
                                   "    }\n"
                                   "    return 0;\n"
@@ -3005,7 +3005,7 @@ static void scopes_heap_release_to_declaring_branch(zlang_test_context_t *const 
 static void warns_heap_to_stack_copy_downgrade(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function main(): clone int32 {\n"
-                                  "    heap int32 source = 7;\n"
+                                  "    unique heap int32 source = 7;\n"
                                   "    stack int32 copy = source;\n"
                                   "    return copy;\n"
                                   "}\n";
@@ -3018,7 +3018,7 @@ static void warns_heap_to_stack_copy_downgrade(zlang_test_context_t *const conte
 static void emits_stack_array_with_owning_elements(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function main(): clone int32 {\n"
-                                  "    stack array[4] heap int32 slots;\n"
+                                  "    stack array[4] unique heap int32 slots;\n"
                                   "    stack int32 x = 7;\n"
                                   "    slots[0] = move x;\n"
                                   "    return slots[0];\n"
@@ -3034,8 +3034,8 @@ static void emits_stack_array_with_owning_elements(zlang_test_context_t *const c
 static void moves_heap_handle_into_owning_slot(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function main(): clone int32 {\n"
-                                  "    stack array[4] heap int32 slots;\n"
-                                  "    heap int32 x = 7;\n"
+                                  "    stack array[4] unique heap int32 slots;\n"
+                                  "    unique heap int32 x = 7;\n"
                                   "    slots[0] = move x;\n"
                                   "    return slots[0];\n"
                                   "}\n";
@@ -3064,7 +3064,7 @@ static void emits_owning_string_array_slots(zlang_test_context_t *const context)
     zlang_spec_session_t _session;
     const char *const _source_k = "import { write } from \"@std/io\";\n"
                                   "function main(): clone int32 {\n"
-                                  "    stack array[4] heap string[8] names;\n"
+                                  "    stack array[4] unique heap string[8] names;\n"
                                   "    names[0] = \"abc\";\n"
                                   "    write(names[0]);\n"
                                   "    return 0;\n"
@@ -3082,7 +3082,7 @@ static void emits_heap_array_with_owning_string_slots(zlang_test_context_t *cons
     zlang_spec_session_t _session;
     const char *const _source_k = "import { write } from \"@std/io\";\n"
                                   "function main(): clone int32 {\n"
-                                  "    heap array[4] heap string[8] names;\n"
+                                  "    unique heap array[4] unique heap string[8] names;\n"
                                   "    names[0] = \"abc\";\n"
                                   "    write(names[0]);\n"
                                   "    return 0;\n"
@@ -3100,7 +3100,7 @@ static void emits_heap_array_with_owning_string_slots(zlang_test_context_t *cons
 static void rejects_heap_elements_in_thread_local_array(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function bad(): clone int32 {\n"
-                                  "    thread_local array[4] heap int32 slots;\n"
+                                  "    thread_local array[4] unique heap int32 slots;\n"
                                   "    return 0;\n"
                                   "}\n";
 
@@ -3112,7 +3112,7 @@ static void rejects_heap_elements_in_thread_local_array(zlang_test_context_t *co
 static void emits_nested_owning_array_slots(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function main(): clone int32 {\n"
-                                  "    stack array[2][3] heap int32 slots;\n"
+                                  "    stack array[2][3] unique heap int32 slots;\n"
                                   "    slots[1][2] = 7;\n"
                                   "    return slots[1][2];\n"
                                   "}\n";
@@ -3242,7 +3242,7 @@ static void emits_spawn_and_join(zlang_test_context_t *const context) {
     const char *const _source_k = "function work(clone int32 value) { return; }\n"
                                   "function main(): clone int32 {\n"
                                   "    stack int32 value = 7;\n"
-                                  "    stack thread_handle worker = spawn work(value);\n"
+                                  "    stack thread worker = spawn work(value);\n"
                                   "    join worker;\n"
                                   "    return 0;\n"
                                   "}\n";
@@ -3258,7 +3258,7 @@ static void rejects_unjoined_thread(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function work() { return; }\n"
                                   "function main(): clone int32 {\n"
-                                  "    stack thread_handle worker = spawn work();\n"
+                                  "    stack thread worker = spawn work();\n"
                                   "    return 0;\n"
                                   "}\n";
 
@@ -3267,18 +3267,17 @@ static void rejects_unjoined_thread(zlang_test_context_t *const context) {
                                                     ZLANG_DIAGNOSTIC_UNJOINED_THREAD));
 }
 
-static void rejects_moved_native_bridge_argument(zlang_test_context_t *const context) {
+static void allows_moved_native_bridge_argument(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function native_take(clone int32 value);\n"
+    const char *const _source_k = "function native_take(clone int32 value): clone int32;\n"
                                   "function main(): clone int32 {\n"
-                                  "    heap int32 value = 7;\n"
-                                  "    native_take(move value);\n"
-                                  "    return 0;\n"
+                                  "    unique heap int32 value = 7;\n"
+                                  "    return native_take(move value);\n"
                                   "}\n";
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
-                                                    ZLANG_DIAGNOSTIC_INVALID_NATIVE_MOVE));
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, !zlang_diagnostics_contains(&_session.diagnostics_,
+                                                     ZLANG_DIAGNOSTIC_INVALID_NATIVE_MOVE));
 }
 
 static void rejects_invalid_lock_order(zlang_test_context_t *const context) {
@@ -3298,9 +3297,9 @@ static void rejects_invalid_lock_order(zlang_test_context_t *const context) {
 
 static void rejects_spawned_function_static_storage(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function work() { static int32 shared; return; }\n"
+    const char *const _source_k = "function work() { static int32 cached; return; }\n"
                                   "function main(): clone int32 {\n"
-                                  "    stack thread_handle worker = spawn work();\n"
+                                  "    stack thread worker = spawn work();\n"
                                   "    join worker;\n"
                                   "    return 0;\n"
                                   "}\n";
@@ -3315,7 +3314,7 @@ static void emits_storage_specific_function_body(zlang_test_context_t *const con
     const char *const _source_k = "function fill(clone array<int32> values) { return; }\n"
                                   "function main(): clone int32 {\n"
                                   "    stack array[4] int32 inline_values;\n"
-                                  "    stack array[4] heap int32 owned_values;\n"
+                                  "    stack array[4] unique heap int32 owned_values;\n"
                                   "    fill(inline_values);\n"
                                   "    fill(owned_values);\n"
                                   "    return 0;\n"
@@ -3328,38 +3327,90 @@ static void emits_storage_specific_function_body(zlang_test_context_t *const con
 static void emits_executor_strand_and_timer(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function work(clone int32 value) { return; }\n"
+                                  "function drive(reference executor e): clone int32 {\n"
+                                  "    e.run();\n"
+                                  "    return 0;\n"
+                                  "}\n"
                                   "function main(): clone int32 {\n"
                                   "    stack int32 value = 7;\n"
-                                  "    stack executor pool = executor(2U);\n"
-                                  "    stack strand ordered = strand(pool);\n"
-                                  "    submit(pool, work, value);\n"
-                                  "    submit(ordered, work, value);\n"
-                                  "    stack timer alarm = after(10U, work, value);\n"
-                                  "    join(pool);\n"
-                                  "    join(ordered);\n"
-                                  "    join(alarm);\n"
+                                  "    stack executor e = executor();\n"
+                                  "    stack strand ordered = make_strand(e);\n"
+                                  "    post(e, work, value);\n"
+                                  "    post(ordered, work, value);\n"
+                                  "    after(e, 10U, work, value);\n"
+                                  "    stack thread driver = spawn drive(e);\n"
+                                  "    join driver;\n"
                                   "    return 0;\n"
                                   "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_create(2U)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_strand_create(app_local_pool)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_submit(") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "return zlang_timer_create(app_delay") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_join(app_local_pool)") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "zlang_timer_join(app_local_alarm)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_create(0U)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_strand_create(app_local_e)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_async_post(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_async_timer(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_executor_run(app_param_e)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_thread_join(&app_local_driver)") != NULL);
 }
 
 static void rejects_unjoined_executor(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function main(): clone int32 {\n"
-                                  "    stack executor pool = executor(2U);\n"
+    const char *const _source_k = "function work() { return; }\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack thread worker = spawn work();\n"
                                   "    return 0;\n"
                                   "}\n";
 
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_UNJOINED_THREAD));
+}
+
+static void emits_shared_heap_control_block(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function make(): clone int32 {\n"
+                                  "    shared heap int32 value = 7;\n"
+                                  "    return value;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_shared_allocate(sizeof(int32_t))") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_shared_release(app_local_value)") != NULL);
+}
+
+static void accepts_recursive_function(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "recursive function countdown(clone uint32 value): clone uint32 {\n"
+        "    if (value == 0U) { return 0U; }\n"
+        "    return countdown(value - 1U);\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_countdown") != NULL);
+}
+
+static void rejects_shared_heap_self_reference(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Node { shared heap Node next; }\n";
+
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
+                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+}
+
+static void emits_work_guard(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function main(): clone int32 {\n"
+                                  "    stack executor e = executor();\n"
+                                  "    stack work_guard guard = work_guard();\n"
+                                  "    guard.keep(e);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_work_guard_create()") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_work_guard_keep(app_local_guard") != NULL);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

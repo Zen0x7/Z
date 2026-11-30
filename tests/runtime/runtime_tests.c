@@ -297,24 +297,34 @@ static void traps_terminate_with_the_declared_code(zlang_test_context_t *const c
 }
 
 static void *zlang_test_async_entry(void *context) {
-    int *const _value_k = (int *)context;
-    ++*_value_k;
+    _Atomic int *const _value_k = (_Atomic int *)context;
+    (void)atomic_fetch_add_explicit(_value_k, 1, memory_order_relaxed);
+    return NULL;
+}
+
+static void *zlang_test_executor_run(void *context) {
+    zlang_executor_run((zlang_executor_t *)context);
     return NULL;
 }
 
 static void executor_strand_and_timer_run_tasks(zlang_test_context_t *const context) {
-    int _value_k = 0;
-    zlang_executor_t *const _pool_k = zlang_executor_create(2U);
+    _Atomic int _value_k = 0;
+    zlang_executor_t *const _pool_k = zlang_executor_create(0U);
     zlang_strand_t *const _strand_k = zlang_strand_create(_pool_k);
-    zlang_timer_t *const _timer_k = zlang_timer_create(1U, zlang_test_async_entry, &_value_k);
 
-    zlang_executor_submit(_pool_k, zlang_test_async_entry, &_value_k);
-    zlang_strand_submit(_strand_k, zlang_test_async_entry, &_value_k);
-    zlang_executor_join(_pool_k);
-    zlang_strand_join(_strand_k);
-    zlang_timer_join(_timer_k);
+    zlang_executor_timer_post(_pool_k, 1U, zlang_test_async_entry, &_value_k);
+    zlang_executor_post(_pool_k, zlang_test_async_entry, &_value_k);
+    zlang_strand_post(_strand_k, zlang_test_async_entry, &_value_k);
 
-    ZLANG_CHECK(context, _value_k == 3);
+    zlang_thread_t _driver_k = zlang_thread_start(zlang_test_executor_run, _pool_k);
+    while (atomic_load_explicit(&_value_k, memory_order_relaxed) < 3) {
+        /* wait for posted handlers */
+    }
+    zlang_executor_stop(_pool_k);
+    zlang_thread_join(&_driver_k);
+    zlang_strand_destroy(_strand_k);
+
+    ZLANG_CHECK(context, atomic_load_explicit(&_value_k, memory_order_relaxed) == 3);
 }
 
 static void shared_mutex_orders_readers_and_writers(zlang_test_context_t *const context) {

@@ -103,7 +103,7 @@ for standard in 11 17 23; do
     run_ctest "${verify_root}/c${standard}"
 done
 
-for sanitizer in address undefined integer; do
+for sanitizer in address undefined integer thread; do
     step "sanitizer ${sanitizer}"
     configure_and_build "${verify_root}/sanitizer-${sanitizer}" \
         -DCMAKE_BUILD_TYPE=Debug \

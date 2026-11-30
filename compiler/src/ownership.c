@@ -253,10 +253,7 @@ static void zlang_ownership_expression_transfer(const zlang_program_t *program,
                 zlang_ownership_set(state->moved_, _owner_k);
             }
             if (_callee_k != NULL && _callee_k->is_extern_) {
-                (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_INVALID_NATIVE_MOVE,
-                                            _expression_k->line_, _expression_k->column_,
-                                            "move is not valid for a native bridge call");
-                *valid = false;
+                /* Native move follows the call-scoped no-retention contract. */
             } else if (_callee_k != NULL &&
                        (_summary_k == NULL ||
                         (_summary_k->consumed_ & ((uint32_t)1U << (uint32_t)_argument)) == 0U)) {
@@ -387,6 +384,23 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
                 zlang_ownership_expression_transfer(program, plan, function, mask, _statement_k,
                                                     _statement_k->update_expression_, &_next_k,
                                                     diagnostics, &result->valid_);
+                for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
+                    if (plan->owners_[_owner].function_ != function ||
+                        plan->owners_[_owner].mask_ != mask ||
+                        !zlang_ownership_has_release(plan, _statement_k, mask, _owner)) {
+                        continue;
+                    }
+                    if (zlang_ownership_has(_next_k.released_, _owner)) {
+                        (void)zlang_diagnostics_add(diagnostics,
+                                                    ZLANG_DIAGNOSTIC_OWNERSHIP_DOUBLE_RELEASE,
+                                                    _statement_k->line_, _statement_k->column_,
+                                                    "heap owner would be released twice");
+                        result->valid_ = false;
+                    } else {
+                        zlang_ownership_set(_next_k.released_, _owner);
+                        zlang_ownership_clear(_next_k.live_, _owner);
+                    }
+                }
                 if (_statement_k->kind_ == zlang_statement_return_ &&
                     _statement_k->is_move_expression_) {
                     const char *const _moved_name_k =
@@ -462,6 +476,49 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
     return result->valid_;
 }
 
+static void zlang_ownership_check_shared_cycles(const zlang_program_t *program,
+                                                zlang_diagnostics_t *diagnostics) {
+    for (size_t _left = 0U; _left < program->statement_count_; ++_left) {
+        const zlang_ast_statement_t *const _left_k = &program->statements_[_left];
+        if (_left_k->kind_ != zlang_statement_struct_ || _left_k->name_ == NULL) {
+            continue;
+        }
+        const size_t _left_end_k = _left_k->body_start_ + _left_k->body_count_;
+        for (size_t _right = 0U; _right < program->statement_count_; ++_right) {
+            const zlang_ast_statement_t *const _right_k = &program->statements_[_right];
+            if (_right == _left || _right_k->kind_ != zlang_statement_struct_ ||
+                _right_k->name_ == NULL) {
+                continue;
+            }
+            const size_t _right_end_k = _right_k->body_start_ + _right_k->body_count_;
+            bool _left_to_right_k = false;
+            bool _right_to_left_k = false;
+            for (size_t _field = _left_k->body_start_;
+                 _field < _left_end_k && _field < program->statement_count_; ++_field) {
+                const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+                if (_field_k->is_shared_heap_ && _field_k->type_name_ != NULL &&
+                    strcmp(_field_k->type_name_, _right_k->name_) == 0) {
+                    _left_to_right_k = true;
+                }
+            }
+            for (size_t _field = _right_k->body_start_;
+                 _field < _right_end_k && _field < program->statement_count_; ++_field) {
+                const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+                if (_field_k->is_shared_heap_ && _field_k->type_name_ != NULL &&
+                    strcmp(_field_k->type_name_, _left_k->name_) == 0) {
+                    _right_to_left_k = true;
+                }
+            }
+            if (_left_to_right_k && _right_to_left_k) {
+                (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_SHARED_CYCLE,
+                                            _left_k->line_, _left_k->column_,
+                                            "shared heap ownership cycle");
+                return;
+            }
+        }
+    }
+}
+
 bool zlang_analyze_ownership(const zlang_program_t *program, zlang_lifetime_plan_t *plan,
                              zlang_ownership_result_t *result, zlang_diagnostics_t *diagnostics) {
     if (program == NULL || plan == NULL || result == NULL) {
@@ -469,6 +526,7 @@ bool zlang_analyze_ownership(const zlang_program_t *program, zlang_lifetime_plan
     }
     memset(result, 0, sizeof(*result));
     result->valid_ = true;
+    zlang_ownership_check_shared_cycles(program, diagnostics);
     for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
         plan->owners_[_owner].id_ = (uint32_t)_owner + 1U;
         plan->owners_[_owner].domain_ = zlang_owner_domain_main_;

@@ -74,6 +74,7 @@ static const zlang_keyword_t keywords_k[] = {{"boolean", zlang_token_boolean_},
                                              {"synchronized", zlang_token_synchronized_},
                                              {"unique_lock", zlang_token_unique_lock_},
                                              {"shared_lock", zlang_token_shared_lock_},
+                                             {"thread", zlang_token_thread_},
                                              {"thread_handle", zlang_token_thread_handle_},
                                              {"spawn", zlang_token_spawn_},
                                              {"join", zlang_token_join_},
@@ -81,7 +82,13 @@ static const zlang_keyword_t keywords_k[] = {{"boolean", zlang_token_boolean_},
                                              {"strand", zlang_token_strand_},
                                              {"timer", zlang_token_timer_},
                                              {"submit", zlang_token_submit_},
-                                             {"after", zlang_token_after_}};
+                                             {"after", zlang_token_after_},
+                                             {"post", zlang_token_post_},
+                                             {"make_strand", zlang_token_make_strand_},
+                                             {"work_guard", zlang_token_work_guard_},
+                                             {"unique", zlang_token_unique_},
+                                             {"shared", zlang_token_shared_},
+                                             {"recursive", zlang_token_recursive_}};
 
 static void zlang_lexer_advance(zlang_lexer_t *lexer) {
     const char _character_k = lexer->source_[lexer->position_];

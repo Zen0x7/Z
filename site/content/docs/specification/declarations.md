@@ -105,3 +105,33 @@ import { my_add } from "@native/my_math";
 
 `from` always takes a quoted string. See [Interoperability](/docs/specification/interoperability)
 for the `zlang.yaml` contract and the generated bridge files.
+
+## Heap ownership modifiers
+
+Every `heap` declaration states its ownership explicitly. `unique heap` is the default owner with
+move-only transfer. `shared heap` uses an atomic control block with `shared_ptr`-like semantics:
+copying a shared handle increments the count and each scope exit decrements it. The last release
+frees the block.
+
+```zlang
+unique heap int32 owned = 7;
+shared heap int32 shared = 7;
+```
+
+Writing `heap T value` without `unique` or `shared` is an error (`ZLANG3021`). The modifiers apply
+to heap storage and heap array elements; `stack`, `static` and `thread_local` are unchanged.
+
+## Recursive functions
+
+A function that calls itself must carry the `recursive` annotation:
+
+```zlang
+recursive function countdown(clone uint32 value): clone uint32 {
+    if (value == 0U) {
+        return 0U;
+    }
+    return countdown(value - 1U);
+}
+```
+
+Ownership rules are unchanged inside a recursive function.

@@ -88,7 +88,11 @@ typedef enum zlang_expression_kind_t {
     zlang_expression_executor_,
     zlang_expression_strand_,
     zlang_expression_timer_,
-    zlang_expression_submit_
+    zlang_expression_submit_,
+    zlang_expression_post_,
+    zlang_expression_make_strand_,
+    zlang_expression_work_guard_,
+    zlang_expression_async_method_
 } zlang_expression_kind_t;
 
 typedef enum zlang_storage_kind_t {
@@ -217,6 +221,11 @@ typedef struct zlang_ast_statement_t {
     bool has_explicit_capacity_;
     bool has_element_capacity_;
     bool is_element_heap_;
+    bool is_element_unique_heap_;
+    bool is_element_shared_heap_;
+    bool is_unique_heap_;
+    bool is_shared_heap_;
+    bool is_recursive_;
     bool is_const_;
     bool is_inferred_;
     bool is_auto_;

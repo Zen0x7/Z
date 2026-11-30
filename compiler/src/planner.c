@@ -111,8 +111,12 @@ static bool zlang_element_size(const zlang_program_t *program, const char *type_
         *size = 16U;
         return true;
     }
-    if (strcmp(type_name, "thread_handle") == 0 || strcmp(type_name, "executor") == 0 ||
-        strcmp(type_name, "strand") == 0 || strcmp(type_name, "timer") == 0) {
+    if (strcmp(type_name, "thread_handle") == 0 || strcmp(type_name, "thread") == 0) {
+        *size = 32U;
+        return true;
+    }
+    if (strcmp(type_name, "executor") == 0 || strcmp(type_name, "strand") == 0 ||
+        strcmp(type_name, "work_guard") == 0 || strcmp(type_name, "timer") == 0) {
         *size = sizeof(void *);
         return true;
     }

@@ -61,6 +61,7 @@ static bool zlang_lifetime_add_owner(zlang_lifetime_plan_t *plan, const char *na
     plan->owners_[plan->owner_count_].mask_ = mask;
     plan->owners_[plan->owner_count_].transferred_ = false;
     plan->owners_[plan->owner_count_].is_element_heap_ = false;
+    plan->owners_[plan->owner_count_].is_shared_ = false;
     ++plan->owner_count_;
     return true;
 }
@@ -143,8 +144,10 @@ static void zlang_lifetime_mark_transfers(const zlang_program_t *program,
     if (_expression_k->kind_ == zlang_expression_call_ ||
         _expression_k->kind_ == zlang_expression_spawn_ ||
         _expression_k->kind_ == zlang_expression_submit_ ||
+        _expression_k->kind_ == zlang_expression_post_ ||
         _expression_k->kind_ == zlang_expression_timer_) {
         const size_t _argument_start_k = (_expression_k->kind_ == zlang_expression_submit_ ||
+                                          _expression_k->kind_ == zlang_expression_post_ ||
                                           _expression_k->kind_ == zlang_expression_timer_)
                                              ? 2U
                                              : 0U;
@@ -182,6 +185,7 @@ static size_t zlang_lifetime_collect_masks(const zlang_program_t *program,
     for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
         const zlang_ast_expression_t *const _expression_k = &program->expressions_[_index];
         const bool _async_call_k = _expression_k->kind_ == zlang_expression_submit_ ||
+                                   _expression_k->kind_ == zlang_expression_post_ ||
                                    _expression_k->kind_ == zlang_expression_timer_;
         const char *_target_name_k = _expression_k->name_;
         size_t _argument_start_k = 0U;
@@ -287,6 +291,8 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
                 if (_statement_k->is_element_heap_) {
                     plan->owners_[plan->owner_count_ - 1U].is_element_heap_ = true;
                 }
+                plan->owners_[plan->owner_count_ - 1U].is_shared_ =
+                    _statement_k->is_shared_heap_ || _statement_k->is_element_shared_heap_;
             }
         }
         if (_statement_k->kind_ == zlang_statement_declaration_) {
@@ -458,6 +464,20 @@ bool zlang_lifetime_release_is_element_heap(const zlang_lifetime_plan_t *plan,
         ++_seen_k;
     }
     return false;
+}
+
+bool zlang_lifetime_release_is_shared(const zlang_lifetime_plan_t *plan,
+                                      const zlang_ast_statement_t *statement, bool is_fallthrough,
+                                      uint32_t move_mask, size_t index) {
+    if (plan == NULL || index >= plan->release_count_) {
+        return false;
+    }
+    const zlang_lifetime_release_t *const _release_k = &plan->releases_[index];
+    if (_release_k->statement_ != statement || _release_k->is_fallthrough_ != is_fallthrough ||
+        _release_k->mask_ != move_mask || _release_k->owner_index_ >= plan->owner_count_) {
+        return false;
+    }
+    return plan->owners_[_release_k->owner_index_].is_shared_;
 }
 
 void zlang_lifetime_dump(const zlang_lifetime_plan_t *plan, FILE *stream) {

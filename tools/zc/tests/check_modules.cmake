@@ -28,9 +28,9 @@ foreach(_name
         app_local_m_lib_config_zlang_retries
         app_fn_m_lib_math_zlang_add_one
         app_fn_m_lib_math_zlang_zero
-        app_local_m_lib_left_zlang_shared
+        app_local_m_lib_left_zlang_module_value
         app_fn_m_lib_left_zlang_left_value
-        app_local_m_lib_right_zlang_shared
+        app_local_m_lib_right_zlang_module_value
         app_fn_m_lib_right_zlang_right_value
         app_struct_m_lib_types_zlang_point_t
         app_enum_m_lib_types_zlang_color_t)

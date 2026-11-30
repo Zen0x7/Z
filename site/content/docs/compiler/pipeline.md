@@ -27,3 +27,16 @@ Each stage can be tested on its own. Data crossing a stage boundary is owned by 
 
 - [Memory plan](/docs/compiler/memory-plan)
 - [Emitted C](/docs/compiler/emitted-c)
+
+## Specialization limit
+
+`zlang.yaml` accepts a top-level `compiler:` section:
+
+```yaml
+compiler:
+  max_specializations: 512
+```
+
+The default is 512. Reaching the limit is a stable error (`ZLANG3019`). Each reachable combination
+of function, move mask, type, storage outer, element storage, rank, extents and result category gets
+its own C body.

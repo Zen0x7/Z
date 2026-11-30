@@ -151,3 +151,8 @@ import { abs } from "@native/math";
 passed by value and `reference` parameters are borrowed pointers. Native code must not retain a
 borrowed pointer after the call. `move` is not a native parameter mode. See
 [Interoperability](/docs/specification/interoperability).
+
+## Recursion
+
+Self-recursion is explicit with `recursive function`. The annotation does not relax move, borrow or
+release rules. A recursive call consumes a `unique` argument exactly like any other call.

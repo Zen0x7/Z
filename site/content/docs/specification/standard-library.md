@@ -46,3 +46,9 @@ metadata, payload and elapsed time; it returns the empty view when `ZLANG_STD_RE
 disabled. Both capabilities are properties of the result envelope, so every registered standard
 library function exposes them without a second return shape. A user-defined `T` must implement
 `dump(): string` before a result carrying `T` can be dumped.
+
+## Concurrent domain
+
+`import { thread, spawn, executor, strand, post, work_guard, make_strand, after } from
+"@stdlib/concurrent";` exposes the explicit execution model. Executors are posting targets; threads
+are the only joinable handles; strands serialize posts; timers post handlers back to an executor.

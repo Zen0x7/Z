@@ -1,1 +1,5 @@
+struct NativePoint {
+    stack int32 x;
+}
+
 function my_add(clone int32 left, clone int32 right): clone int32;

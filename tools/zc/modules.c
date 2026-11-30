@@ -219,6 +219,7 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
     }
     char *_line_k = strtok(_config_k, "\n");
     bool _in_aliases_k = false;
+    bool _in_compiler_k = false;
     bool _in_libraries_k = false;
     bool _in_bridge_k = false;
     zlang_native_t *_native_k = NULL;
@@ -235,6 +236,7 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
         }
         if (_indent_k == 0U) {
             _in_aliases_k = strcmp(_trimmed_k, "aliases:") == 0;
+            _in_compiler_k = strcmp(_trimmed_k, "compiler:") == 0;
             _in_libraries_k = strcmp(_trimmed_k, "libraries:") == 0;
             _in_bridge_k = false;
             _native_k = NULL;
@@ -255,6 +257,25 @@ static bool zlang_modules_find_config(zlang_modules_t *modules, const char *sour
                     return false;
                 }
                 ++modules->alias_count_;
+            }
+            _line_k = strtok(NULL, "\n");
+            continue;
+        }
+        if (_in_compiler_k) {
+            char *_separator_k = strchr(_trimmed_k, ':');
+            if (_separator_k != NULL && _indent_k <= 2U) {
+                *_separator_k = '\0';
+                const char *const _key_k = zlang_modules_trim(_trimmed_k);
+                const char *const _value_k = zlang_modules_trim(_separator_k + 1);
+                if (strcmp(_key_k, "max_specializations") == 0) {
+                    char _number_k[32];
+                    if (!zlang_modules_unquote(_value_k, _number_k, sizeof(_number_k))) {
+                        return false;
+                    }
+                    const unsigned long _parsed_k = strtoul(_number_k, NULL, 10);
+                    modules->max_specializations_ =
+                        _parsed_k > 0U && _parsed_k <= UINT32_MAX ? (uint32_t)_parsed_k : 0U;
+                }
             }
             _line_k = strtok(NULL, "\n");
             continue;
@@ -1291,6 +1312,7 @@ static bool zlang_modules_load(zlang_modules_t *modules, const char *path, bool 
 
 void zlang_modules_init(zlang_modules_t *modules) {
     memset(modules, 0, sizeof(*modules));
+    modules->max_specializations_ = 512U;
     if (!zlang_modules_copy(modules->alias_names_[0], ZLANG_MODULE_NAME_CAPACITY, "app") ||
         !zlang_modules_copy(modules->alias_paths_[0], ZLANG_MODULE_PATH_CAPACITY, ".")) {
         return;

@@ -1,5 +1,5 @@
-stack int32 shared = 10;
+stack int32 module_value = 10;
 
 function left_value(): clone int32 {
-    return shared;
+    return module_value;
 }

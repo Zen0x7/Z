@@ -49,6 +49,7 @@ typedef struct zlang_lifetime_owner_t {
     uint32_t mask_;
     bool transferred_;
     bool is_element_heap_;
+    bool is_shared_;
 } zlang_lifetime_owner_t;
 
 typedef struct zlang_lifetime_release_t {
@@ -93,5 +94,9 @@ const char *zlang_lifetime_release_field_name(const zlang_lifetime_plan_t *plan,
                                               const zlang_ast_statement_t *statement,
                                               bool is_fallthrough, uint32_t move_mask,
                                               size_t index);
+
+bool zlang_lifetime_release_is_shared(const zlang_lifetime_plan_t *plan,
+                                      const zlang_ast_statement_t *statement, bool is_fallthrough,
+                                      uint32_t move_mask, size_t index);
 
 #endif /* ZLANG_COMPILER_LIFETIME_H */

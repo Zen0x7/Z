@@ -425,14 +425,16 @@ static bool zlang_is_builtin_type(const char *name) {
     if (zlang_std_is_view_type(name)) {
         return true;
     }
-    return name != NULL &&
-           (strcmp(name, "int32") == 0 || strcmp(name, "uint32") == 0 ||
-            strcmp(name, "int64") == 0 || strcmp(name, "uint64") == 0 ||
-            strcmp(name, "float") == 0 || strcmp(name, "double") == 0 ||
-            strcmp(name, "boolean") == 0 || strcmp(name, "string") == 0 ||
-            strcmp(name, "arguments") == 0 || zlang_std_is_native_type(name) ||
-            strcmp(name, "mutex") == 0 || strcmp(name, "shared_mutex") == 0 ||
-            strcmp(name, "thread_handle") == 0 || strncmp(name, "atomic_", 7U) == 0);
+    return name != NULL && (strcmp(name, "int32") == 0 || strcmp(name, "uint32") == 0 ||
+                            strcmp(name, "int64") == 0 || strcmp(name, "uint64") == 0 ||
+                            strcmp(name, "float") == 0 || strcmp(name, "double") == 0 ||
+                            strcmp(name, "boolean") == 0 || strcmp(name, "string") == 0 ||
+                            strcmp(name, "arguments") == 0 || zlang_std_is_native_type(name) ||
+                            strcmp(name, "mutex") == 0 || strcmp(name, "shared_mutex") == 0 ||
+                            strcmp(name, "thread_handle") == 0 || strcmp(name, "thread") == 0 ||
+                            strcmp(name, "executor") == 0 || strcmp(name, "strand") == 0 ||
+                            strcmp(name, "work_guard") == 0 || strcmp(name, "timer") == 0 ||
+                            strncmp(name, "atomic_", 7U) == 0);
 }
 
 static bool zlang_is_numeric_type(const char *name);
@@ -1709,6 +1711,44 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             _struct_name_k = _expression_k->base_name_;
             _static_k = true;
         }
+        const bool _async_method_k =
+            _struct_name_k != NULL &&
+            (strcmp(_struct_name_k, "executor") == 0 || strcmp(_struct_name_k, "strand") == 0 ||
+             strcmp(_struct_name_k, "work_guard") == 0 || strcmp(_struct_name_k, "timer") == 0 ||
+             strcmp(_struct_name_k, "thread") == 0 || strcmp(_struct_name_k, "thread_handle") == 0);
+        if (_async_method_k) {
+            const bool _run_k = strcmp(_expression_k->name_, "run") == 0;
+            const bool _stop_k = strcmp(_expression_k->name_, "stop") == 0;
+            const bool _keep_k = strcmp(_expression_k->name_, "keep") == 0;
+            const bool _join_method_k = strcmp(_expression_k->name_, "join") == 0;
+            const bool _valid_k = ((_run_k || _stop_k) && strcmp(_struct_name_k, "executor") == 0 &&
+                                   _expression_k->argument_count_ == 0U) ||
+                                  (_keep_k && strcmp(_struct_name_k, "work_guard") == 0 &&
+                                   _expression_k->argument_count_ == 1U) ||
+                                  (_join_method_k &&
+                                   (strcmp(_struct_name_k, "thread") == 0 ||
+                                    strcmp(_struct_name_k, "thread_handle") == 0) &&
+                                   _expression_k->argument_count_ == 0U);
+            if (!_valid_k) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
+                                              statement, "async method is not declared");
+                return NULL;
+            }
+            for (size_t _argument = 0U; _argument < _expression_k->argument_count_ &&
+                                        _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+                 ++_argument) {
+                (void)zlang_analyze_expression(context, _expression_k->argument_indices_[_argument],
+                                               statement);
+            }
+            if (_join_method_k) {
+                zlang_symbol_t *const _base_symbol_k =
+                    zlang_find_mutable_symbol(context, _expression_k->base_name_);
+                if (_base_symbol_k != NULL) {
+                    _base_symbol_k->is_joined_ = true;
+                }
+            }
+            return _keep_k ? "void" : _struct_name_k;
+        }
         if (_struct_name_k != NULL && strncmp(_struct_name_k, "atomic_", 7U) == 0) {
             const bool _load_k = strcmp(_expression_k->name_, "load") == 0;
             const bool _exchange_k = strcmp(_expression_k->name_, "exchange") == 0;
@@ -1794,50 +1834,68 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
         return _method_k->type_name_;
     }
     case zlang_expression_executor_: {
-        if (_expression_k->argument_count_ != 1U ||
-            _expression_k->argument_indices_[0] >= context->program_->expression_count_) {
+        if (_expression_k->argument_count_ > 1U) {
             (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_SPAWN, index,
-                                          statement, "executor requires one worker count");
+                                          statement, "executor takes at most one worker count");
             return NULL;
         }
-        const char *const _count_k =
-            zlang_analyze_expression(context, _expression_k->argument_indices_[0], statement);
-        if (!zlang_type_matches("uint32", _count_k)) {
-            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, index, statement,
-                                          "executor worker count must be uint32");
+        if (_expression_k->argument_count_ == 1U) {
+            const char *const _count_k =
+                zlang_analyze_expression(context, _expression_k->argument_indices_[0], statement);
+            if (!zlang_type_matches("uint32", _count_k)) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, index,
+                                              statement, "executor worker count must be uint32");
+            }
         }
         return "executor";
     }
-    case zlang_expression_strand_: {
+    case zlang_expression_strand_:
+    case zlang_expression_make_strand_: {
         if (_expression_k->argument_count_ != 1U ||
             _expression_k->argument_indices_[0] >= context->program_->expression_count_) {
             (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_SPAWN, index,
-                                          statement, "strand requires one executor");
+                                          statement, "make_strand requires one executor");
             return NULL;
         }
         const char *const _executor_k =
             zlang_analyze_expression(context, _expression_k->argument_indices_[0], statement);
         if (!zlang_type_matches("executor", _executor_k)) {
             (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, index, statement,
-                                          "strand requires an executor");
+                                          "make_strand requires an executor");
         }
         return "strand";
     }
+    case zlang_expression_work_guard_: {
+        if (_expression_k->argument_count_ != 0U) {
+            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_SPAWN, index,
+                                          statement, "work_guard takes no arguments");
+            return NULL;
+        }
+        return "work_guard";
+    }
     case zlang_expression_timer_:
-    case zlang_expression_submit_: {
+    case zlang_expression_submit_:
+    case zlang_expression_post_: {
         const bool _timer_k = _expression_k->kind_ == zlang_expression_timer_;
-        const size_t _first_task_k = 1U;
-        if (_expression_k->argument_count_ < 2U ||
+        const char *const _first_k =
+            _expression_k->argument_count_ > 0U &&
+                    _expression_k->argument_indices_[0] < context->program_->expression_count_
+                ? zlang_analyze_expression(context, _expression_k->argument_indices_[0], statement)
+                : NULL;
+        const bool _timer_target_k = _timer_k && zlang_type_matches("executor", _first_k);
+        const size_t _first_task_k = _timer_target_k ? 2U : 1U;
+        if (_expression_k->argument_count_ < _first_task_k + 1U ||
             _expression_k->argument_indices_[_first_task_k] >=
                 context->program_->expression_count_) {
             (void)zlang_report_expression(
                 context, ZLANG_DIAGNOSTIC_UNSUPPORTED_SPAWN, index, statement,
-                _timer_k ? "after requires duration and task" : "submit requires target and task");
+                _timer_k ? "after requires duration and task" : "post requires target and task");
             return NULL;
         }
         if (_timer_k) {
-            const char *const _delay_k =
-                zlang_analyze_expression(context, _expression_k->argument_indices_[0], statement);
+            const size_t _delay_index_k = _timer_target_k ? 1U : 0U;
+            const char *const _delay_k = zlang_analyze_expression(
+                context, _expression_k->argument_indices_[_delay_index_k], statement);
             if (!zlang_type_matches("uint32", _delay_k)) {
                 (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, index,
                                               statement, "timer delay must be uint32");
@@ -1848,7 +1906,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             if (!zlang_type_matches("executor", _target_k) &&
                 !zlang_type_matches("strand", _target_k)) {
                 (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, index,
-                                              statement, "submit requires an executor or strand");
+                                              statement, "post requires an executor or strand");
             }
         }
         const zlang_ast_expression_t *const _task_k =
@@ -1881,8 +1939,17 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             const size_t _argument_index_k =
                 _expression_k->argument_indices_[_first_task_k + 1U + _argument];
             const bool _moved_k = _expression_k->argument_is_move_[_first_task_k + 1U + _argument];
-            if (_parameter_k->is_reference_ || _parameter_k->is_array_ || _parameter_k->is_view_ ||
-                strcmp(_parameter_k->type_name_, "string") == 0) {
+            const char *const _parameter_type_k = _parameter_k->type_name_;
+            const bool _handle_parameter_k =
+                _parameter_type_k != NULL && (strcmp(_parameter_type_k, "executor") == 0 ||
+                                              strcmp(_parameter_type_k, "strand") == 0 ||
+                                              strcmp(_parameter_type_k, "work_guard") == 0 ||
+                                              strcmp(_parameter_type_k, "thread") == 0 ||
+                                              strcmp(_parameter_type_k, "thread_handle") == 0 ||
+                                              strcmp(_parameter_type_k, "timer") == 0);
+            if ((_parameter_k->is_reference_ && !_handle_parameter_k) || _parameter_k->is_array_ ||
+                _parameter_k->is_view_ ||
+                (_parameter_type_k != NULL && strcmp(_parameter_type_k, "string") == 0)) {
                 (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_SPAWN,
                                               _argument_index_k, statement,
                                               "async arguments must be owned scalar values");
@@ -1914,7 +1981,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               "async argument does not match the parameter type");
             }
         }
-        return _timer_k ? "timer" : "void";
+        return "void";
     }
     case zlang_expression_spawn_: {
         const zlang_symbol_t *_function_k = zlang_find_symbol(context, _expression_k->name_);
@@ -1940,8 +2007,17 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                 &context->program_->parameters_[_target_k->parameter_start_ + _argument];
             const size_t _argument_index_k = _expression_k->argument_indices_[_argument];
             const bool _moved_k = _expression_k->argument_is_move_[_argument];
-            if (_parameter_k->is_reference_ || _parameter_k->is_array_ || _parameter_k->is_view_ ||
-                strcmp(_parameter_k->type_name_, "string") == 0) {
+            const char *const _parameter_type_k = _parameter_k->type_name_;
+            const bool _handle_parameter_k =
+                _parameter_type_k != NULL && (strcmp(_parameter_type_k, "executor") == 0 ||
+                                              strcmp(_parameter_type_k, "strand") == 0 ||
+                                              strcmp(_parameter_type_k, "work_guard") == 0 ||
+                                              strcmp(_parameter_type_k, "thread") == 0 ||
+                                              strcmp(_parameter_type_k, "thread_handle") == 0 ||
+                                              strcmp(_parameter_type_k, "timer") == 0);
+            if ((_parameter_k->is_reference_ && !_handle_parameter_k) || _parameter_k->is_array_ ||
+                _parameter_k->is_view_ ||
+                (_parameter_type_k != NULL && strcmp(_parameter_type_k, "string") == 0)) {
                 (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_SPAWN,
                                               _argument_index_k, statement,
                                               "spawn arguments must be owned scalar values");
@@ -1974,7 +2050,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               "spawn argument does not match the parameter type");
             }
         }
-        return "thread_handle";
+        return "thread";
     }
     case zlang_expression_call_: {
         const zlang_symbol_t *_function_k = zlang_find_symbol(context, _expression_k->name_);
@@ -2089,12 +2165,6 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             zlang_symbol_t *_moved_argument_symbol_k = NULL;
             const bool _argument_is_move_k = _argument < ZLANG_CALL_ARGUMENT_CAPACITY &&
                                              _expression_k->argument_is_move_[_argument];
-            if (_argument_is_move_k && _function_k->declaration_ != NULL &&
-                _function_k->declaration_->is_extern_) {
-                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_INVALID_NATIVE_MOVE,
-                                              _expression_index_k, statement,
-                                              "move is not valid for a native bridge call");
-            }
             if (_argument_is_move_k) {
                 const zlang_ast_expression_t *const _argument_expression_k =
                     _expression_index_k < context->program_->expression_count_
@@ -2720,7 +2790,7 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 zlang_find_struct(context->program_, statement->type_name_) != NULL ||
                 zlang_find_variant(context->program_, statement->type_name_) != NULL) {
                 _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                                         "heap arrays require scalar, enum or string elements");
+                                         "unique heap s require scalar, enum or string elements");
                 break;
             }
         }
@@ -2945,10 +3015,9 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
         const char *const _thread_k =
             zlang_analyze_expression(context, statement->expression_, statement);
         if (!zlang_type_matches("thread_handle", _thread_k) &&
-            !zlang_type_matches("executor", _thread_k) &&
-            !zlang_type_matches("strand", _thread_k) && !zlang_type_matches("timer", _thread_k)) {
+            !zlang_type_matches("thread", _thread_k)) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, statement,
-                                     "join requires a thread_handle, executor, strand or timer");
+                                     "join requires a thread");
         }
         const zlang_ast_expression_t *const _thread_expression_k =
             statement->expression_ < context->program_->expression_count_
@@ -3857,9 +3926,7 @@ static bool zlang_validate_thread_handles(const zlang_program_t *program,
             if (_statement_k->kind_ != zlang_statement_declaration_ ||
                 _statement_k->type_name_ == NULL ||
                 (strcmp(_statement_k->type_name_, "thread_handle") != 0 &&
-                 strcmp(_statement_k->type_name_, "executor") != 0 &&
-                 strcmp(_statement_k->type_name_, "strand") != 0 &&
-                 strcmp(_statement_k->type_name_, "timer") != 0)) {
+                 strcmp(_statement_k->type_name_, "thread") != 0)) {
                 continue;
             }
             bool _joined_k = false;
@@ -3882,7 +3949,7 @@ static bool zlang_validate_thread_handles(const zlang_program_t *program,
             if (!_joined_k) {
                 (void)zlang_diagnostics_add(diagnostics, ZLANG_DIAGNOSTIC_UNJOINED_THREAD,
                                             _statement_k->line_, _statement_k->column_,
-                                            "thread_handle is never joined");
+                                            "thread is never joined");
                 _result_k = false;
             }
         }

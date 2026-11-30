@@ -138,6 +138,7 @@ typedef struct zlang_emitter_t {
     zlang_diagnostics_t *diagnostics_;
     const zlang_memory_plan_t *plan_;
     uint32_t next_index_;
+    uint32_t specialization_limit_;
     zlang_emitted_symbol_t emitted_symbols_[ZLANG_EMITTED_SYMBOL_CAPACITY];
     size_t emitted_symbol_count_;
     size_t active_symbol_count_;
@@ -209,6 +210,7 @@ typedef struct zlang_emitter_t {
 } zlang_emitter_t;
 
 void zlang_emitter_set_lifetime(zlang_emitter_t *emitter, const zlang_lifetime_plan_t *plan);
+void zlang_emitter_set_specialization_limit(zlang_emitter_t *emitter, uint32_t limit);
 
 void zlang_emitter_init(zlang_emitter_t *emitter, char *buffer, size_t capacity,
                         zlang_diagnostics_t *diagnostics, const zlang_memory_plan_t *plan);

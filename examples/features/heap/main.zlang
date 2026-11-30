@@ -5,8 +5,8 @@ function pass(clone int32 value): int32 {
 }
 
 function main(): clone int32 {
-    heap int32 source = 7;
-    heap int32 result = pass(move source);
+    unique heap int32 source = 7;
+    unique heap int32 result = pass(move source);
     write(result);
     write("\n");
     return 0;

@@ -1,0 +1,6 @@
+factorial(5) = 120
+scale_value(7, 6) = 42
+heap_demo() = 30
+task 1
+task 2
+task 3

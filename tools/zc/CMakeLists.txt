@@ -354,6 +354,24 @@ if(ZLANG_BUILD_TESTS)
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_compile_generated_c.cmake)
     set_tests_properties(zlang.cli.compiles_stateful_calls PROPERTIES LABELS module:cli)
 
+    add_test(NAME zlang.cli.specialization_limit
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/specialization_project/main.zlang
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/specialization_project
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_specialization_limit.cmake)
+    set_tests_properties(zlang.cli.specialization_limit PROPERTIES LABELS module:cli)
+
+    add_test(NAME zlang.cli.starter
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE_DIR=${CMAKE_SOURCE_DIR}/starter
+                     -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/starter.expected.txt
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/starter_project
+                     -DC_COMPILER=${CMAKE_C_COMPILER}
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_starter.cmake)
+    set_tests_properties(zlang.cli.starter PROPERTIES LABELS module:cli)
+
     add_test(NAME zlang.cli.native
              COMMAND ${CMAKE_COMMAND}
                      -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>

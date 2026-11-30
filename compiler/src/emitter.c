@@ -11360,8 +11360,12 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     const bool _emit_dump_k = emitter->emit_dump_;
     const bool _force_timing_k = emitter->force_timing_;
     const bool _force_dump_k = emitter->force_dump_;
+    const uint32_t _specialization_limit_k = emitter->specialization_limit_;
+    const bool _specialization_growth_k = emitter->specialization_growth_;
     zlang_emitter_init(emitter, _buffer_k, _capacity_k, _diagnostics_k, _plan_k);
     zlang_emitter_set_lifetime(emitter, _lifetime_k);
+    emitter->specialization_limit_ = _specialization_limit_k;
+    emitter->specialization_growth_ = _specialization_growth_k;
     emitter->emit_comments_ = _emit_comments_k;
     emitter->emit_timing_ = _emit_timing_k;
     emitter->emit_dump_ = _emit_dump_k;
@@ -11376,6 +11380,8 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     memcpy(_helpers_k, emitter->requested_array_helpers_, sizeof(_helpers_k));
     zlang_emitter_init(emitter, _buffer_k, _capacity_k, _diagnostics_k, _plan_k);
     zlang_emitter_set_lifetime(emitter, _lifetime_k);
+    emitter->specialization_limit_ = _specialization_limit_k;
+    emitter->specialization_growth_ = _specialization_growth_k;
     emitter->emit_comments_ = _emit_comments_k;
     emitter->emit_timing_ = _emit_timing_k;
     emitter->emit_dump_ = _emit_dump_k;

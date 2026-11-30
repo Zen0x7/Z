@@ -9,6 +9,7 @@
 
 #include "fixtures.h"
 
+#include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -151,6 +152,24 @@ static bool zlang_spec_transpile(zlang_spec_session_t *session, const char *sour
     const bool _emitted_k = zlang_emit_program(&session->result_.program_, &session->emitter_);
     zlang_emitter_destroy(&session->emitter_);
     return _emitted_k;
+}
+
+static bool zlang_spec_lifetime_json(zlang_spec_session_t *session, char *output, size_t capacity) {
+    FILE *const _stream_k = tmpfile();
+    if (_stream_k == NULL || capacity == 0U) {
+        return false;
+    }
+    zlang_lifetime_dump_json(&session->lifetime_, _stream_k);
+    if (fflush(_stream_k) != 0 || fseek(_stream_k, 0L, SEEK_SET) != 0) {
+        (void)fclose(_stream_k);
+        return false;
+    }
+    errno = 0;
+    const size_t _length_k = fread(output, 1U, capacity - 1U, _stream_k);
+    const bool _read_ok_k = errno == 0 && !ferror(_stream_k);
+    output[_length_k] = '\0';
+    (void)fclose(_stream_k);
+    return _read_ok_k;
 }
 
 static void
@@ -3466,18 +3485,8 @@ static void exports_cfg_identity_in_lifetime_json(zlang_test_context_t *const co
                                   "}\n";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    FILE *const _stream_k = tmpfile();
-    ZLANG_CHECK(context, _stream_k != NULL);
-    if (_stream_k == NULL) {
-        return;
-    }
-    zlang_lifetime_dump_json(&_session.lifetime_, _stream_k);
-    (void)fflush(_stream_k);
-    (void)rewind(_stream_k);
     char _json_k[4096];
-    const size_t _length_k = fread(_json_k, 1U, sizeof(_json_k) - 1U, _stream_k);
-    _json_k[_length_k] = '\0';
-    (void)fclose(_stream_k);
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
     ZLANG_CHECK(context, strstr(_json_k, "\"block\": 2") != NULL);
     ZLANG_CHECK(context, strstr(_json_k, "\"value\": 1") != NULL);
     ZLANG_CHECK(context, strstr(_json_k, "postdominators") != NULL);
@@ -3497,6 +3506,39 @@ static void rejects_borrowed_owner_in_spawned_domain(zlang_test_context_t *const
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
                                                     ZLANG_DIAGNOSTIC_OWNERSHIP_ESCAPE));
+}
+
+static void exports_cfg_branch_releases(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
+                                  "    unique heap int32 value = 7;\n"
+                                  "    if (flag) { return value; }\n"
+                                  "    return value;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    char _json_k[4096];
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, strstr(_json_k, "\"exits\": 2") != NULL);
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"block\":") == 2U);
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"value\": 1") == 2U);
+}
+
+static void exports_cfg_scope_release(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function pick(clone boolean flag): clone int32 {\n"
+                                  "    if (flag) {\n"
+                                  "        unique heap int32 value = 7;\n"
+                                  "        return value;\n"
+                                  "    }\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    char _json_k[4096];
+    ZLANG_CHECK(context, zlang_spec_lifetime_json(&_session, _json_k, sizeof(_json_k)));
+    ZLANG_CHECK(context, strstr(_json_k, "postdominators") != NULL);
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_json_k, "\"block\":") == 1U);
 }
 
 #define ZLANG_TEST_CASE(name) {#name, name},

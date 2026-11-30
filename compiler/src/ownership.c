@@ -424,6 +424,7 @@ static bool zlang_ownership_ends_with_return(const zlang_ast_statement_t *functi
            program->statements_[end - 1U].kind_ == zlang_statement_return_;
 }
 
+// NOLINTNEXTLINE(misc-no-recursion)
 static void zlang_ownership_apply_call_summary(const zlang_program_t *program,
                                                zlang_lifetime_plan_t *plan,
                                                zlang_lifetime_summary_t *caller,
@@ -441,8 +442,8 @@ static void zlang_ownership_apply_call_summary(const zlang_program_t *program,
             const zlang_lifetime_summary_t *const _found_summary_k =
                 zlang_ownership_find_summary(plan, _callee_k, _callee_mask_k);
             if (_found_summary_k != NULL) {
-                const zlang_lifetime_summary_t _callee_k_summary = *_found_summary_k;
-                if (_callee_k_summary.escapes_native_ && !caller->escapes_native_) {
+                const zlang_lifetime_summary_t _callee_summary_k = *_found_summary_k;
+                if (_callee_summary_k.escapes_native_ && !caller->escapes_native_) {
                     caller->escapes_native_ = true;
                     *changed = true;
                 }
@@ -470,12 +471,12 @@ static void zlang_ownership_apply_call_summary(const zlang_program_t *program,
                     }
                     const uint32_t _bit_k = (uint32_t)1U << (uint32_t)_argument;
                     const uint32_t _caller_bit_k = (uint32_t)1U << (uint32_t)_caller_parameter_k;
-                    if ((_callee_k_summary.returned_ & _bit_k) != 0U &&
+                    if ((_callee_summary_k.returned_ & _bit_k) != 0U &&
                         (caller->returned_ & _caller_bit_k) == 0U) {
                         caller->returned_ |= _caller_bit_k;
                         *changed = true;
                     }
-                    if ((_callee_k_summary.borrowed_ & _bit_k) != 0U &&
+                    if ((_callee_summary_k.borrowed_ & _bit_k) != 0U &&
                         (caller->borrowed_ & _caller_bit_k) == 0U) {
                         caller->borrowed_ |= _caller_bit_k;
                         *changed = true;
@@ -800,26 +801,26 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
             }
         } else {
             for (size_t _exit = 0U; _exit < _exit_count_k; ++_exit) {
-                const size_t _node = _exits_k[_exit];
+                const size_t _node_k = _exits_k[_exit];
                 const zlang_ast_statement_t *const _statement_k =
-                    &program->statements_[function->body_start_ + _node];
+                    &program->statements_[function->body_start_ + _node_k];
                 plan->exit_count_++;
                 if (!zlang_lifetime_add_release_action(plan, _statement_k, _owner, false, mask,
-                                                       (uint32_t)_node + 1U, _owner_k->id_)) {
+                                                       (uint32_t)_node_k + 1U, _owner_k->id_)) {
                     result->valid_ = false;
                 }
             }
         }
         if (_owner_k->scope_end_ < _end_k) {
-            const size_t _node = _owner_k->scope_end_ - 1U - function->body_start_;
-            if (_node < _nodes_k) {
+            const size_t _node_k = _owner_k->scope_end_ - 1U - function->body_start_;
+            if (_node_k < _nodes_k) {
                 const zlang_ast_statement_t *const _statement_k =
                     &program->statements_[_owner_k->scope_end_ - 1U];
                 const bool _already_k =
                     zlang_ownership_has_release(plan, _statement_k, mask, _owner);
                 if (!_already_k &&
                     !zlang_lifetime_add_release_action(plan, _statement_k, _owner, false, mask,
-                                                       (uint32_t)_node + 1U, _owner_k->id_)) {
+                                                       (uint32_t)_node_k + 1U, _owner_k->id_)) {
                     result->valid_ = false;
                 }
             }

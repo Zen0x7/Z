@@ -1,0 +1,11 @@
+function first(): clone int32 {
+    return 1;
+}
+
+function second(): clone int32 {
+    return 2;
+}
+
+function main(): clone int32 {
+    return first() + second();
+}

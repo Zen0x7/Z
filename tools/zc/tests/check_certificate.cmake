@@ -56,7 +56,8 @@ string(FIND "${_plan}" "\"owner\": 0" _release_start)
 if(_release_start LESS 0)
     message(FATAL_ERROR "certificate has no release to tamper with")
 endif()
-string(REGEX REPLACE "\"node\": ([0-9]+)}" "\"node\": \\1},\n    {\"owner\": 0, \"line\": 1, \"fallthrough\": 0, \"mask\": 0, \"block\": 1, \"value\": 1, \"node\": 1}"
+string(REGEX REPLACE "\"node\": ([0-9]+), \"terminal\": ([01])}"
+       "\"node\": \\1, \"terminal\": \\2},\n    {\"owner\": 0, \"line\": 1, \"fallthrough\": 0, \"mask\": 0, \"block\": 1, \"value\": 1, \"node\": 1, \"terminal\": 0}"
        _double_plan "${_plan}")
 file(WRITE "${WORK_DIR}/build/double.cert" "${_double_plan}")
 execute_process(

@@ -149,13 +149,19 @@ bool zlang_certificate_write(const char *path, const char *source_file, const ch
     _ok_k = _ok_k && fprintf(_stream_k, "  ], \"releases\": [\n") >= 0;
     for (size_t _index_k = 0U; _ok_k && _index_k < plan->release_count_; ++_index_k) {
         const zlang_lifetime_release_t *const _release_k = &plan->releases_[_index_k];
+        /* A release attached to a `return` is terminal: nothing is reachable after it, which the
+           reachability check needs to know. */
+        const int _terminal_k = _release_k->statement_ != NULL &&
+                                        _release_k->statement_->kind_ == zlang_statement_return_
+                                    ? 1
+                                    : 0;
         _ok_k = fprintf(_stream_k,
                         "    {\"owner\": %zu, \"line\": %u, \"fallthrough\": %d, \"mask\": %u, "
-                        "\"block\": %u, \"value\": %u, \"node\": %u}%s\n",
+                        "\"block\": %u, \"value\": %u, \"node\": %u, \"terminal\": %d}%s\n",
                         _release_k->owner_index_,
                         _release_k->statement_ != NULL ? _release_k->statement_->line_ : 0U,
                         (int)_release_k->is_fallthrough_, _release_k->mask_, _release_k->block_id_,
-                        _release_k->value_id_, _release_k->block_id_,
+                        _release_k->value_id_, _release_k->block_id_, _terminal_k,
                         _index_k + 1U < plan->release_count_ ? "," : "") >= 0;
     }
     _ok_k = _ok_k && fprintf(_stream_k, "  ], \"summaries\": [\n") >= 0;
@@ -546,6 +552,29 @@ static bool zlang_certificate_read_release_nodes(const char *document, uint16_t 
     return true;
 }
 
+/* Marks the releases attached to a `return`: the reachability check must not continue past them. */
+static bool zlang_certificate_read_release_terminals(const char *document, bool *terminals,
+                                                     size_t *count, size_t capacity) {
+    const char *_cursor_k = strstr(document, "\"releases\": [");
+    if (_cursor_k == NULL) {
+        return false;
+    }
+    *count = 0U;
+    _cursor_k = strstr(_cursor_k, "\"terminal\": ");
+    while (_cursor_k != NULL) {
+        _cursor_k += strlen("\"terminal\": ");
+        if (*_cursor_k != '0' && *_cursor_k != '1') {
+            return false;
+        }
+        if (*count >= capacity) {
+            return false;
+        }
+        terminals[(*count)++] = *_cursor_k == '1';
+        _cursor_k = strstr(_cursor_k, "\"terminal\": ");
+    }
+    return true;
+}
+
 static bool zlang_certificate_read_release_owners(const char *document, size_t *owners,
                                                   size_t *count, size_t capacity) {
     const char *_cursor_k = strstr(document, "\"releases\": [");
@@ -638,6 +667,8 @@ bool zlang_certificate_verify_buffers(const char *certificate, size_t certificat
         size_t _release_node_count_k = 0U;
         size_t _release_owner_of_k[ZLANG_CERTIFICATE_MAX_RELEASE_NODES];
         size_t _release_owner_count_k = 0U;
+        bool _release_terminal_k[ZLANG_CERTIFICATE_MAX_RELEASE_NODES] = {false};
+        size_t _release_terminal_count_k = 0U;
         _valid_k = zlang_certificate_read_cfg(_certificate_k, &_cfg_k) &&
                    zlang_certificate_read_release_nodes(_certificate_k, _release_nodes_k,
                                                         &_release_node_count_k,
@@ -645,7 +676,11 @@ bool zlang_certificate_verify_buffers(const char *certificate, size_t certificat
                    zlang_certificate_read_release_owners(_certificate_k, _release_owner_of_k,
                                                          &_release_owner_count_k,
                                                          ZLANG_CERTIFICATE_MAX_RELEASE_NODES) &&
-                   _release_node_count_k == _release_owner_count_k;
+                   zlang_certificate_read_release_terminals(_certificate_k, _release_terminal_k,
+                                                            &_release_terminal_count_k,
+                                                            ZLANG_CERTIFICATE_MAX_RELEASE_NODES) &&
+                   _release_node_count_k == _release_owner_count_k &&
+                   _release_terminal_count_k == _release_node_count_k;
         for (size_t _index_k = 0U; _valid_k && _index_k < _release_node_count_k; ++_index_k) {
             if (_release_nodes_k[_index_k] >= _cfg_k.node_count_) {
                 _valid_k = false;
@@ -657,7 +692,9 @@ bool zlang_certificate_verify_buffers(const char *certificate, size_t certificat
                     _release_owner_of_k[_left_k] != _release_owner_of_k[_right_k]) {
                     continue;
                 }
-                if (zlang_certificate_reachable(&_cfg_k, _release_nodes_k[_left_k],
+                /* A release attached to a `return` cannot reach anything: the function leaves. */
+                if (!_release_terminal_k[_left_k] &&
+                    zlang_certificate_reachable(&_cfg_k, _release_nodes_k[_left_k],
                                                 _release_nodes_k[_right_k])) {
                     (void)zlang_certificate_set_message(message, capacity,
                                                         "certificate releases an owner twice on "

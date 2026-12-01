@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAttrs } from 'vue'
 import { runZlang } from '~/lib/zlangRunner'
+import { playgroundHref } from '~/lib/permalink'
 
 defineOptions({ inheritAttrs: false })
 
@@ -20,6 +21,7 @@ const log = ref<string[]>([])
 let copyTimeout: ReturnType<typeof setTimeout> | undefined
 
 const isZlang = computed(() => props.language === 'zlang')
+const playgroundLink = computed(() => (isZlang.value ? playgroundHref(props.code ?? '') : ''))
 const hasKeywordBackdrop = computed(() => props.language === 'zlang' || props.language === 'c')
 
 async function copyCode() {
@@ -75,6 +77,14 @@ onUnmounted(() => {
         >
           {{ running ? 'Running…' : 'Run' }}
         </button>
+        <NuxtLink
+          v-if="isZlang"
+          :to="playgroundLink"
+          class="code-copy"
+          aria-label="Open this example in the playground"
+        >
+          Playground
+        </NuxtLink>
         <button
           type="button"
           class="code-copy"

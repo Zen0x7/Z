@@ -18,4 +18,7 @@ Documentation is split into four guides and two reference sections.
 
 Use the left sidebar to move between sections. Use **On this page** to jump inside a document.
 
+Every `zlang` example can run in place with **Run**, or open in the [playground](/playground) with
+**Playground**; the playground link carries the snippet in the URL, so it can be shared as is.
+
 The generated source-level API reference lives at [Doxygen](https://z-doxygen.iantorres.cl).

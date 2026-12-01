@@ -275,6 +275,32 @@ try {
       console.error(`site smoke: FAILED — ${scenario.name}: ${scenario.describe(state)}`)
     }
   }
+  /* The docs code blocks link to the playground, so a reader can open any example there. */
+  await client.send('Page.navigate', { url: `${base}/docs/specification/functions/` })
+  await new Promise(done => setTimeout(done, 2500))
+  const link = await client.evaluate(
+    `(() => {
+       const anchor = [...document.querySelectorAll('a')].find(node =>
+         (node.getAttribute('aria-label') ?? '').includes('playground'))
+       return anchor ? anchor.getAttribute('href') ?? '' : ''
+     })()`)
+  if (link.includes('/playground?code=')) {
+    await client.send('Page.navigate', { url: `${base}${link.replace(/^\/playground/, '/playground/')}` })
+    await new Promise(done => setTimeout(done, 2500))
+    const loaded = await client.evaluate(
+      `document.querySelector('.cm-content')?.textContent ?? ''`)
+    const keptQuery = await client.evaluate(`location.search.includes('code=')`)
+    if (loaded.trim().length > 0 && keptQuery) {
+      console.log('site smoke: ok — a docs example opens in the playground')
+    } else {
+      failures += 1
+      console.error(`site smoke: FAILED — the playground link did not load the example ` +
+        `(${JSON.stringify(loaded.slice(0, 80))}, query=${keptQuery})`)
+    }
+  } else {
+    failures += 1
+    console.error(`site smoke: FAILED — no playground link on the docs page (${JSON.stringify(link)})`)
+  }
 } finally {
   client.close()
   chrome.child.kill('SIGKILL')

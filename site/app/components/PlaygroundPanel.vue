@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
 import { downloadWasm, runZlang } from '~/lib/zlangRunner'
+import { decodeSource, playgroundHref } from '~/lib/permalink'
 
 const DEFAULT_SOURCE = `import { write } from "@std/io";
 
@@ -26,24 +27,6 @@ const staleArtifact = ref('')
 const copied = ref(false)
 
 const LINK_LIMIT = 6000
-
-function encodeSource(text: string): string {
-  const bytes = new TextEncoder().encode(text)
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-function decodeSource(value: string): string {
-  const padded = value.replace(/-/g, '+').replace(/_/g, '/')
-  const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4))
-  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0))
-  return new TextDecoder().decode(bytes)
-}
-
-function shareLink(): string {
-  return `${location.origin}${location.pathname}?code=${encodeSource(source.value)}`
-}
 
 /* The router owns the query string: during hydration the browser URL briefly carries the matched
    route without its search parameters, so read the permalink from the route, not from `location`. */
@@ -107,7 +90,7 @@ async function run() {
     if (result.mode === 'c-only') activeTab.value = 'c'
     hasResult.value = true
     if (source.value.length <= LINK_LIMIT) {
-      history.replaceState(null, '', `?code=${encodeSource(source.value)}`)
+      history.replaceState(null, '', playgroundHref(source.value))
     }
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : String(caught)

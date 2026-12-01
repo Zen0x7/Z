@@ -65,6 +65,7 @@ A non-zero exit always prints at least one diagnostic. `ZLANG1000` means the com
 | `ZLANG3021` | heap requires unique or shared ownership |
 | `ZLANG3022` | recursion requires the `recursive` annotation |
 | `ZLANG3023` | weak handle read outside `upgrade()` |
+| `ZLANG3024` | a struct contains itself by value |
 
 `zlang explain ZLANGnnnn` prints the meaning and a short remedy for every code in this table, and
 `zlang check <source>` runs the whole front end plus the lifetime plan without emitting C.

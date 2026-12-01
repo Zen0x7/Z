@@ -1,0 +1,29 @@
+struct Tree {
+    stack Node root;
+}
+
+struct Node {
+    shared heap Leaf leaf;
+}
+
+struct Leaf {
+    int32 value;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+function build(): clone Tree {
+    stack Tree tree;
+    stack Node node;
+    node.leaf = Leaf(6);
+    tree.root = node;
+    return tree;
+}
+
+function main(): clone int32 {
+    stack Tree tree = build();
+    stack Tree copy = tree;
+    return copy.root.leaf.value;
+}

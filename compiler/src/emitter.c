@@ -3213,12 +3213,12 @@ static bool zlang_expression_is_handle(const zlang_program_t *program,
             _expression_k->base_name_ != NULL
                 ? zlang_find_active_symbol(emitter, _expression_k->base_name_)
                 : NULL;
-        const char *const _owner_type_k =
-            _expression_k->base_name_ != NULL
-                ? (_base_k != NULL ? _base_k->type_name_ : NULL)
-                : (_expression_k->left_ != ZLANG_NO_EXPRESSION
-                       ? zlang_expression_type(program, emitter, _expression_k->left_)
-                       : NULL);
+        const char *_owner_type_k = NULL;
+        if (_expression_k->base_name_ != NULL) {
+            _owner_type_k = _base_k != NULL ? _base_k->type_name_ : NULL;
+        } else if (_expression_k->left_ != ZLANG_NO_EXPRESSION) {
+            _owner_type_k = zlang_expression_type(program, emitter, _expression_k->left_);
+        }
         const zlang_ast_statement_t *const _structure_k =
             _owner_type_k != NULL ? zlang_find_struct_statement(program, _owner_type_k) : NULL;
         uint32_t _depth_k = 0U;
@@ -10639,8 +10639,9 @@ static bool zlang_emit_user_types(const zlang_program_t *program, zlang_emitter_
        later in the source file. */
     for (uint32_t _pass = 0U; _pass < 2U; ++_pass) {
         for (size_t _slot = 0U; _slot < _order_count_k; ++_slot) {
-            const uint32_t _index = _order_k[_slot];
-            const zlang_emitted_user_type_t *const _entry_k = &emitter->emitted_user_types_[_index];
+            const uint32_t _position_k = _order_k[_slot];
+            const zlang_emitted_user_type_t *const _entry_k =
+                &emitter->emitted_user_types_[_position_k];
             const zlang_ast_statement_t *const _statement_k = _entry_k->statement_;
             if (_statement_k == NULL) {
                 continue;

@@ -46,6 +46,9 @@ void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol
     memset(context->composed_, 0, sizeof(context->composed_));
 }
 
+static bool zlang_reject_value_cycle(zlang_semantic_context_t *context,
+                                     const zlang_ast_statement_t *structure);
+
 static zlang_symbol_t *zlang_find_mutable_symbol(zlang_semantic_context_t *context,
                                                  const char *name) {
     if (name == NULL) {
@@ -3925,6 +3928,66 @@ static bool zlang_resolve_auto_declaration(zlang_semantic_context_t *context,
     return true;
 }
 
+/* A by-value cycle has no C representation, and the planner would recurse until it gives up, so it
+   is reported as a type error at the declaration. A handle field breaks the cycle. */
+// NOLINTNEXTLINE(misc-no-recursion)
+static const zlang_ast_statement_t *zlang_value_cycle_walk(const zlang_program_t *program,
+                                                           const zlang_ast_statement_t *structure,
+                                                           const char *target, uint32_t depth) {
+    if (structure == NULL || depth > 64U) {
+        return NULL;
+    }
+    const size_t _end_k = structure->body_start_ + structure->body_count_;
+    for (size_t _field = structure->body_start_;
+         _field < _end_k && _field < program->statement_count_; ++_field) {
+        const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+        if (_field_k->kind_ != zlang_statement_declaration_ ||
+            _field_k->storage_ == zlang_storage_kind_heap_ || _field_k->type_name_ == NULL) {
+            continue;
+        }
+        if (target != NULL && strcmp(_field_k->type_name_, target) == 0) {
+            return _field_k;
+        }
+        const zlang_ast_statement_t *const _inner_k =
+            zlang_find_struct(program, _field_k->type_name_);
+        if (_inner_k != NULL && _inner_k != structure) {
+            const zlang_ast_statement_t *const _hit_k =
+                zlang_value_cycle_walk(program, _inner_k, target, depth + 1U);
+            if (_hit_k != NULL) {
+                return _hit_k;
+            }
+        }
+    }
+    return NULL;
+}
+
+static bool zlang_reject_value_cycle(zlang_semantic_context_t *context,
+                                     const zlang_ast_statement_t *structure) {
+    const zlang_ast_statement_t *const _hit_k =
+        zlang_value_cycle_walk(context->program_, structure, structure->name_, 0U);
+    if (_hit_k == NULL) {
+        return true;
+    }
+    return zlang_report(context, ZLANG_DIAGNOSTIC_VALUE_CYCLE, _hit_k,
+                        "a struct cannot contain itself by value; use a heap handle field");
+}
+
+static bool zlang_validate_value_cycles(zlang_semantic_context_t *context) {
+    const zlang_program_t *const _program_k = context->program_;
+    bool _result_k = true;
+    for (size_t _index = 0U; _index < _program_k->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &_program_k->statements_[_index];
+        if (_statement_k->kind_ != zlang_statement_struct_ || _statement_k->is_extern_ ||
+            _statement_k->is_generic_ || zlang_is_nested(context->program_, _index)) {
+            continue;
+        }
+        if (!zlang_reject_value_cycle(context, _statement_k)) {
+            _result_k = false;
+        }
+    }
+    return _result_k;
+}
+
 static bool zlang_validate_generic_applications(zlang_semantic_context_t *context) {
     const zlang_program_t *const _program_k = context->program_;
     bool _result_k = true;
@@ -4364,7 +4427,7 @@ bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *c
         !zlang_validate_heap_control_flow(program, context->diagnostics_) ||
         !zlang_validate_thread_handles(program, context->diagnostics_) ||
         !zlang_validate_thread_domains(program, context->diagnostics_) ||
-        !zlang_validate_generic_applications(context) ||
+        !zlang_validate_generic_applications(context) || !zlang_validate_value_cycles(context) ||
         !zlang_validate_inferred_shapes(program, context->diagnostics_)) {
         return false;
     }

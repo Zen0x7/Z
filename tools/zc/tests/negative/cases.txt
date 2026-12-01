@@ -13,6 +13,7 @@ unique_field_copy|3010|a struct with a unique field can only be built or moved, 
 unique_heap_string_copy|3010|a unique heap string can only be built or moved, not copied|4|5
 unjoined_thread|3012|thread is never joined|4|5
 use_after_move|2003|use of a moved value|5|12
+value_cycle|3024|cannot contain itself by value|7|5
 value_result_without_destination|3010|value result requires a heap destination or a moved argument|8|38
 weak_dangling|3023|a weak handle can only be read through upgrade()|8|12
 weak_field_fresh|1004|a weak field must be assigned from an existing strong owner|16|28

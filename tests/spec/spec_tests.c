@@ -3562,6 +3562,61 @@ static void emits_weak_handle_retain_and_release(zlang_test_context_t *const con
                 strstr(_session.output_, "zlang_shared_weak_release(app_local_borrowed)") != NULL);
 }
 
+static void emits_nested_aggregate_helpers(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Tree {\n"
+                                  "    stack Node root;\n"
+                                  "}\n"
+                                  "struct Node {\n"
+                                  "    shared heap Leaf leaf;\n"
+                                  "}\n"
+                                  "struct Leaf {\n"
+                                  "    int32 value;\n"
+                                  "    constructor(clone int32 value) {\n"
+                                  "        self.value = value;\n"
+                                  "    }\n"
+                                  "}\n"
+                                  "function build(): clone Tree {\n"
+                                  "    stack Tree tree;\n"
+                                  "    stack Node node;\n"
+                                  "    node.leaf = Leaf(6);\n"
+                                  "    tree.root = node;\n"
+                                  "    return tree;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Tree tree = build();\n"
+                                  "    return tree.root.leaf.value;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The outer helper retains through the inner one, so a copy keeps every reference accounted. */
+    ZLANG_CHECK(context, strstr(_session.output_, "app_clone_node(&value->root_);") != NULL);
+    /* A by-value field needs the complete type, so the inner struct is defined first. */
+    const char *_node_k = strstr(_session.output_, "typedef struct app_struct_node_t {");
+    const char *_tree_k = strstr(_session.output_, "typedef struct app_struct_tree_t {");
+    ZLANG_CHECK(context, _node_k != NULL && _tree_k != NULL && _node_k < _tree_k);
+    /* A nested handle field is read through the pointer, not through a value. */
+    ZLANG_CHECK(context, strstr(_session.output_, ".root_.leaf_->value_") != NULL);
+}
+
+static void emits_helpers_only_when_a_site_needs_them(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Holder {\n"
+                                  "    shared heap int32 value;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Holder holder;\n"
+                                  "    holder.value = 3;\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* Nothing copies or destroys through a destructor, so no helper is emitted at all. */
+    ZLANG_CHECK(context, strstr(_session.output_, "app_clone_holder") == NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_destroy_holder") == NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "ZLANG_MAYBE_UNUSED static void") == NULL);
+}
+
 static void emits_heap_variant_blocks(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "variant Shape = Circle(int32 radius)\n"

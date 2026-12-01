@@ -1,0 +1,11 @@
+struct First {
+    stack Second inner;
+}
+
+struct Second {
+    stack First outer;
+}
+
+function main(): clone int32 {
+    return 0;
+}

@@ -1156,7 +1156,9 @@ static const zlang_cli_explanation_t explanations_k[] = {
     {ZLANG_DIAGNOSTIC_RECURSIVE_REQUIRED, "recursion requires the recursive annotation",
      "Annotate the function with recursive."},
     {ZLANG_DIAGNOSTIC_WEAK_DANGLING, "weak heap handle is used after its shared owner",
-     "Use the weak handle while its owner is still live."}};
+     "Use the weak handle while its owner is still live."},
+    {ZLANG_DIAGNOSTIC_VALUE_CYCLE, "a struct contains itself by value",
+     "Use a heap handle field such as shared heap Node to break the cycle."}};
 
 static bool zlang_cli_explain(const char *argument) {
     const char *const _digits_k = strncmp(argument, "ZLANG", 5U) == 0 ? argument + 5U : argument;

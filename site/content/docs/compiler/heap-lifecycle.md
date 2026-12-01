@@ -85,6 +85,18 @@ storage, heap declarations at file scope and cross-thread borrows. `shared heap`
 control block and `weak heap` is a non-owning, compiler-checked borrow. There is no garbage
 collector and no runtime ownership table.
 
+## Nested aggregates and generated helpers
+
+An aggregate that holds another owning aggregate by value participates in the same accounting: a copy
+of the outer value retains through the inner clone helper, and the outer destructor calls the inner
+destructor. A by-value cycle has no C representation and is `ZLANG3024`; a handle field breaks the
+cycle.
+
+Clone and destroy helpers are emitted only when a call site needs them. The collecting pass records
+the requests, propagation reaches a fixed point over by-value fields, and the requested helpers are
+declared before any body because a helper may call one whose type is defined later. A struct that is
+only ever used on the stack therefore adds no helper code to the output.
+
 ## See also
 
 - [Memory plan](/docs/compiler/memory-plan)

@@ -125,8 +125,18 @@ field is itself move-only, so it can be built or moved but never copied
 (`ZLANG3010: a struct with a unique field can only be built or moved, not copied`).
 
 Assigning a fresh object into a `shared` or `weak` field goes through a heap local:
-`shared heap Child child = Child(1); parent.child = child;`. Heap `string` fields and heap variants
-are still rejected.
+`shared heap Child child = Child(1); parent.child = child;`. Heap variants are still rejected.
+
+A bounded string can live on the heap too: the characters are the payload and the view is the
+label, so the ownership kind decides when the buffer is freed.
+
+```zlang
+unique heap string[8] name = "hola";
+shared heap string[8] other = "chao";
+```
+
+A heap string needs an explicit capacity (`string[N]`); copying one copies its characters into the
+target's own buffer, and the ownership kind governs when that buffer is released.
 
 ## Upgrading a weak handle
 

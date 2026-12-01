@@ -7267,6 +7267,9 @@ static bool zlang_emit_if_statement(const zlang_program_t *program,
     return _result_k;
 }
 
+static bool zlang_append_unused_guard(const zlang_program_t *program, zlang_emitter_t *emitter,
+                                      const char *source_name, const char *generated_name,
+                                      uint32_t depth);
 static bool zlang_emit_string_storage(const zlang_program_t *program,
                                       const zlang_ast_statement_t *statement,
                                       const zlang_emitted_symbol_t *symbol,
@@ -7279,6 +7282,36 @@ static bool zlang_emit_string_storage(const zlang_program_t *program,
                              sizeof(_capacity))) {
         return false;
     }
+    const bool _has_initializer_k = statement->expression_ != ZLANG_NO_EXPRESSION;
+    if (statement->storage_ == zlang_storage_kind_heap_) {
+        /* A bounded string in the heap: the buffer is the payload and the view is the label. The
+           symbol's storage name is the buffer pointer, so the planned release frees it. */
+        const bool _shared_k = statement->is_shared_heap_;
+        if (!zlang_append_text(emitter, "char *") ||
+            !zlang_append_text(emitter, symbol->storage_name_) ||
+            !zlang_append_text(emitter, _shared_k ? " = (char *)zlang_shared_allocate("
+                                                  : " = (char *)zlang_heap_allocate(") ||
+            !zlang_append_text(emitter, _capacity) || !zlang_append_text(emitter, " + ZLANG_ONE") ||
+            !zlang_append_text(emitter, _shared_k ? ", NULL);\n" : ");\n") ||
+            !zlang_append_indent(emitter, depth) ||
+            !zlang_append_text(emitter, "zlang_string_t ") ||
+            !zlang_append_text(emitter, symbol->generated_name_) ||
+            !zlang_append_text(emitter, " = ")) {
+            return false;
+        }
+        if (!_has_initializer_k) {
+            return zlang_append_text(emitter, "(zlang_string_t){ ") &&
+                   zlang_append_text(emitter, symbol->storage_name_) &&
+                   zlang_append_text(emitter, ", ZLANG_ZERO };\n") &&
+                   zlang_append_unused_guard(program, emitter, statement->name_,
+                                             symbol->generated_name_, depth);
+        }
+        return zlang_emit_string_concat_call(program, statement->expression_, symbol->storage_name_,
+                                             _capacity, emitter) &&
+               zlang_append_text(emitter, ";\n") &&
+               zlang_append_unused_guard(program, emitter, statement->name_,
+                                         symbol->generated_name_, depth);
+    }
     if ((is_static && !zlang_append_text(emitter, "static ")) ||
         !zlang_append_text(emitter, "char ") ||
         !zlang_append_text(emitter, symbol->storage_name_) || !zlang_append_text(emitter, "[") ||
@@ -7287,7 +7320,6 @@ static bool zlang_emit_string_storage(const zlang_program_t *program,
         return false;
     }
 
-    const bool _has_initializer_k = statement->expression_ != ZLANG_NO_EXPRESSION;
     const zlang_ast_expression_t *const _initializer_k =
         _has_initializer_k ? &program->expressions_[statement->expression_] : NULL;
     const bool _is_concat_k =
@@ -7584,9 +7616,10 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 : NULL;
         if (!zlang_register_symbol(emitter, statement->name_, statement->type_name_, "app_local_",
                                    statement->capacity_, statement->has_explicit_capacity_,
-                                   _needs_storage_k && !_alias_to_return_k && !_heap_k, false,
-                                   _reference_binding_k || _alias_to_return_k || _heap_k, _name,
-                                   sizeof(_name))) {
+                                   _needs_storage_k && !_alias_to_return_k, false,
+                                   _reference_binding_k || _alias_to_return_k ||
+                                       (_heap_k && !_needs_storage_k),
+                                   _name, sizeof(_name))) {
             return false;
         }
         zlang_emitted_symbol_t *const _symbol_k =
@@ -7595,9 +7628,16 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             return false;
         }
         if (_heap_k) {
-            _symbol_k->is_heap_handle_ = true;
+            /* A bounded string keeps its characters as the payload and its view as the value, so
+               the symbol is not a handle for expression purposes; the plan still releases the
+               buffer through the storage name. */
+            _symbol_k->is_heap_handle_ = !_needs_storage_k;
             _symbol_k->is_shared_heap_ = statement->is_shared_heap_;
             _symbol_k->is_weak_heap_ = statement->is_weak_heap_;
+            if (_needs_storage_k) {
+                return zlang_emit_string_storage(program, statement, _symbol_k, emitter, depth,
+                                                 false);
+            }
             if (_heap_move_symbol_k != NULL) {
                 if (!zlang_copy_name(_heap_move_symbol_k->generated_name_,
                                      _symbol_k->generated_name_,

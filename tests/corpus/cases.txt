@@ -27,7 +27,8 @@ docs:site/content/docs/language/ownership.md:0|ok
 docs:site/content/docs/language/ownership.md:1|ok
 docs:site/content/docs/language/ownership.md:2|ok
 docs:site/content/docs/language/ownership.md:3|ok
-docs:site/content/docs/language/ownership.md:4|ok
+docs:site/content/docs/language/ownership.md:4|diag:1004
+docs:site/content/docs/language/ownership.md:5|ok
 docs:site/content/docs/language/statements.md:0|ok
 docs:site/content/docs/language/types.md:0|ok
 docs:site/content/docs/language/types.md:1|ok
@@ -238,6 +239,8 @@ tools/zc/tests/extern.zlang|diag:1001
 tools/zc/tests/extern_struct.zlang|diag:1001
 tools/zc/tests/forward_calls.zlang|ok
 tools/zc/tests/heap_aggregate_shared.zlang|ok
+tools/zc/tests/heap_string_shared.zlang|ok
+tools/zc/tests/heap_string_unique.zlang|ok
 tools/zc/tests/interfaces.zlang|ok
 tools/zc/tests/invalid_diagnostic.zlang|diag:1003
 tools/zc/tests/io_read.zlang|ok

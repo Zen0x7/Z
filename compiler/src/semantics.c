@@ -2778,9 +2778,15 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                                          "heap storage is valid only inside a function");
                 break;
             }
-            /* Heap scalars and heap structs are supported; strings and variants are not. */
-            if (strcmp(statement->type_name_, "string") == 0 ||
-                zlang_find_variant(context->program_, statement->type_name_) != NULL) {
+            /* A heap string needs explicit capacity: the characters are the payload. */
+            if (strcmp(statement->type_name_, "string") == 0 &&
+                !statement->has_explicit_capacity_) {
+                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                         "a heap string needs an explicit capacity: string[N]");
+                break;
+            }
+            /* Heap variants are not implemented. */
+            if (zlang_find_variant(context->program_, statement->type_name_) != NULL) {
                 _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
                                          "heap aggregates are not implemented");
                 break;

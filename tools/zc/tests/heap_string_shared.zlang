@@ -1,0 +1,10 @@
+import { write } from "@std/io";
+
+function main(): clone int32 {
+    shared heap string[8] first = "uno";
+    shared heap string[8] second = first;
+    write(first);
+    write(second);
+    write("\n");
+    return 0;
+}

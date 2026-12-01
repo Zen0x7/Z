@@ -2787,16 +2787,20 @@ static void emits_heap_scalar_allocation_and_release(zlang_test_context_t *const
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_release(app_local_a)") != NULL);
 }
 
-static void rejects_heap_string(zlang_test_context_t *const context) {
+static void emits_heap_string_buffer(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function f(): clone int32 {\n"
                                   "    unique heap string[8] value = \"abc\";\n"
                                   "    return 0;\n"
                                   "}\n";
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, zlang_diagnostics_contains(&_session.diagnostics_,
-                                                    ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT));
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The characters are the payload: allocate the buffer, attach the view and free the buffer. */
+    ZLANG_CHECK(context, strstr(_session.output_, "(char *)zlang_heap_allocate(") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_heap_release(zlang_gen_value_storage") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_string_concat(zlang_gen_value_storage") != NULL);
 }
 
 static void releases_heap_on_each_return(zlang_test_context_t *const context) {

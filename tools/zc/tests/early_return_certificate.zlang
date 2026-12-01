@@ -1,0 +1,7 @@
+function main(): clone int32 {
+    unique heap int32 owned = 7;
+    if (owned == 7) {
+        return 1;
+    }
+    return 0;
+}

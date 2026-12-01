@@ -116,7 +116,14 @@ function main(): clone int32 {
 
 A `shared` aggregate owns its fields: when the last strong owner drops, a generated destructor
 releases every `shared` and `weak` field before the payload stops being reachable. A `unique`
-aggregate releases its fields statically at the end of the scope.
+aggregate releases its fields statically at the end of the scope, and copying a struct keeps one
+reference per owning field, so the copy can release its own.
+
+A handle's fields belong to the object it points at, not to the handle: `shared heap T` and
+`weak heap T` fields are what the compiler can reason about today. `unique heap T` fields, heap
+`string` and heap variants are not implemented yet (`ZLANG1004`), and assigning a fresh object into
+a `shared` field goes through a `shared heap` local:
+`shared heap Child child = Child(1); parent.child = child;`.
 
 ## Upgrading a weak handle
 

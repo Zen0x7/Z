@@ -226,11 +226,13 @@ selfhost/tests/error_string.zlang|diag:1002
 selfhost/tests/strings.zlang|ok
 tools/zc/tests/auto.zlang|ok
 tools/zc/tests/bitwise.zlang|ok
+tools/zc/tests/branch_handle_upgrade.zlang|ok
 tools/zc/tests/capabilities.zlang|ok
 tools/zc/tests/comments.zlang|ok
 tools/zc/tests/compiles.zlang|ok
 tools/zc/tests/constraints.zlang|ok
 tools/zc/tests/do_while.zlang|ok
+tools/zc/tests/early_return_certificate.zlang|ok
 tools/zc/tests/emit_c.zlang|ok
 tools/zc/tests/extern.zlang|diag:1001
 tools/zc/tests/extern_struct.zlang|diag:1001

@@ -3159,7 +3159,6 @@ static bool zlang_emit_expression_as(const zlang_program_t *program, size_t inde
 }
 
 /* Expression trees are bounded by the caller-owned expression array. */
-// NOLINTNEXTLINE(misc-no-recursion,readability-function-size)
 /* A heap handle is emitted as a pointer, so a field access through it uses `->`. */
 static bool zlang_expression_is_handle(const zlang_program_t *program,
                                        const zlang_emitter_t *emitter, size_t index) {
@@ -3188,6 +3187,7 @@ static bool zlang_expression_is_handle(const zlang_program_t *program,
     return false;
 }
 
+// NOLINTNEXTLINE(misc-no-recursion,readability-function-size)
 static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                                   zlang_emitter_t *emitter) {
     if (index == ZLANG_NO_EXPRESSION || index >= program->expression_count_) {

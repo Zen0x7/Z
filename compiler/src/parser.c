@@ -361,6 +361,31 @@ static bool zlang_parser_parse_view_type(zlang_parser_t *parser, const char **ty
     return true;
 }
 
+/* `[3]` or `[2][3]` after `array` states the shape of an array signature. */
+static bool zlang_parser_parse_array_extents(zlang_parser_t *parser, uint32_t extents[],
+                                             uint32_t *rank) {
+    *rank = 0U;
+    while (zlang_parser_current(parser)->kind_ == zlang_token_left_bracket_) {
+        if (*rank >= ZLANG_ARRAY_MAX_RANK) {
+            zlang_parser_unsupported(parser, "array rank exceeds the supported rank");
+            return false;
+        }
+        zlang_parser_advance(parser);
+        const zlang_token_t *const _extent_k = zlang_parser_current(parser);
+        if (_extent_k->kind_ != zlang_token_integer_literal_ || _extent_k->integer_value_ <= 0) {
+            zlang_parser_unsupported(parser, "array extent requires a positive literal");
+            return false;
+        }
+        extents[(*rank)++] = (uint32_t)_extent_k->integer_value_;
+        zlang_parser_advance(parser);
+        if (!zlang_parser_expect(parser, zlang_token_right_bracket_,
+                                 "expected ']' after the array extent")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool zlang_parser_parse_result_type(zlang_parser_t *parser,
                                            zlang_ast_statement_t *statement) {
     zlang_result_category_t _category_k = zlang_result_category_value_;
@@ -373,12 +398,37 @@ static bool zlang_parser_parse_result_type(zlang_parser_t *parser,
     }
     statement->result_category_ = _category_k;
     if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
+        /* `array[3] int32` states the shape of the return; `array<T>` keeps the inferred form. */
+        const size_t _marker_k = parser->position_;
+        zlang_parser_advance(parser);
+        uint32_t _rank_k = 0U;
+        uint32_t _extents_k[ZLANG_ARRAY_MAX_RANK] = {0};
+        if (zlang_parser_current(parser)->kind_ == zlang_token_left_bracket_ &&
+            !zlang_parser_parse_array_extents(parser, _extents_k, &_rank_k)) {
+            return false;
+        }
         const char *_element_type_k = NULL;
-        if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
+        if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
+            if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
+                return false;
+            }
+        } else if (zlang_parser_current(parser)->kind_ == zlang_token_less_) {
+            parser->position_ = _marker_k;
+            if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
+                return false;
+            }
+        } else if (!zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
             return false;
         }
         statement->type_name_ = _element_type_k;
         statement->is_array_return_ = true;
+        if (_rank_k > 0U) {
+            statement->has_explicit_return_extents_ = true;
+            statement->return_rank_ = _rank_k;
+            for (uint32_t _axis = 0U; _axis < _rank_k; ++_axis) {
+                statement->return_extents_[_axis] = _extents_k[_axis];
+            }
+        }
         return true;
     }
     if (zlang_parser_current(parser)->kind_ == zlang_token_view_) {

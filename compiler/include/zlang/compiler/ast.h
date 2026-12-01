@@ -247,6 +247,9 @@ typedef struct zlang_ast_statement_t {
     bool is_move_source_;
     bool is_reference_binding_;
     uint32_t return_extents_[ZLANG_ARRAY_MAX_RANK];
+    /* An array return may state its shape (`array[3] int32`), which pins the function to one body.
+     */
+    bool has_explicit_return_extents_;
     uint32_t return_rank_;
     const char *foreach_names_[ZLANG_ARRAY_MAX_RANK];
     uint32_t foreach_rank_;

@@ -1,0 +1,5 @@
+function main(): clone int32 {
+    unique heap string[8] first = "uno";
+    unique heap string[8] second = first;
+    return 0;
+}

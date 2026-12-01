@@ -2825,6 +2825,23 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                                          : "declaration uses an unknown type");
             break;
         }
+        /* A unique heap string owns its buffer, so it can only be built or moved. */
+        if (statement->is_unique_heap_ && strcmp(statement->type_name_, "string") == 0 &&
+            statement->expression_ != ZLANG_NO_EXPRESSION && !statement->is_move_expression_) {
+            const zlang_ast_expression_t *const _string_source_k =
+                &context->program_->expressions_[statement->expression_];
+            const zlang_symbol_t *const _string_symbol_k =
+                _string_source_k->kind_ == zlang_expression_identifier_
+                    ? zlang_find_symbol(context, _string_source_k->name_)
+                    : NULL;
+            if (_string_symbol_k != NULL && _string_symbol_k->type_name_ != NULL &&
+                strcmp(_string_symbol_k->type_name_, "string") == 0) {
+                _result_k =
+                    zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                                 "a unique heap string can only be built or moved, not copied");
+                break;
+            }
+        }
         /* A value with a `unique` field is move-only: building it and moving the handle are the
            only ways to obtain one. */
         if (statement->expression_ != ZLANG_NO_EXPRESSION &&

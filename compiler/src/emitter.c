@@ -7634,7 +7634,56 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             _symbol_k->is_heap_handle_ = !_needs_storage_k;
             _symbol_k->is_shared_heap_ = statement->is_shared_heap_;
             _symbol_k->is_weak_heap_ = statement->is_weak_heap_;
+            if (_needs_storage_k && _heap_move_symbol_k != NULL) {
+                /* Moving a heap string transfers the buffer and clears the view and the storage of
+                   the source, so its release becomes a no-op. */
+                return zlang_append_text(emitter, "char *") &&
+                       zlang_append_text(emitter, _symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, " = ") &&
+                       zlang_append_text(emitter, _heap_move_symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, ";\n") && zlang_append_indent(emitter, depth) &&
+                       zlang_append_text(emitter, "zlang_string_t ") &&
+                       zlang_append_text(emitter, _symbol_k->generated_name_) &&
+                       zlang_append_text(emitter, " = ") &&
+                       zlang_append_text(emitter, _heap_move_symbol_k->generated_name_) &&
+                       zlang_append_text(emitter, ";\n") && zlang_append_indent(emitter, depth) &&
+                       zlang_append_text(emitter, _heap_move_symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, " = NULL;\n") &&
+                       zlang_append_indent(emitter, depth) &&
+                       zlang_append_text(emitter, _heap_move_symbol_k->generated_name_) &&
+                       zlang_append_text(emitter,
+                                         " = (zlang_string_t){ (char *)0, ZLANG_ZERO };\n") &&
+                       zlang_append_unused_guard(program, emitter, statement->name_,
+                                                 _symbol_k->generated_name_, depth);
+            }
             if (_needs_storage_k) {
+                /* A shared heap string initialized from another one shares its buffer: bind the
+                   same pointer and retain, instead of cloning the characters. */
+                const zlang_emitted_symbol_t *const _string_source_k =
+                    statement->is_shared_heap_ && _initializer_k != NULL &&
+                            _initializer_k->kind_ == zlang_expression_identifier_
+                        ? zlang_find_active_symbol(emitter, _initializer_k->name_)
+                        : NULL;
+                if (_string_source_k != NULL && _string_source_k->is_shared_heap_ &&
+                    _string_source_k->storage_name_[0] != '\0') {
+                    return zlang_append_text(emitter, "char *") &&
+                           zlang_append_text(emitter, _symbol_k->storage_name_) &&
+                           zlang_append_text(emitter, " = ") &&
+                           zlang_append_text(emitter, _string_source_k->storage_name_) &&
+                           zlang_append_text(emitter, ";\n") &&
+                           zlang_append_indent(emitter, depth) &&
+                           zlang_append_text(emitter, "zlang_string_t ") &&
+                           zlang_append_text(emitter, _symbol_k->generated_name_) &&
+                           zlang_append_text(emitter, " = ") &&
+                           zlang_append_text(emitter, _string_source_k->generated_name_) &&
+                           zlang_append_text(emitter, ";\n") &&
+                           zlang_append_indent(emitter, depth) &&
+                           zlang_append_text(emitter, "zlang_shared_retain(") &&
+                           zlang_append_text(emitter, _symbol_k->storage_name_) &&
+                           zlang_append_text(emitter, ");\n") &&
+                           zlang_append_unused_guard(program, emitter, statement->name_,
+                                                     _symbol_k->generated_name_, depth);
+                }
                 return zlang_emit_string_storage(program, statement, _symbol_k, emitter, depth,
                                                  false);
             }

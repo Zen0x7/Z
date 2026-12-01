@@ -1,0 +1,9 @@
+import { write } from "@std/io";
+
+function main(): clone int32 {
+    unique heap string[8] first = "uno";
+    unique heap string[8] second = move first;
+    write(second);
+    write("\n");
+    return 0;
+}

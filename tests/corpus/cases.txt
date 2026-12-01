@@ -239,6 +239,7 @@ tools/zc/tests/extern.zlang|diag:1001
 tools/zc/tests/extern_struct.zlang|diag:1001
 tools/zc/tests/forward_calls.zlang|ok
 tools/zc/tests/heap_aggregate_shared.zlang|ok
+tools/zc/tests/heap_string_move.zlang|ok
 tools/zc/tests/heap_string_shared.zlang|ok
 tools/zc/tests/heap_string_unique.zlang|ok
 tools/zc/tests/interfaces.zlang|ok
@@ -261,6 +262,7 @@ tools/zc/tests/negative/sequential_lock_order.zlang|diag:3018
 tools/zc/tests/negative/shared_cycle.zlang|diag:3020
 tools/zc/tests/negative/stack_overflow.zlang|diag:3006
 tools/zc/tests/negative/unique_field_copy.zlang|diag:3010
+tools/zc/tests/negative/unique_heap_string_copy.zlang|diag:3010
 tools/zc/tests/negative/unjoined_thread.zlang|diag:3012
 tools/zc/tests/negative/use_after_move.zlang|diag:2003
 tools/zc/tests/negative/value_result_without_destination.zlang|diag:3010

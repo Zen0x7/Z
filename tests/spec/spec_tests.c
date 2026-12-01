@@ -3562,6 +3562,33 @@ static void emits_weak_handle_retain_and_release(zlang_test_context_t *const con
                 strstr(_session.output_, "zlang_shared_weak_release(app_local_borrowed)") != NULL);
 }
 
+static void
+emits_one_body_for_a_parameter_that_states_its_shape(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function first(clone array[3] int32 values): clone int32 {\n"
+                                  "    return values[0];\n"
+                                  "}\n"
+                                  "function scale(reference array[3] int32 values): clone int32 {\n"
+                                  "    values[0] = 1;\n"
+                                  "    return values[0];\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack array[3] int32 data;\n"
+                                  "    return first(data) + scale(data);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The shape is part of the contract, so there is no per-call-site body and no name suffix. */
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "int32_t app_fn_first(zlang_gen_array_i32_3_t ") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_first_3_i32") == NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "int32_t app_fn_scale(zlang_gen_array_i32_3_t *app_param_values)") != NULL);
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "int32_t app_fn_first(") == 2U);
+}
+
 static void emits_a_stack_parameter_as_a_plain_value(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function total(stack clone int32 first,\n"

@@ -3116,7 +3116,47 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         const bool _is_array_type_k = _type_k->kind_ == zlang_token_array_;
         const bool _is_view_type_k = _type_k->kind_ == zlang_token_view_;
         const char *_parameter_type_k = NULL;
-        if (_is_array_type_k) {
+        bool _has_explicit_extents_k = false;
+        uint32_t _parameter_rank_k = 0U;
+        uint32_t _parameter_extents_k[ZLANG_ARRAY_MAX_RANK] = {0};
+        if (_is_array_type_k && zlang_parser_current(parser)->kind_ == zlang_token_array_ &&
+            parser->tokens_[parser->position_ + 1U].kind_ == zlang_token_left_bracket_) {
+            /* `array[3] int32` states the shape, which makes the signature concrete. */
+            zlang_parser_advance(parser);
+            while (zlang_parser_current(parser)->kind_ == zlang_token_left_bracket_) {
+                if (_parameter_rank_k >= ZLANG_ARRAY_MAX_RANK) {
+                    zlang_parser_unsupported(parser, "array rank exceeds the supported rank");
+                    return false;
+                }
+                zlang_parser_advance(parser);
+                const zlang_token_t *const _extent_k = zlang_parser_current(parser);
+                if (_extent_k->kind_ != zlang_token_integer_literal_ ||
+                    _extent_k->integer_value_ <= 0) {
+                    zlang_parser_unsupported(parser, "array extent requires a positive literal");
+                    return false;
+                }
+                _parameter_extents_k[_parameter_rank_k++] = (uint32_t)_extent_k->integer_value_;
+                zlang_parser_advance(parser);
+                if (!zlang_parser_expect(parser, zlang_token_right_bracket_,
+                                         "expected ']' after the array extent")) {
+                    return false;
+                }
+            }
+            const char *_element_type_k = NULL;
+            if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
+                if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
+                    return false;
+                }
+            } else if (zlang_parser_current(parser)->kind_ == zlang_token_view_) {
+                if (!zlang_parser_parse_view_type(parser, &_element_type_k)) {
+                    return false;
+                }
+            } else if (!zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
+                return false;
+            }
+            _parameter_type_k = _element_type_k;
+            _has_explicit_extents_k = true;
+        } else if (_is_array_type_k) {
             if (!zlang_parser_parse_typed_array(parser, &_parameter_type_k)) {
                 return false;
             }
@@ -3132,7 +3172,10 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
             return false;
         }
         zlang_parameter_t *const _parameter_k = &parser->parameters_[parser->parameter_count_++];
-        _parameter_k->type_name_ = _is_array_type_k ? NULL : _parameter_type_k;
+        /* An `array<T>` parameter takes its element type from the call-site shape, so it keeps no
+           type of its own; an `array[N] T` parameter states both and keeps the element type. */
+        _parameter_k->type_name_ =
+            (_is_array_type_k && !_has_explicit_extents_k) ? NULL : _parameter_type_k;
         _parameter_k->name_ = _parameter_name_k->text_;
         _parameter_k->is_array_ = _is_array_type_k;
         _parameter_k->is_view_ = _is_view_type_k;
@@ -3141,8 +3184,12 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         _parameter_k->is_const_ = _is_const_k;
         _parameter_k->is_reference_ = _is_reference_k;
         _parameter_k->storage_ = _parameter_storage_k;
+        _parameter_k->has_explicit_extents_ = _has_explicit_extents_k;
         memset(_parameter_k->extents_, 0, sizeof(_parameter_k->extents_));
-        _parameter_k->rank_ = 0U;
+        _parameter_k->rank_ = _has_explicit_extents_k ? _parameter_rank_k : 0U;
+        for (uint32_t _axis = 0U; _axis < _parameter_rank_k; ++_axis) {
+            _parameter_k->extents_[_axis] = _parameter_extents_k[_axis];
+        }
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
             break;
         }
@@ -4228,7 +4275,7 @@ static bool zlang_infer_function_array_shapes(zlang_program_t *program,
              _index < program->parameter_count_;
              ++_index) {
             zlang_parameter_t *const _parameter_k = &program->parameters_[_index];
-            if (!_parameter_k->is_array_) {
+            if (!_parameter_k->is_array_ || _parameter_k->has_explicit_extents_) {
                 continue;
             }
             _parameter_k->type_name_ = _shape_k->type_name_;

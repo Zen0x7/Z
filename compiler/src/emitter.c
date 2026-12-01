@@ -5069,7 +5069,10 @@ static bool zlang_function_has_inferred_array(const zlang_program_t *program,
     const size_t _end_k = function->parameter_start_ + function->parameter_count_;
     for (size_t _index = function->parameter_start_;
          _index < _end_k && _index < program->parameter_count_; ++_index) {
-        if (program->parameters_[_index].is_array_) {
+        /* An `array[N] T` parameter states its shape, so the function has one concrete body and the
+           caller cannot pick a different one. */
+        if (program->parameters_[_index].is_array_ &&
+            !program->parameters_[_index].has_explicit_extents_) {
             return true;
         }
     }
@@ -9141,7 +9144,8 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 const char *_parameter_type_name_k = _parameter_k->type_name_;
                 uint32_t _parameter_rank_k = _parameter_k->rank_;
                 const uint32_t *_parameter_extents_k = _parameter_k->extents_;
-                if (_parameter_k->is_array_ && _specialization_k != NULL) {
+                if (_parameter_k->is_array_ && _specialization_k != NULL &&
+                    !_parameter_k->has_explicit_extents_) {
                     _parameter_type_name_k = _specialization_k->type_name_;
                     _parameter_rank_k = _specialization_k->rank_;
                     _parameter_extents_k = _specialization_k->extents_;
@@ -9168,7 +9172,8 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                     }
                     if (_symbol_k != NULL) {
                         _symbol_k->is_array_ = true;
-                        _symbol_k->is_element_heap_ = _specialization_k->is_element_heap_;
+                        _symbol_k->is_element_heap_ =
+                            _specialization_k != NULL && _specialization_k->is_element_heap_;
                         _symbol_k->array_rank_ = _parameter_rank_k;
                         for (uint32_t _axis = 0U; _axis < _parameter_rank_k; ++_axis) {
                             _symbol_k->array_extents_[_axis] = _parameter_extents_k[_axis];
@@ -11442,7 +11447,8 @@ static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_
         const char *_parameter_type_name_k = _parameter_k->type_name_;
         uint32_t _parameter_rank_k = _parameter_k->rank_;
         const uint32_t *_parameter_extents_k = _parameter_k->extents_;
-        if (_parameter_k->is_array_ && _specialization_k != NULL) {
+        if (_parameter_k->is_array_ && _specialization_k != NULL &&
+            !_parameter_k->has_explicit_extents_) {
             _parameter_type_name_k = _specialization_k->type_name_;
             _parameter_rank_k = _specialization_k->rank_;
             _parameter_extents_k = _specialization_k->extents_;

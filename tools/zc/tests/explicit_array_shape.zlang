@@ -1,0 +1,19 @@
+function first(clone array[3] int32 values): clone int32 {
+    return values[0];
+}
+
+function grid(clone array[2][3] int32 cells): clone int32 {
+    return cells[0][1];
+}
+
+function scale(reference array[3] int32 values): clone int32 {
+    values[0] = 9;
+    return values[0];
+}
+
+function main(): clone int32 {
+    stack array[3] int32 data = {1, 2, 3};
+    stack array[2][3] int32 cells;
+    cells[0][1] = 5;
+    return first(data) + grid(cells) + scale(data);
+}

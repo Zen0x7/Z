@@ -47,14 +47,15 @@ docs:site/content/docs/specification/declarations.md:7|ok
 docs:site/content/docs/specification/emitted-c.md:0|ok
 docs:site/content/docs/specification/functions.md:0|diag:1001
 docs:site/content/docs/specification/functions.md:1|ok
-docs:site/content/docs/specification/functions.md:10|diag:2003
-docs:site/content/docs/specification/functions.md:2|ok
-docs:site/content/docs/specification/functions.md:3|diag:1004
+docs:site/content/docs/specification/functions.md:10|ok
+docs:site/content/docs/specification/functions.md:11|diag:2003
+docs:site/content/docs/specification/functions.md:2|diag:1004
+docs:site/content/docs/specification/functions.md:3|ok
 docs:site/content/docs/specification/functions.md:4|diag:1004
-docs:site/content/docs/specification/functions.md:5|ok
+docs:site/content/docs/specification/functions.md:5|diag:1004
 docs:site/content/docs/specification/functions.md:6|ok
-docs:site/content/docs/specification/functions.md:7|diag:2003
-docs:site/content/docs/specification/functions.md:8|ok
+docs:site/content/docs/specification/functions.md:7|ok
+docs:site/content/docs/specification/functions.md:8|diag:2003
 docs:site/content/docs/specification/functions.md:9|ok
 docs:site/content/docs/specification/generics.md:0|ok
 docs:site/content/docs/specification/generics.md:1|ok
@@ -237,6 +238,7 @@ tools/zc/tests/constraints.zlang|ok
 tools/zc/tests/do_while.zlang|ok
 tools/zc/tests/early_return_certificate.zlang|ok
 tools/zc/tests/emit_c.zlang|ok
+tools/zc/tests/explicit_array_shape.zlang|ok
 tools/zc/tests/extern.zlang|diag:1001
 tools/zc/tests/extern_struct.zlang|diag:1001
 tools/zc/tests/forward_calls.zlang|ok
@@ -256,6 +258,7 @@ tools/zc/tests/library_unit.zlang|ok
 tools/zc/tests/lock_order_across_calls.zlang|ok
 tools/zc/tests/match.zlang|ok
 tools/zc/tests/multidimensional.zlang|ok
+tools/zc/tests/negative/array_shape_mismatch.zlang|diag:2004
 tools/zc/tests/negative/call_lock_order.zlang|diag:3018
 tools/zc/tests/negative/clone_string_without_capacity.zlang|diag:1004
 tools/zc/tests/negative/cross_thread_borrow.zlang|diag:3016

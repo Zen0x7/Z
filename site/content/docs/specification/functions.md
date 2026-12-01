@@ -29,7 +29,23 @@ A `reference` parameter of a small value type with no mutational purpose produce
 
 A function with no return type emits `void`. A function with no parameters emits `(void)` in C, and unused parameters receive `(void)` guards. User functions are declared before their definitions, so a function may call one defined later. Functions have no access to mutable globals, because Zlang has none.
 
-Parameter and return types spell their element type. Arrays use `array<T>` in signatures; local array declarations still state their extents. Views use `view<T>`.
+Parameter and return types spell their element type. Views use `view<T>`.
+
+An array parameter either states its shape, `array[3] int32`, or leaves it to the call sites, `array<T>`:
+
+- `array[N] T` makes the shape part of the contract. The function has exactly one body, its C
+  signature uses the canonical shape type of the language, and every call site must pass an array of
+  that exact rank and extent (`ZLANG2004: call argument shape does not match the parameter shape`).
+  A `reference` parameter receives a pointer to that shape.
+- `array<T>` asks the compiler to specialize: one body per distinct shape found at the call sites.
+  That is why a function with no call site cannot be emitted this way
+  (`ZLANG3001: cannot infer function array shape`).
+
+```zlang
+function sum(clone array[3] int32 values): clone int32 { ... }   // one body
+function total(clone array<int32> values): clone int32 { ... }   // one body per call-site shape
+function first(clone view<int32> window): clone int32 { ... }
+```
 
 A parameter may state `stack` before its binding mode. The qualifier is a contract, not a C storage
 class: it promises the argument is a stack value, and it makes the stack limit a rule the signature

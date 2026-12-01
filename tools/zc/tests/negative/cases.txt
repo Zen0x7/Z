@@ -1,3 +1,4 @@
+array_shape_mismatch|2004|call argument shape does not match the parameter shape|8|18
 call_lock_order|3018|nested lock order is not strictly increasing|12|9
 clone_string_without_capacity|1004|a clone string result needs a destination buffer|7|32
 cross_thread_borrow|3016|borrowed owner crosses into spawned domain|5|60

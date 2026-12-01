@@ -193,6 +193,9 @@ typedef struct zlang_parameter_t {
     /* A `stack` qualifier states that the argument is stored on the stack, which turns the stack
        limit into a contract on the signature. `unspecified` means no qualifier was written. */
     zlang_storage_kind_t storage_;
+    /* An array parameter may state its extents (`array[3] int32`). The shape is then part of the
+       contract, so the function is emitted once instead of once per call-site shape. */
+    bool has_explicit_extents_;
 } zlang_parameter_t;
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)

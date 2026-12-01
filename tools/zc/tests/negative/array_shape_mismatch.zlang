@@ -1,0 +1,8 @@
+function first(clone array[3] int32 values): clone int32 {
+    return values[0];
+}
+
+function main(): clone int32 {
+    stack array[4] int32 data = {1, 2, 3, 4};
+    return first(data);
+}

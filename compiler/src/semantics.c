@@ -2322,6 +2322,30 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               _expression_index_k, statement,
                                               "call argument does not match the parameter type");
             }
+            /* A parameter that states its shape accepts exactly that shape. */
+            if (_parameter_k->is_array_ && _parameter_k->has_explicit_extents_) {
+                const zlang_ast_expression_t *const _shape_argument_k =
+                    _expression_index_k < context->program_->expression_count_
+                        ? &context->program_->expressions_[_expression_index_k]
+                        : NULL;
+                const zlang_symbol_t *const _shape_symbol_k =
+                    _shape_argument_k != NULL &&
+                            _shape_argument_k->kind_ == zlang_expression_identifier_
+                        ? zlang_find_symbol(context, _shape_argument_k->name_)
+                        : NULL;
+                bool _shape_matches_k =
+                    _shape_symbol_k != NULL && _shape_symbol_k->rank_ == _parameter_k->rank_;
+                for (uint32_t _axis = 0U; _shape_matches_k && _axis < _parameter_k->rank_;
+                     ++_axis) {
+                    _shape_matches_k =
+                        _shape_symbol_k->extents_[_axis] == _parameter_k->extents_[_axis];
+                }
+                if (!_shape_matches_k) {
+                    (void)zlang_report_expression(
+                        context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, _expression_index_k, statement,
+                        "call argument shape does not match the parameter shape");
+                }
+            }
             /* A clone parameter copies its argument, which a move-only value cannot allow. */
             if (!_parameter_k->is_reference_ &&
                 zlang_struct_has_unique_fields(context->program_, _expected_k) &&

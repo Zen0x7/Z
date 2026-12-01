@@ -5063,8 +5063,9 @@ static size_t zlang_find_function_index(const zlang_program_t *program, const ch
 
 static bool zlang_function_has_inferred_array(const zlang_program_t *program,
                                               const zlang_ast_statement_t *function) {
+    /* A return that states its shape pins the result, so nothing is left to specialize. */
     if (function->is_array_return_) {
-        return true;
+        return !function->has_explicit_return_extents_;
     }
     const size_t _end_k = function->parameter_start_ + function->parameter_count_;
     for (size_t _index = function->parameter_start_;

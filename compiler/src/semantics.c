@@ -2340,7 +2340,14 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                     _shape_matches_k =
                         _shape_symbol_k->extents_[_axis] == _parameter_k->extents_[_axis];
                 }
-                if (!_shape_matches_k) {
+                /* The declared shape also fixes the element storage, so an element-heap array does
+                   not bind a plain-element parameter. */
+                if (_shape_matches_k && _shape_symbol_k != NULL &&
+                    _shape_symbol_k->is_element_heap_) {
+                    (void)zlang_report_expression(
+                        context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, _expression_index_k, statement,
+                        "an element heap array does not match a plain element parameter");
+                } else if (!_shape_matches_k) {
                     (void)zlang_report_expression(
                         context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, _expression_index_k, statement,
                         "call argument shape does not match the parameter shape");
@@ -3814,6 +3821,38 @@ static bool zlang_validate_shape_index(const zlang_program_t *program, size_t in
     return true;
 }
 
+/* An index expression belongs to one function, so the walk starts at the statements of that
+   function's body. Scanning every expression in the program would check a caller's index against
+   another function's shape whenever both use the same parameter name. */
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_validate_shape_tree(const zlang_program_t *program, size_t index,
+                                      const zlang_ast_statement_t *function,
+                                      const zlang_inferred_shape_t *shape,
+                                      zlang_diagnostics_t *diagnostics, uint32_t depth) {
+    if (index == ZLANG_NO_EXPRESSION || index >= program->expression_count_ || depth > 64U) {
+        return true;
+    }
+    if (!zlang_validate_shape_index(program, index, function, shape, diagnostics)) {
+        return false;
+    }
+    const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];
+    if (!zlang_validate_shape_tree(program, _expression_k->left_, function, shape, diagnostics,
+                                   depth + 1U) ||
+        !zlang_validate_shape_tree(program, _expression_k->right_, function, shape, diagnostics,
+                                   depth + 1U)) {
+        return false;
+    }
+    for (size_t _argument = 0U;
+         _argument < _expression_k->argument_count_ && _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+         ++_argument) {
+        if (!zlang_validate_shape_tree(program, _expression_k->argument_indices_[_argument],
+                                       function, shape, diagnostics, depth + 1U)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool zlang_validate_inferred_shapes(const zlang_program_t *program,
                                            zlang_diagnostics_t *diagnostics) {
     for (size_t _shape = 0U; _shape < program->inferred_shape_count_; ++_shape) {
@@ -3823,8 +3862,11 @@ static bool zlang_validate_inferred_shapes(const zlang_program_t *program,
         }
         const zlang_ast_statement_t *const _function_k =
             &program->statements_[_shape_k->function_statement_];
-        for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
-            if (!zlang_validate_shape_index(program, _index, _function_k, _shape_k, diagnostics)) {
+        const size_t _body_end_k = _function_k->body_start_ + _function_k->body_count_;
+        for (size_t _statement = _function_k->body_start_;
+             _statement < _body_end_k && _statement < program->statement_count_; ++_statement) {
+            if (!zlang_validate_shape_tree(program, program->statements_[_statement].expression_,
+                                           _function_k, _shape_k, diagnostics, 0U)) {
                 return false;
             }
         }

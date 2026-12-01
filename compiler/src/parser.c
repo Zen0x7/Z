@@ -4134,7 +4134,8 @@ static bool zlang_parameter_has_array(const zlang_program_t *program,
     const size_t _end_k = function->parameter_start_ + function->parameter_count_;
     for (size_t _index = function->parameter_start_;
          _index < _end_k && _index < program->parameter_count_; ++_index) {
-        if (program->parameters_[_index].is_array_) {
+        if (program->parameters_[_index].is_array_ &&
+            !program->parameters_[_index].has_explicit_extents_) {
             return true;
         }
     }
@@ -4249,7 +4250,8 @@ static bool zlang_infer_function_array_shapes(zlang_program_t *program,
     for (size_t _statement = 0U; _statement < program->statement_count_; ++_statement) {
         zlang_ast_statement_t *const _function_k = &program->statements_[_statement];
         if (_function_k->kind_ != zlang_statement_function_ ||
-            (!_function_k->is_array_return_ && !zlang_parameter_has_array(program, _function_k))) {
+            ((!_function_k->is_array_return_ || _function_k->has_explicit_return_extents_) &&
+             !zlang_parameter_has_array(program, _function_k))) {
             continue;
         }
         const zlang_ast_statement_t *_shape_k = NULL;

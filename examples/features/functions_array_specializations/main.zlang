@@ -1,5 +1,11 @@
 import { write } from "@std/io";
-function first(clone array<int32> source): clone int32 {
+
+/* The shape is part of the signature, so the two functions differ by shape, not by call site. */
+function corner(clone array[2][3] int32 source): clone int32 {
+    return source[0][0];
+}
+
+function head(clone array[4] int32 source): clone int32 {
     return source[0];
 }
 
@@ -9,9 +15,9 @@ function main(): clone int32 {
     stack array[4] int32 line;
     line[0] = 9;
 
-    write(first(grid));
+    write(corner(grid));
     write(" ");
-    write(first(line));
+    write(head(line));
     write("\n");
 
     return 0;

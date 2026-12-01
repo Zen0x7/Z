@@ -609,26 +609,24 @@ static void infers_local_array_shape(zlang_test_context_t *const context) {
                 strstr(_session.output_, "zlang_gen_array_set_2_i32(app_local_grid.data_") != NULL);
 }
 
-static void infers_array_function_shape(zlang_test_context_t *const context) {
+static void emits_an_explicit_array_shape_signature(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function abc(clone array<int32> value): clone array<int32> {\n"
-                                  "    stack array result;\n"
-                                  "    return result;\n"
-                                  "}\n"
-                                  "stack array[2][3] int32 grid;\n"
-                                  "stack array[2][3] int32 copied = abc(grid);";
+    const char *const _source_k =
+        "function abc(clone array[2][3] int32 value): clone array[2][3] int32 {\n"
+        "    stack array[2][3] int32 result;\n"
+        "    return result;\n"
+        "}\n"
+        "stack array[2][3] int32 grid;\n"
+        "stack array[2][3] int32 copied = abc(grid);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context,
-                strstr(_session.output_,
-                       "zlang_gen_array_i32_2_3_t app_fn_abc_2_3_i32(zlang_gen_array_i32_2_3_t "
-                       "app_param_value)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_gen_array_i32_2_3_t app_fn_abc(zlang_gen_array_i32_2_3_t "
+                                "app_param_value)") != NULL);
     ZLANG_CHECK(
         context,
-        strstr(
-            _session.output_,
-            "zlang_gen_array_i32_2_3_t app_local_copied = app_fn_abc_2_3_i32(app_local_grid);") !=
-            NULL);
+        strstr(_session.output_,
+               "zlang_gen_array_i32_2_3_t app_local_copied = app_fn_abc(app_local_grid);") != NULL);
 }
 
 static void rejects_unknown_array_extent(zlang_test_context_t *const context) {
@@ -704,22 +702,31 @@ static void emits_array_record_field_access(zlang_test_context_t *const context)
                        "zlang_gen_array_get_2_i32(app_local_matrix.cells_.data_, 2, 3") != NULL);
 }
 
-static void emits_multiple_array_specializations(zlang_test_context_t *const context) {
+static void emits_one_body_per_declared_shape(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "function stamp(clone array<int32> source): clone array<int32> {\n"
-        "    stack array result;\n"
+        "function stamp(clone array[2][3] int32 source): clone array[2][3] int32 {\n"
+        "    stack array[2][3] int32 result;\n"
         "    return result;\n"
+        "}\n"
+        "function mark(clone array[4] int32 source): clone int32 {\n"
+        "    return source[0];\n"
         "}\n"
         "stack array[2][3] int32 grid;\n"
         "stack array[2][3] int32 copied = stamp(grid);\n"
         "stack array[4] int32 line;\n"
-        "stack array[4] int32 copied2 = stamp(line);";
+        "stack int32 head = mark(line);";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_stamp_2_3_i32") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_stamp_4_i32") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_stamp_i32(") == NULL);
+    /* Each declaration has exactly one body, and its name carries no shape suffix. */
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "zlang_gen_array_i32_2_3_t app_fn_stamp(zlang_gen_array_i32_2_3_t ") !=
+                    NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_stamp_2_3_i32") == NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "int32_t app_fn_mark(zlang_gen_array_i32_4_t ") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_mark_4_i32") == NULL);
 }
 
 static void emits_three_dimensional_arrays(zlang_test_context_t *const context) {
@@ -2273,7 +2280,7 @@ static void rejects_duplicate_variant_constructor(zlang_test_context_t *const co
 
 static void emits_typed_array_signature(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function sum(clone array<int32> values): clone int32 {\n"
+    const char *const _source_k = "function sum(clone array[4] int32 values): clone int32 {\n"
                                   "    return values[0];\n"
                                   "}\n"
                                   "function main(): clone int32 {\n"
@@ -2282,7 +2289,10 @@ static void emits_typed_array_signature(zlang_test_context_t *const context) {
                                   "}";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_sum_4_i32") != NULL);
+    /* The shape is in the signature, so the emitted name carries no shape suffix. */
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "int32_t app_fn_sum(zlang_gen_array_i32_4_t ") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_sum(app_local_data)") != NULL);
 }
 
 static void emits_typed_view_parameter(zlang_test_context_t *const context) {
@@ -2600,7 +2610,7 @@ static void emits_deep_struct_clone(zlang_test_context_t *const context) {
 
 static void emits_deep_string_array_clone(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function copy(): clone array<string> {\n"
+    const char *const _source_k = "function copy(): clone array[2] string {\n"
                                   "    stack array[2] string[8] names = {\"a\", \"b\"};\n"
                                   "    return names;\n"
                                   "}\n"
@@ -3374,19 +3384,20 @@ static void rejects_spawned_function_static_storage(zlang_test_context_t *const 
                                                     ZLANG_DIAGNOSTIC_OWNERSHIP_ESCAPE));
 }
 
-static void emits_storage_specific_function_body(zlang_test_context_t *const context) {
+/* A declared shape pins the element storage too, so an element-heap array cannot bind it. */
+static void
+rejects_an_element_heap_argument_for_a_plain_shape(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function fill(clone array<int32> values) { return; }\n"
+    const char *const _source_k = "function fill(clone array[4] int32 values) { return; }\n"
                                   "function main(): clone int32 {\n"
-                                  "    stack array[4] int32 inline_values;\n"
                                   "    stack array[4] unique heap int32 owned_values;\n"
-                                  "    fill(inline_values);\n"
                                   "    fill(owned_values);\n"
                                   "    return 0;\n"
                                   "}\n";
 
-    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "_eh") != NULL);
+    (void)zlang_spec_transpile(&_session, _source_k);
+    ZLANG_CHECK(context,
+                zlang_spec_count_diagnostics(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) > 0U);
 }
 
 static void emits_executor_strand_and_timer(zlang_test_context_t *const context) {

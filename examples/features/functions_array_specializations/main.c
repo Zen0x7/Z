@@ -20,6 +20,10 @@ static inline uint32_t zlang_gen_array_offset_2(uint32_t extent_0, uint32_t exte
     return extent_1 * index_0 + index_1;
 }
 
+static inline int32_t zlang_gen_array_get_2_i32(const int32_t *data_, uint32_t extent_0, uint32_t extent_1, uint32_t index_0, uint32_t index_1) {
+    return data_[zlang_gen_array_offset_2(extent_0, extent_1, index_0, index_1)];
+}
+
 static inline void zlang_gen_array_set_2_i32(int32_t *data_, uint32_t extent_0, uint32_t extent_1, uint32_t index_0, uint32_t index_1, int32_t value_) {
     data_[zlang_gen_array_offset_2(extent_0, extent_1, index_0, index_1)] = value_;
 }
@@ -53,15 +57,16 @@ static const zlang_string_t zlang_gen_literal_1 = { zlang_gen_literal_1_data, ZL
 
 /* generated function prototypes */
 
-int32_t app_fn_first_2_3_i32(zlang_gen_array_i32_2_3_t app_param_source);
-int32_t app_fn_first_4_i32(zlang_gen_array_i32_4_t app_param_source);
+int32_t app_fn_corner(zlang_gen_array_i32_2_3_t app_param_source);
+int32_t app_fn_head(zlang_gen_array_i32_4_t app_param_source);
 int32_t app_fn_main(void);
 
-int32_t app_fn_first_2_3_i32(zlang_gen_array_i32_2_3_t app_param_source) {
-    return zlang_array_get_i32(app_param_source.data_, 0, 2);
+/* The shape is part of the signature, so the two functions differ by shape, not by call site. */
+int32_t app_fn_corner(zlang_gen_array_i32_2_3_t app_param_source) {
+    return zlang_gen_array_get_2_i32(app_param_source.data_, 2, 3, 0, 0);
 }
 
-int32_t app_fn_first_4_i32(zlang_gen_array_i32_4_t app_param_source_2) {
+int32_t app_fn_head(zlang_gen_array_i32_4_t app_param_source_2) {
     return zlang_array_get_i32(app_param_source_2.data_, 0, 4);
 }
 
@@ -74,9 +79,9 @@ int32_t app_fn_main(void) {
 
     app_local_line.data_[0] = 9;
 
-    zlang_std_io_write_i32(app_fn_first_2_3_i32(app_local_grid));
+    zlang_std_io_write_i32(app_fn_corner(app_local_grid));
     zlang_std_io_write_string(zlang_gen_literal_0);
-    zlang_std_io_write_i32(app_fn_first_4_i32(app_local_line));
+    zlang_std_io_write_i32(app_fn_head(app_local_line));
     zlang_std_io_write_string(zlang_gen_literal_1);
 
     return 0;

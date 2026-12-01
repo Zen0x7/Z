@@ -1,0 +1,15 @@
+function corner(clone array[2][3] int32 source): clone int32 {
+    return source[0][0];
+}
+
+function head(clone array[4] int32 source): clone int32 {
+    return source[0];
+}
+
+function main(): clone int32 {
+    stack array[2][3] int32 grid;
+    stack array[4] int32 line;
+    grid[0][0] = 7;
+    line[0] = 9;
+    return corner(grid) + head(line);
+}

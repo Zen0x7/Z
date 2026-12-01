@@ -55,10 +55,10 @@ static const zlang_string_t zlang_gen_literal_0 = { zlang_gen_literal_0_data, ZL
 
 /* generated function prototypes */
 
-zlang_gen_array_i32_2_3_t app_fn_stamp_2_3_i32(zlang_gen_array_i32_2_3_t app_param_source);
+zlang_gen_array_i32_2_3_t app_fn_stamp(zlang_gen_array_i32_2_3_t app_param_source);
 int32_t app_fn_main(void);
 
-zlang_gen_array_i32_2_3_t app_fn_stamp_2_3_i32(zlang_gen_array_i32_2_3_t app_param_source) {
+zlang_gen_array_i32_2_3_t app_fn_stamp(zlang_gen_array_i32_2_3_t app_param_source) {
     zlang_gen_array_i32_2_3_t app_local_result = { { 0, 0, 0, 0, 0, 0 } };
 
     zlang_gen_array_set_2_i32(app_local_result.data_, 2, 3, 0, 1, zlang_add_i32(zlang_gen_array_get_2_i32(app_param_source.data_, 2, 3, 0, 1), 1));
@@ -71,7 +71,7 @@ int32_t app_fn_main(void) {
 
     zlang_gen_array_set_2_i32(app_local_grid.data_, 2, 3, 0, 1, 5);
 
-    zlang_gen_array_i32_2_3_t app_local_stamped = app_fn_stamp_2_3_i32(app_local_grid);
+    zlang_gen_array_i32_2_3_t app_local_stamped = app_fn_stamp(app_local_grid);
     zlang_std_io_write_i32(zlang_gen_array_get_2_i32(app_local_stamped.data_, 2, 3, 0, 1));
     zlang_std_io_write_string(zlang_gen_literal_0);
 

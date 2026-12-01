@@ -35,6 +35,9 @@ static const zlang_ast_statement_t *zlang_find_field_owner(const zlang_program_t
                                                            uint32_t limit);
 static bool zlang_emit_clone_rebind(const zlang_program_t *program, zlang_emitter_t *emitter,
                                     const char *type_name, const char *generated_name);
+static bool zlang_type_needs_clone(const zlang_program_t *program, const char *type_name);
+static bool zlang_emit_aggregate_clone(const zlang_program_t *program, zlang_emitter_t *emitter,
+                                       const char *type_name, const char *generated_name);
 static bool zlang_type_requires_deep_clone(const zlang_program_t *program, zlang_emitter_t *emitter,
                                            const char *type_name, uint32_t depth);
 static const zlang_ast_statement_t *zlang_find_method(const zlang_program_t *program,
@@ -7886,6 +7889,20 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 return false;
             }
         }
+        /* A struct copy keeps one reference per owning field, so retain them here. A constructor
+           call already built a fresh value. */
+        /* A constructor call and a function call returning the struct already produced an owned
+           value; anything else is a copy that needs its own references. */
+        const bool _fresh_value_k =
+            _initializer_k != NULL && (_initializer_k->kind_ == zlang_expression_construct_ ||
+                                       _initializer_k->kind_ == zlang_expression_call_);
+        if (!_fresh_value_k && statement->expression_ != ZLANG_NO_EXPRESSION &&
+            zlang_type_needs_clone(program, statement->type_name_)) {
+            if (!zlang_append_indent(emitter, depth) ||
+                !zlang_emit_aggregate_clone(program, emitter, statement->type_name_, _name)) {
+                return false;
+            }
+        }
         const bool _guard_ok_k =
             zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
         if (!_guard_ok_k) {
@@ -8433,7 +8450,15 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                            !zlang_append_text(emitter, emitter->current_return_storage_name_) ||
                            !zlang_append_text(emitter, ", app_return_capacity)")
                      : false) ||
-                !zlang_append_text(emitter, ";\n") ||
+                !zlang_append_text(emitter, ";\n")) {
+                return false;
+            }
+            /* The returned copy carries its own references, so retain the owning fields before the
+               locals are released. */
+            if ((zlang_type_needs_clone(program, emitter->current_return_type_) &&
+                 (!zlang_append_indent(emitter, depth) ||
+                  !zlang_emit_aggregate_clone(program, emitter, emitter->current_return_type_,
+                                              _value_name_k))) ||
                 !zlang_emit_lifetime_releases(emitter, statement, false, depth) ||
                 !zlang_append_indent(emitter, depth) || !zlang_append_text(emitter, "return ") ||
                 !zlang_append_text(emitter, _value_name_k) || !zlang_append_text(emitter, ";\n")) {
@@ -9858,6 +9883,7 @@ static bool zlang_struct_has_owning_fields(const zlang_program_t *program,
 }
 
 static const char destroy_prefix_k[] = "app_destroy_";
+static const char clone_prefix_k[] = "app_clone_";
 
 static bool zlang_destroy_function_name(const char *struct_name, char *output, size_t capacity) {
     if (struct_name == NULL || output == NULL) {
@@ -9878,6 +9904,45 @@ static bool zlang_destroy_function_name(const char *struct_name, char *output, s
     }
     output[_prefix_k + _length_k] = '\0';
     return true;
+}
+
+/* Retain every owning field after a struct value is copied, so the copy can release its own
+   references. A `unique` field makes the value non-copyable, which the semantic pass rejects. */
+static bool zlang_emit_clone_helper(const zlang_program_t *program, zlang_emitter_t *emitter,
+                                    const zlang_ast_statement_t *structure,
+                                    const zlang_emitted_user_type_t *entry) {
+    char _lower_k[ZLANG_EMITTED_NAME_CAPACITY];
+    char _clone_k[ZLANG_EMITTED_NAME_CAPACITY];
+    zlang_lower_name(structure->name_, _lower_k, sizeof(_lower_k));
+    if (!zlang_assemble_name(clone_prefix_k, _lower_k, "", _clone_k, sizeof(_clone_k))) {
+        return false;
+    }
+    if (!zlang_append_text(emitter, "static void ") || !zlang_append_text(emitter, _clone_k) ||
+        !zlang_append_text(emitter, "(") || !zlang_append_text(emitter, entry->type_name_) ||
+        !zlang_append_text(emitter, " *value) {\n")) {
+        return false;
+    }
+    const size_t _end_k = structure->body_start_ + structure->body_count_;
+    for (size_t _field = structure->body_start_;
+         _field < _end_k && _field < program->statement_count_; ++_field) {
+        const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+        if (_field_k->kind_ != zlang_statement_declaration_ ||
+            _field_k->storage_ != zlang_storage_kind_heap_ ||
+            (!_field_k->is_shared_heap_ && !_field_k->is_weak_heap_)) {
+            continue;
+        }
+        if (!zlang_append_text(emitter, "    if (value->") ||
+            !zlang_append_field_name(emitter, _field_k->name_) ||
+            !zlang_append_text(emitter, " != NULL) { ") ||
+            !zlang_append_text(emitter, _field_k->is_weak_heap_ ? "zlang_shared_weak_retain("
+                                                                : "zlang_shared_retain(") ||
+            !zlang_append_text(emitter, "value->") ||
+            !zlang_append_field_name(emitter, _field_k->name_) ||
+            !zlang_append_text(emitter, "); }\n")) {
+            return false;
+        }
+    }
+    return zlang_append_text(emitter, "}\n\n");
 }
 
 static bool zlang_emit_destroy_functions(const zlang_program_t *program, zlang_emitter_t *emitter) {
@@ -9921,6 +9986,9 @@ static bool zlang_emit_destroy_functions(const zlang_program_t *program, zlang_e
             }
         }
         if (!zlang_append_text(emitter, "}\n\n")) {
+            return false;
+        }
+        if (!zlang_emit_clone_helper(program, emitter, _statement_k, _entry_k)) {
             return false;
         }
         _emitted_k = true;
@@ -10639,6 +10707,28 @@ static bool zlang_emit_rebind_helpers(const zlang_program_t *program, zlang_emit
         }
     }
     return true;
+}
+
+/* `app_clone_<type>(&value)` retains the owning fields of a copied struct value. */
+static bool zlang_type_needs_clone(const zlang_program_t *program, const char *type_name) {
+    const zlang_ast_statement_t *const _structure_k =
+        zlang_find_struct_statement(program, type_name);
+    return _structure_k != NULL && zlang_struct_has_owning_fields(program, _structure_k);
+}
+
+static bool zlang_emit_aggregate_clone(const zlang_program_t *program, zlang_emitter_t *emitter,
+                                       const char *type_name, const char *generated_name) {
+    if (!zlang_type_needs_clone(program, type_name)) {
+        return true;
+    }
+    char _lower_k[ZLANG_EMITTED_NAME_CAPACITY];
+    char _clone_k[ZLANG_EMITTED_NAME_CAPACITY];
+    zlang_lower_name(type_name, _lower_k, sizeof(_lower_k));
+    if (!zlang_assemble_name(clone_prefix_k, _lower_k, "", _clone_k, sizeof(_clone_k))) {
+        return false;
+    }
+    return zlang_append_text(emitter, _clone_k) && zlang_append_text(emitter, "(&") &&
+           zlang_append_text(emitter, generated_name) && zlang_append_text(emitter, ");\n");
 }
 
 static bool zlang_emit_clone_rebind(const zlang_program_t *program, zlang_emitter_t *emitter,

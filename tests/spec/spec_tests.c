@@ -2972,7 +2972,8 @@ static void emits_heap_array_block(zlang_test_context_t *const context) {
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
-                strstr(_session.output_, "zlang_heap_allocate(sizeof(zlang_gen_array_string_4_oh_t))") != NULL);
+                strstr(_session.output_,
+                       "zlang_heap_allocate(sizeof(zlang_gen_array_string_4_oh_t))") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "#define app_local_myvar") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "app_local_myvar.data_[zlang_gen_index") != NULL);
     ZLANG_CHECK(context,
@@ -3146,8 +3147,8 @@ static void emits_heap_array_with_owning_string_slots(zlang_test_context_t *cons
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_t *data_[") != NULL);
     ZLANG_CHECK(context,
-                strstr(_session.output_, "zlang_heap_allocate(sizeof(zlang_gen_array_string_4_eh_oh_t))") !=
-                    NULL);
+                strstr(_session.output_,
+                       "zlang_heap_allocate(sizeof(zlang_gen_array_string_4_eh_oh_t))") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_string_heap_allocate") != NULL);
     ZLANG_CHECK(context,
                 strstr(_session.output_, "zlang_heap_release(zlang_gen_names_storage") != NULL);

@@ -900,8 +900,11 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
             continue;
         }
         for (size_t _owner = 0U; _owner < plan->owner_count_; ++_owner) {
+            /* An owner whose scope ended before this statement cannot leak here: its release
+               lives inside that scope, which does not dominate a return outside it. */
             if (plan->owners_[_owner].function_ != function ||
                 plan->owners_[_owner].mask_ != mask || plan->owners_[_owner].native_transferred_ ||
+                plan->owners_[_owner].scope_end_ <= _index_k ||
                 !zlang_ownership_has(_out_k[_node].live_, _owner) ||
                 zlang_ownership_has_release(plan, _statement_k, mask, _owner)) {
                 continue;

@@ -254,11 +254,13 @@ tools/zc/tests/match.zlang|ok
 tools/zc/tests/multidimensional.zlang|ok
 tools/zc/tests/negative/call_lock_order.zlang|diag:3018
 tools/zc/tests/negative/cross_thread_borrow.zlang|diag:3016
+tools/zc/tests/negative/heap_array_copy.zlang|diag:1004
 tools/zc/tests/negative/heap_owner_required.zlang|diag:3021
 tools/zc/tests/negative/indirect_shared_cycle.zlang|diag:3020
 tools/zc/tests/negative/invalid_lock_order.zlang|diag:3018
 tools/zc/tests/negative/recursion_required.zlang|diag:3022
 tools/zc/tests/negative/sequential_lock_order.zlang|diag:3018
+tools/zc/tests/negative/shared_container_owning_elements.zlang|diag:1004
 tools/zc/tests/negative/shared_cycle.zlang|diag:3020
 tools/zc/tests/negative/stack_overflow.zlang|diag:3006
 tools/zc/tests/negative/unique_field_copy.zlang|diag:3010

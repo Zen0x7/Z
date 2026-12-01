@@ -1,0 +1,5 @@
+function main(): clone int32 {
+    shared heap array[2] int32 first;
+    shared heap array[2] int32 second = first;
+    return 0;
+}

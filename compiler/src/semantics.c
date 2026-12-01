@@ -2950,6 +2950,25 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 break;
             }
         }
+        /* A shared container cannot own its elements yet: the block has no destructor that
+           releases them, so a second holder would double free. */
+        if ((statement->is_shared_heap_ || statement->is_weak_heap_) &&
+            statement->is_element_heap_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                     "a shared container cannot own heap elements");
+            break;
+        }
+        /* A heap array handle is built in place; sharing or moving the container is not modelled
+           yet, so an initializer from another array is a copy the compiler cannot honour. */
+        if (statement->storage_ == zlang_storage_kind_heap_ &&
+            statement->expression_ != ZLANG_NO_EXPRESSION &&
+            statement->expression_ < context->program_->expression_count_ &&
+            context->program_->expressions_[statement->expression_].kind_ ==
+                zlang_expression_identifier_) {
+            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                                     "a heap array is built in place and cannot be copied");
+            break;
+        }
         if (statement->is_move_expression_) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
                                      "move requires heap storage or a value return");

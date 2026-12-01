@@ -1,0 +1,6 @@
+function main(): clone int32 {
+    shared heap array[2] unique heap int32 items;
+    unique heap int32 first = 1;
+    items[0] = move first;
+    return 0;
+}

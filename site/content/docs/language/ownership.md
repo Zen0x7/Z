@@ -135,8 +135,14 @@ unique heap string[8] name = "hola";
 shared heap string[8] other = "chao";
 ```
 
-A heap string needs an explicit capacity (`string[N]`); copying one copies its characters into the
-target's own buffer, and the ownership kind governs when that buffer is released.
+A `shared heap string[N]` initialized from another one shares the buffer and retains it; a
+`unique heap string[N]` is move-only, so `move` transfers the buffer and clears the source. A heap
+string needs an explicit capacity.
+
+Arrays carry two axes: the container's storage and ownership, and the element's. `unique heap
+array[N] T` and `shared heap array[N] T` build the block in place, and a shared container cannot own
+`heap` elements yet because the block has no destructor that releases them. Copying a heap array is
+rejected until that destructor exists: build it in place instead.
 
 ## Upgrading a weak handle
 

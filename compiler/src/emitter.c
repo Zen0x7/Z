@@ -863,7 +863,8 @@ static bool zlang_emit_lifetime_releases(zlang_emitter_t *emitter,
                 !zlang_append_text(emitter, "}\n") ||
                 (_symbol_k->storage_name_[0] != '\0' &&
                  (!zlang_append_indent(emitter, depth) ||
-                  !zlang_append_text(emitter, "zlang_heap_release(") ||
+                  !zlang_append_text(emitter, _symbol_k->is_shared_heap_ ? "zlang_shared_release("
+                                                                         : "zlang_heap_release(") ||
                   !zlang_append_text(emitter, _symbol_k->storage_name_) ||
                   !zlang_append_text(emitter, ");\n")))) {
                 return false;
@@ -8108,14 +8109,21 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             }
         }
         if (_heap_array_k && _array_symbol_k != NULL) {
+            /* The container carries its own ownership kind, independent of the element's. */
+            const bool _shared_container_k = statement->is_shared_heap_;
+            if (_shared_container_k) {
+                _array_symbol_k->is_shared_heap_ = true;
+            }
             if (!zlang_append_text(emitter, _entry_k->type_name_) ||
                 !zlang_append_text(emitter, " *") ||
                 !zlang_append_text(emitter, _array_symbol_k->storage_name_) ||
-                !zlang_append_text(emitter, " = zlang_heap_allocate(sizeof(") ||
+                !zlang_append_text(emitter, _shared_container_k
+                                                ? " = zlang_shared_allocate(sizeof("
+                                                : " = zlang_heap_allocate(sizeof(") ||
                 !zlang_append_text(emitter, _entry_k->type_name_) ||
-                !zlang_append_text(emitter, "));\n") || !zlang_append_indent(emitter, depth) ||
-                !zlang_append_text(emitter, "#define ") || !zlang_append_text(emitter, _name) ||
-                !zlang_append_text(emitter, " (*") ||
+                !zlang_append_text(emitter, _shared_container_k ? "), NULL);\n" : "));\n") ||
+                !zlang_append_indent(emitter, depth) || !zlang_append_text(emitter, "#define ") ||
+                !zlang_append_text(emitter, _name) || !zlang_append_text(emitter, " (*") ||
                 !zlang_append_text(emitter, _array_symbol_k->storage_name_) ||
                 !zlang_append_text(emitter, ")\n") || !zlang_append_indent(emitter, depth)) {
                 return false;

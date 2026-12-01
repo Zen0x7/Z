@@ -2432,17 +2432,19 @@ static bool zlang_validate_declaration_copy(zlang_semantic_context_t *context,
    cannot release yet. */
 static bool zlang_validate_array_declaration(zlang_semantic_context_t *context,
                                              const zlang_ast_statement_t *statement) {
-    if ((statement->is_shared_heap_ || statement->is_weak_heap_) && statement->is_element_heap_) {
+    /* A shared container owns its elements through the generated block destructor. */
+    if (statement->is_weak_heap_ && statement->is_element_heap_) {
         return zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                            "a shared container cannot own heap elements");
+                            "a weak container cannot own heap elements");
     }
     if (statement->storage_ == zlang_storage_kind_heap_ &&
         statement->expression_ != ZLANG_NO_EXPRESSION &&
         statement->expression_ < context->program_->expression_count_ &&
         context->program_->expressions_[statement->expression_].kind_ ==
-            zlang_expression_identifier_) {
+            zlang_expression_identifier_ &&
+        !statement->is_shared_heap_) {
         return zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                            "a heap array is built in place and cannot be copied");
+                            "a unique heap array is built in place and cannot be copied");
     }
     return true;
 }

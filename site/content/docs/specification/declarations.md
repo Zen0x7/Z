@@ -42,9 +42,12 @@ inner scope are diagnostics. Assignment to a `const` declaration is rejected.
 ## Arrays and bounded strings
 
 ```zlang
-stack array[4] int32 values = {1, 2, 3};
-stack array[2] string[8] names = {"a", "b"};
-stack array[2][3] unique heap int32 slots;
+function main(): clone int32 {
+    stack array[4] int32 values = {1, 2, 3};
+    stack array[2] string[8] names = {"a", "b"};
+    stack array[2][3] unique heap int32 slots;
+    return values[0];
+}
 ```
 
 An unbounded array needs either an explicit extent or a non-empty initializer. A too-long

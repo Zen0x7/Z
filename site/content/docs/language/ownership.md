@@ -139,10 +139,14 @@ A `shared heap string[N]` initialized from another one shares the buffer and ret
 `unique heap string[N]` is move-only, so `move` transfers the buffer and clears the source. A heap
 string needs an explicit capacity.
 
-Arrays carry two axes: the container's storage and ownership, and the element's. `unique heap
-array[N] T` and `shared heap array[N] T` build the block in place, and a shared container cannot own
-`heap` elements yet because the block has no destructor that releases them. Copying a heap array is
-rejected until that destructor exists: build it in place instead.
+Arrays carry two axes: the container's storage and ownership, and the element's. Two heap arrays
+with the same shape share one C type. `shared heap array[N] T` builds the block in place and shares
+it: a second handle retains the block instead of copying it. When the container owns `heap` elements,
+a generated block destructor releases them as the last strong holder drops, so the elements are not
+released at each holder's scope end.
+
+A `unique heap array[N] T` is built in place and cannot be copied; only a shared container is
+shareable today.
 
 ## Upgrading a weak handle
 

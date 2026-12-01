@@ -58,6 +58,8 @@ static const zlang_ast_statement_t *zlang_effective_method(const zlang_program_t
 static bool zlang_emit_base_chain(zlang_emitter_t *emitter, uint32_t depth, bool is_reference);
 static bool zlang_expression_is_handle(const zlang_program_t *program,
                                        const zlang_emitter_t *emitter, size_t index);
+static void zlang_mark_canonical_shape(const zlang_program_t *program,
+                                       const zlang_ast_statement_t *target);
 static const struct zlang_emitted_symbol_t *zlang_find_active_symbol(const zlang_emitter_t *emitter,
                                                                      const char *source_name);
 static const zlang_emitted_function_t *
@@ -834,7 +836,9 @@ static bool zlang_emit_lifetime_releases(zlang_emitter_t *emitter,
         if (_symbol_k == NULL) {
             return false;
         }
-        if (zlang_lifetime_release_is_element_heap(emitter->lifetime_, statement, is_fallthrough,
+        /* A shared container's elements belong to the block: its destructor releases them. */
+        if (!_symbol_k->is_shared_heap_ &&
+            zlang_lifetime_release_is_element_heap(emitter->lifetime_, statement, is_fallthrough,
                                                    emitter->current_move_mask_, _index - 1U)) {
             char _loop_name[32];
             const int _loop_written_k =
@@ -1206,11 +1210,12 @@ static bool zlang_make_sequence_names(const zlang_program_t *program, zlang_emit
             program, emitter, statement->type_name_, statement->rank_, statement->extents_,
             statement->is_element_heap_, statement->storage_ == zlang_storage_kind_heap_,
             _canonical_name, sizeof(_canonical_name));
+        const bool _canonical_type_k = statement->use_canonical_type_;
         const bool _type_name_ok_k =
-            statement->use_canonical_type_
+            _canonical_type_k
                 ? zlang_copy_name(_canonical_name, type_name, capacity)
                 : zlang_assemble_name("app_array_", _lower_base, "_t", type_name, capacity);
-        if ((statement->use_canonical_type_ && !_canonical_k) || !_type_name_ok_k ||
+        if ((_canonical_type_k && !_canonical_k) || !_type_name_ok_k ||
             !zlang_assemble_name("ZLANG_", _upper_base, "_CAPACITY", capacity_macro, capacity) ||
             !zlang_assemble_name("ZLANG_", _upper_base, "_ELEMENT_CAPACITY", element_macro,
                                  capacity)) {
@@ -1236,7 +1241,7 @@ static bool zlang_make_sequence_names(const zlang_program_t *program, zlang_emit
                 }
             }
         }
-        if (statement->use_canonical_type_ && zlang_generated_name_used(emitter, type_name)) {
+        if (_canonical_type_k && zlang_generated_name_used(emitter, type_name)) {
             return true;
         }
         bool _used_k =
@@ -1272,6 +1277,11 @@ static bool zlang_collect_sequences(zlang_emitter_t *emitter, const zlang_progra
         if (_statement_k->kind_ != zlang_statement_array_declaration_ ||
             zlang_find_sequence_entry(program, emitter, _statement_k) != NULL) {
             continue;
+        }
+        /* Two heap blocks with the same shape share one C type, so a handle can be passed to a
+           function that declares the same array shape. */
+        if (_statement_k->storage_ == zlang_storage_kind_heap_) {
+            zlang_mark_canonical_shape(program, _statement_k);
         }
         if (emitter->emitted_sequence_count_ >= ZLANG_EMITTED_SEQUENCE_CAPACITY) {
             return false;
@@ -8114,6 +8124,33 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             if (_shared_container_k) {
                 _array_symbol_k->is_shared_heap_ = true;
             }
+            /* Sharing a block binds the same pointer and retains it. */
+            const zlang_emitted_symbol_t *const _container_source_k =
+                _shared_container_k && statement->expression_ < program->expression_count_ &&
+                        program->expressions_[statement->expression_].kind_ ==
+                            zlang_expression_identifier_
+                    ? zlang_find_active_symbol(emitter,
+                                               program->expressions_[statement->expression_].name_)
+                    : NULL;
+            if (_container_source_k != NULL && _container_source_k->is_shared_heap_ &&
+                _container_source_k->storage_name_[0] != '\0') {
+                return zlang_append_text(emitter, _entry_k->type_name_) &&
+                       zlang_append_text(emitter, " *") &&
+                       zlang_append_text(emitter, _array_symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, " = ") &&
+                       zlang_append_text(emitter, _container_source_k->storage_name_) &&
+                       zlang_append_text(emitter, ";\n") && zlang_append_indent(emitter, depth) &&
+                       zlang_append_text(emitter, "#define ") &&
+                       zlang_append_text(emitter, _name) && zlang_append_text(emitter, " (*") &&
+                       zlang_append_text(emitter, _array_symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, ")\n") && zlang_append_indent(emitter, depth) &&
+                       zlang_append_text(emitter, "zlang_shared_retain(") &&
+                       zlang_append_text(emitter, _array_symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, ");\n") &&
+                       zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
+            }
+            const bool _shared_with_elements_k =
+                _shared_container_k && statement->is_element_heap_ && statement->rank_ > 0U;
             if (!zlang_append_text(emitter, _entry_k->type_name_) ||
                 !zlang_append_text(emitter, " *") ||
                 !zlang_append_text(emitter, _array_symbol_k->storage_name_) ||
@@ -8121,7 +8158,12 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                                                 ? " = zlang_shared_allocate(sizeof("
                                                 : " = zlang_heap_allocate(sizeof(") ||
                 !zlang_append_text(emitter, _entry_k->type_name_) ||
-                !zlang_append_text(emitter, _shared_container_k ? "), NULL);\n" : "));\n") ||
+                !zlang_append_text(emitter, _shared_container_k ? "), " : "));\n") ||
+                (_shared_container_k && _shared_with_elements_k &&
+                 (!zlang_append_text(emitter, _entry_k->type_name_) ||
+                  !zlang_append_text(emitter, "_destroy);\n"))) ||
+                (_shared_container_k && !_shared_with_elements_k &&
+                 !zlang_append_text(emitter, "NULL);\n")) ||
                 !zlang_append_indent(emitter, depth) || !zlang_append_text(emitter, "#define ") ||
                 !zlang_append_text(emitter, _name) || !zlang_append_text(emitter, " (*") ||
                 !zlang_append_text(emitter, _array_symbol_k->storage_name_) ||
@@ -9584,6 +9626,33 @@ static bool zlang_emit_array_typedef(const zlang_program_t *program, zlang_emitt
            zlang_append_text(emitter, ";\n\n");
 }
 
+/* The block of a shared container releases its owned elements when the last strong holder drops,
+   exactly like a struct destructor. */
+static bool zlang_emit_array_destroy(const zlang_program_t *program, zlang_emitter_t *emitter,
+                                     const zlang_emitted_sequence_t *entry) {
+    const zlang_ast_statement_t *const _statement_k = entry->statement_;
+    if (!_statement_k->is_element_heap_) {
+        return true;
+    }
+    const char *const _element_type_k =
+        zlang_generated_type(program, emitter, _statement_k->type_name_);
+    if (_element_type_k == NULL) {
+        return false;
+    }
+    return zlang_append_text(emitter, "ZLANG_MAYBE_UNUSED static void ") &&
+           zlang_append_text(emitter, entry->type_name_) &&
+           zlang_append_text(emitter, "_destroy(void *raw) {\n    ") &&
+           zlang_append_text(emitter, entry->type_name_) &&
+           zlang_append_text(emitter, " *value = (") &&
+           zlang_append_text(emitter, entry->type_name_) &&
+           zlang_append_text(emitter, " *)raw;\n    for (uint32_t index = ZLANG_ZERO; index < ") &&
+           zlang_append_text(emitter, entry->capacity_macro_) &&
+           zlang_append_text(emitter,
+                             "; ++index) {\n        if (value->data_[index] != (void *)0) {\n"
+                             "            zlang_heap_release(value->data_[index]);\n"
+                             "        }\n    }\n}\n\n");
+}
+
 static bool zlang_emit_array_typedefs(zlang_emitter_t *emitter, const zlang_program_t *program,
                                       bool field_arrays) {
     char _seen_types[ZLANG_EMITTED_SEQUENCE_CAPACITY][ZLANG_EMITTED_NAME_CAPACITY];
@@ -9612,7 +9681,8 @@ static bool zlang_emit_array_typedefs(zlang_emitter_t *emitter, const zlang_prog
             }
             _emitted_header_k = true;
         }
-        if (!zlang_emit_array_typedef(program, emitter, _entry_k)) {
+        if (!zlang_emit_array_typedef(program, emitter, _entry_k) ||
+            !zlang_emit_array_destroy(program, emitter, _entry_k)) {
             return false;
         }
     }

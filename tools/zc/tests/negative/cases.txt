@@ -13,5 +13,4 @@ value_result_without_destination|3010|value result requires a heap destination o
 stack_overflow|3006|stack declaration exceeds the stack limit|3|5
 unique_field_copy|3010|a struct with a unique field can only be built or moved, not copied|18|5
 unique_heap_string_copy|3010|a unique heap string can only be built or moved, not copied|4|5
-shared_container_owning_elements|1004|a shared container cannot own heap elements|3|5
-heap_array_copy|1004|a heap array is built in place and cannot be copied|4|5
+heap_array_copy|1004|a unique heap array is built in place and cannot be copied|4|5

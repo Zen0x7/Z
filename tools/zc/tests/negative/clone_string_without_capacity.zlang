@@ -1,0 +1,8 @@
+function label(): clone string {
+    return "done";
+}
+
+function main(): clone int32 {
+    stack string name = label();
+    return 0;
+}

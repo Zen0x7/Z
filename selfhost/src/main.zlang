@@ -18,6 +18,46 @@ function report(clone string file, clone int32 line, clone int32 column, clone i
     return 1;
 }
 
+function unsupported_construct(clone string line, reference array<uint32> starts, reference array<uint32> lens, clone uint32 count): clone int32 {
+    stack uint32 index = 0U;
+    while (index < count) {
+        if (token_is(line, starts[index], lens[index], "struct")) { return 1; }
+        if (token_is(line, starts[index], lens[index], "enum")) { return 1; }
+        if (token_is(line, starts[index], lens[index], "variant")) { return 2; }
+        if (token_is(line, starts[index], lens[index], "trait")) { return 2; }
+        if (token_is(line, starts[index], lens[index], "implements")) { return 2; }
+        if (token_is(line, starts[index], lens[index], "match")) { return 2; }
+        if (token_is(line, starts[index], lens[index], "shared")) { return 3; }
+        if (token_is(line, starts[index], lens[index], "unique")) { return 3; }
+        if (token_is(line, starts[index], lens[index], "weak")) { return 3; }
+        if (token_is(line, starts[index], lens[index], "heap")) { return 3; }
+        if (token_is(line, starts[index], lens[index], "thread_local")) { return 3; }
+        if (token_is(line, starts[index], lens[index], "spawn")) { return 4; }
+        if (token_is(line, starts[index], lens[index], "join")) { return 4; }
+        if (token_is(line, starts[index], lens[index], "post")) { return 4; }
+        index = index + 1U;
+    }
+    return 0;
+}
+
+function unsupported_message(clone int32 kind): clone int32 {
+    if (kind == 1) { err("the bootstrap compiler does not support aggregate declarations"); }
+    if (kind == 2) { err("the bootstrap compiler does not support variants, traits or match"); }
+    if (kind == 3) { err("the bootstrap compiler does not support heap ownership"); }
+    if (kind == 4) { err("the bootstrap compiler does not support concurrency"); }
+    return 0;
+}
+
+function report_unsupported(clone string file, clone int32 line, clone int32 column): clone int32 {
+    err(file);
+    err(":");
+    err_i32(line);
+    err(":");
+    err_i32(column);
+    err(": error[ZLANG1004]: ");
+    return 1;
+}
+
 function compile_line(clone string file, clone string line, clone int32 number): clone int32 {
     stack array[256] uint32 starts;
     stack array[256] uint32 lens;
@@ -38,6 +78,15 @@ function compile_line(clone string file, clone string line, clone int32 number):
     }
     if (token_is(line, starts[0U], lens[0U], "import")) { return 0; }
     if (line_starts_with(line, "import")) { return 0; }
+    // The bootstrap translates a line at a time, so a construct it does not model would be copied
+    // into the output and fail later in C. Refuse it here instead.
+    stack int32 unsupported = unsupported_construct(line, starts, lens, count);
+    if (unsupported != 0) {
+        report_unsupported(file, number, 1);
+        unsupported_message(unsupported);
+        err("\n");
+        return 1;
+    }
     if (token_is(line, starts[0U], lens[0U], "function")) {
         emit_header(line, starts, lens, count);
         return 0;

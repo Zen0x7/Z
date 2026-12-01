@@ -60,6 +60,7 @@ static bool zlang_expression_is_handle(const zlang_program_t *program,
                                        const zlang_emitter_t *emitter, size_t index);
 static void zlang_mark_canonical_shape(const zlang_program_t *program,
                                        const zlang_ast_statement_t *target);
+static bool zlang_initializer_is_clone_string_call(const zlang_program_t *program, size_t index);
 static const struct zlang_emitted_symbol_t *zlang_find_active_symbol(const zlang_emitter_t *emitter,
                                                                      const char *source_name);
 static const zlang_emitted_function_t *
@@ -4827,6 +4828,11 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
             !_call_function_k->is_array_return_;
         if (_call_clone_storage_k) {
             if (emitter->current_return_storage_name_ == NULL) {
+                (void)zlang_diagnostics_add(
+                    emitter->diagnostics_, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT,
+                    _expression_k->line_, _expression_k->column_,
+                    "a clone string result needs a destination buffer; declare the receiver as "
+                    "string[N]");
                 return false;
             }
             const bool _comma_k = _expression_k->argument_count_ > 0U ||
@@ -7430,11 +7436,39 @@ static bool zlang_emit_string_storage(const zlang_program_t *program,
                                            _capacity, emitter)) {
             return false;
         }
+    } else if (zlang_initializer_is_clone_string_call(program, statement->expression_)) {
+        /* The callee fills a buffer the caller owns, so the new local is the destination. */
+        const char *const _previous_storage_k = emitter->current_return_storage_name_;
+        const uint32_t _previous_capacity_k = emitter->current_return_capacity_;
+        emitter->current_return_storage_name_ = symbol->storage_name_;
+        emitter->current_return_capacity_ = statement->capacity_;
+        const bool _call_ok_k = zlang_emit_expression(program, statement->expression_, emitter);
+        emitter->current_return_storage_name_ = _previous_storage_k;
+        emitter->current_return_capacity_ = _previous_capacity_k;
+        if (!_call_ok_k) {
+            return false;
+        }
     } else if (!zlang_emit_string_concat_call(program, statement->expression_,
                                               symbol->storage_name_, _capacity, emitter)) {
         return false;
     }
     return zlang_append_text(emitter, ";\n");
+}
+
+/* A call whose result category is `clone string` writes into a buffer the caller provides. */
+static bool zlang_initializer_is_clone_string_call(const zlang_program_t *program, size_t index) {
+    if (index >= program->expression_count_) {
+        return false;
+    }
+    const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];
+    if (_expression_k->kind_ != zlang_expression_call_ || _expression_k->name_ == NULL) {
+        return false;
+    }
+    const zlang_ast_statement_t *const _function_k =
+        zlang_find_function_statement(program, _expression_k->name_);
+    return _function_k != NULL && !_function_k->is_extern_ && !_function_k->is_array_return_ &&
+           _function_k->result_category_ == zlang_result_category_clone_ &&
+           _function_k->type_name_ != NULL && strcmp(_function_k->type_name_, "string") == 0;
 }
 
 static bool zlang_expression_is_index_write_target(const zlang_program_t *program, size_t index) {

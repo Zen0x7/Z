@@ -68,6 +68,26 @@ function move_value(): clone string { ... }               // requires return mov
 ```
 
 `clone` and `reference` use a plain `return expr;`. A value result uses `return move expr;`.
+
+A `clone string` result writes into storage the caller owns, so the receiving declaration must carry a
+capacity and the buffer is passed as the destination:
+
+```zlang
+function label(): clone string {
+    return "done";
+}
+
+function main(): clone int32 {
+    stack string[32] name = label();
+    write(name);
+    return 0;
+}
+```
+
+`stack string name = label();` has no buffer to fill and reports `ZLANG1004: a clone string result
+needs a destination buffer; declare the receiver as string[N]`. The same rule applies to a call used
+as an argument: a `clone string` result cannot be passed on directly, because the callee needs a
+destination that outlives the call.
 `ZLANG3007` is reserved for a future `heap -> static` downgrade warning; it does not turn an inline
 stack copy into a move.
 

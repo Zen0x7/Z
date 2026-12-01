@@ -60,6 +60,14 @@ dependency order.
 `selfhost/` has its own `zlang.yaml`, embedded runtime under `build/include/zlang`, and a script
 under `scripts/` used by `verify_all.sh`. A regression in the subset fails the normal gate.
 
+### SH5 — the starter program
+
+Still open, and honest about why: `starter/app/app.zlang` uses modules, a native bridge, heap
+ownership, generics (`result_type<executor, status_code>`) and the whole `@stdlib/concurrent`
+surface. Compiling it with the bootstrap needs the bootstrap to understand all of that, which is the
+full language, not the bootstrap subset. What changed here is the precondition: the bootstrap now
+refuses such a file loudly instead of emitting broken C silently.
+
 ## Non-goals for this stage
 
 - Replacing `compiler/` with the self-hosted compiler.

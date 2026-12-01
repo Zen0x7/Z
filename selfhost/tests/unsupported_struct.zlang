@@ -1,0 +1,10 @@
+struct Pair {
+    int32 left;
+    int32 right;
+}
+
+function main(): clone int32 {
+    stack Pair pair;
+    pair.left = 2;
+    return pair.left;
+}

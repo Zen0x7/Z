@@ -103,6 +103,26 @@ foreach(_name arithmetic arrays_loops strings)
 endforeach()
 
 
+set(_unsupported_fixture "${WORK_DIR}/tests/unsupported_struct.zlang")
+execute_process(
+    COMMAND "${WORK_DIR}/bin/zlang_stage1" "${_unsupported_fixture}"
+    WORKING_DIRECTORY "${WORK_DIR}"
+    RESULT_VARIABLE unsupported_result OUTPUT_VARIABLE unsupported_text
+    ERROR_VARIABLE unsupported_error)
+if(unsupported_result EQUAL 0)
+    message(FATAL_ERROR "selfhost silently accepted a struct declaration")
+endif()
+file(READ "${WORK_DIR}/golden/unsupported_struct.expected" expected_unsupported)
+string(STRIP "${expected_unsupported}" expected_unsupported)
+string(FIND "${unsupported_error}" "${expected_unsupported}" unsupported_position)
+if(unsupported_position LESS 0)
+    message(FATAL_ERROR "selfhost unsupported diagnostic mismatch: '${unsupported_error}'")
+endif()
+string(FIND "${unsupported_text}" "struct Pair" struct_position)
+if(struct_position GREATER -1)
+    message(FATAL_ERROR "selfhost emitted C for a struct it cannot translate")
+endif()
+
 set(_error_fixture "${WORK_DIR}/tests/error_string.zlang")
 execute_process(
     COMMAND "${WORK_DIR}/bin/zlang_stage1" "${_error_fixture}"

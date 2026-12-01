@@ -1,4 +1,5 @@
 call_lock_order|3018|nested lock order is not strictly increasing|12|9
+clone_string_without_capacity|1004|a clone string result needs a destination buffer|7|32
 cross_thread_borrow|3016|borrowed owner crosses into spawned domain|5|60
 heap_array_copy|1004|a unique heap array is built in place and cannot be copied|4|5
 heap_owner_required|3021|heap requires unique or shared ownership|3|5

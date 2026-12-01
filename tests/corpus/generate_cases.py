@@ -61,7 +61,9 @@ def main():
     WORK.mkdir(parents=True, exist_ok=True)
     entries = []
 
-    for pattern in ("examples/**/main.zlang", "selfhost/tests/*.zlang"):
+    # The bootstrap fixtures under `selfhost/tests/` are compiled by `zlang.cli.selfhost` against the
+    # bootstrap project configuration, so their emitted C is not comparable to the browser toolchain.
+    for pattern in ("examples/**/main.zlang",):
         for path in sorted(ROOT.glob(pattern)):
             entries.append((path.relative_to(ROOT).as_posix(),
                             expectation([str(path)], ROOT)))

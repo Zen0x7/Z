@@ -1,0 +1,12 @@
+import { write } from "@std/io";
+
+function label(): clone string {
+    return "done";
+}
+
+function main(): clone int32 {
+    stack string[32] name = label();
+    write(name);
+    write("\n");
+    return 0;
+}

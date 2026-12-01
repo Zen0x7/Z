@@ -224,14 +224,11 @@ project:tools/zc/tests/modules_project|ok
 project:tools/zc/tests/native_ownership_project|ok
 project:tools/zc/tests/native_project|ok
 project:tools/zc/tests/specialization_project|diag:3019
-selfhost/tests/arithmetic.zlang|ok
-selfhost/tests/arrays_loops.zlang|ok
-selfhost/tests/error_string.zlang|diag:1002
-selfhost/tests/strings.zlang|ok
 tools/zc/tests/auto.zlang|ok
 tools/zc/tests/bitwise.zlang|ok
 tools/zc/tests/branch_handle_upgrade.zlang|ok
 tools/zc/tests/capabilities.zlang|ok
+tools/zc/tests/clone_string_result.zlang|ok
 tools/zc/tests/comments.zlang|ok
 tools/zc/tests/compiles.zlang|ok
 tools/zc/tests/constraints.zlang|ok
@@ -258,6 +255,7 @@ tools/zc/tests/lock_order_across_calls.zlang|ok
 tools/zc/tests/match.zlang|ok
 tools/zc/tests/multidimensional.zlang|ok
 tools/zc/tests/negative/call_lock_order.zlang|diag:3018
+tools/zc/tests/negative/clone_string_without_capacity.zlang|diag:1004
 tools/zc/tests/negative/cross_thread_borrow.zlang|diag:3016
 tools/zc/tests/negative/heap_array_copy.zlang|diag:1004
 tools/zc/tests/negative/heap_owner_required.zlang|diag:3021

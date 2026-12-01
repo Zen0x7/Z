@@ -124,8 +124,34 @@ three field kinds, for scalars, enums, structs and variants alike. A struct that
 field is itself move-only, so it can be built or moved but never copied
 (`ZLANG3010: a struct with a unique field can only be built or moved, not copied`).
 
-Assigning a fresh object into a `shared` or `weak` field goes through a heap local:
-`shared heap Child child = Child(1); parent.child = child;`. Heap variants are still rejected.
+A fresh value can be built straight into a `shared` field:
+
+```zlang
+struct Child {
+    int32 value;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+struct Holder {
+    shared heap Child child;
+}
+
+function main(): clone int32 {
+    stack Holder holder;
+    holder.child = Child(1);
+    return holder.child.value;
+}
+```
+
+The block is allocated, the value is copied into it and the field keeps the only strong reference, so
+the old payload is released as the field is overwritten. A `weak` field takes an existing strong
+owner instead — building a fresh payload into a weak slot would drop it on the same statement
+(`ZLANG1004: a weak field must be assigned from an existing strong owner`).
+
+Heap variants are still rejected.
 
 A bounded string can live on the heap too: the characters are the payload and the view is the
 label, so the ownership kind decides when the buffer is freed.

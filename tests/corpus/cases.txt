@@ -27,8 +27,9 @@ docs:site/content/docs/language/ownership.md:0|ok
 docs:site/content/docs/language/ownership.md:1|ok
 docs:site/content/docs/language/ownership.md:2|ok
 docs:site/content/docs/language/ownership.md:3|ok
-docs:site/content/docs/language/ownership.md:4|diag:1004
-docs:site/content/docs/language/ownership.md:5|ok
+docs:site/content/docs/language/ownership.md:4|ok
+docs:site/content/docs/language/ownership.md:5|diag:1004
+docs:site/content/docs/language/ownership.md:6|ok
 docs:site/content/docs/language/statements.md:0|ok
 docs:site/content/docs/language/types.md:0|ok
 docs:site/content/docs/language/types.md:1|ok
@@ -242,6 +243,7 @@ tools/zc/tests/heap_aggregate_shared.zlang|ok
 tools/zc/tests/heap_string_move.zlang|ok
 tools/zc/tests/heap_string_shared.zlang|ok
 tools/zc/tests/heap_string_unique.zlang|ok
+tools/zc/tests/in_place_construction.zlang|ok
 tools/zc/tests/interfaces.zlang|ok
 tools/zc/tests/invalid_diagnostic.zlang|diag:1003
 tools/zc/tests/io_read.zlang|ok
@@ -268,6 +270,7 @@ tools/zc/tests/negative/unjoined_thread.zlang|diag:3012
 tools/zc/tests/negative/use_after_move.zlang|diag:2003
 tools/zc/tests/negative/value_result_without_destination.zlang|diag:3010
 tools/zc/tests/negative/weak_dangling.zlang|diag:3023
+tools/zc/tests/negative/weak_field_fresh.zlang|diag:1004
 tools/zc/tests/program_options.zlang|ok
 tools/zc/tests/range.zlang|ok
 tools/zc/tests/self_edges.zlang|ok

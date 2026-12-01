@@ -839,6 +839,19 @@ ZLANG_STATIC_INLINE void zlang_shared_assign(void **slot, void *source) {
     }
 }
 
+/** @brief Build a payload in place and assign it to a shared slot.
+ *  The slot takes the only remaining strong reference: the block is allocated, the value is copied
+ *  into it, the slot retains it and the temporary reference is dropped, so the caller never holds a
+ *  handle it must release. A `value` that owns fields transfers them by the copy, exactly like
+ *  assigning a fresh value into a local that is never destroyed. */
+ZLANG_STATIC_INLINE void zlang_shared_assign_fresh(void **slot, const size_t size,
+                                                   void (*destroy)(void *), const void *value) {
+    void *const _payload_k = zlang_shared_allocate(size, destroy);
+    memcpy(_payload_k, value, size);
+    zlang_shared_assign(slot, _payload_k);
+    zlang_shared_release(_payload_k);
+}
+
 /** @brief Assign a weak handle to a slot, releasing the previous weak count. */
 ZLANG_STATIC_INLINE void zlang_shared_weak_assign(void **slot, void *source) {
     void *const _retained_k = zlang_shared_weak_retain(source);

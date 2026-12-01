@@ -441,6 +441,42 @@ shared_destructor_runs_once_when_the_last_owner_drops(zlang_test_context_t *cons
     zlang_shared_weak_release(_weak_k);
 }
 
+/* Building a value in place hands the slot the only strong reference, so the previous payload is
+   destroyed and the caller holds nothing it must release. */
+/* The payload reports its own destruction through a flag the test owns, so the check never reads
+   memory that a release already freed. */
+typedef struct flagged_payload_t {
+    int32_t *flag_;
+    int32_t value_;
+} flagged_payload_t;
+
+static void mark_flag(void *payload) { *((flagged_payload_t *)payload)->flag_ = 1; }
+
+static void shared_assign_fresh_replaces_the_payload(zlang_test_context_t *const context) {
+    flagged_payload_t *_slot_k = NULL;
+    void **const _slot_address_k = (void **)&_slot_k;
+    int32_t _first_destroyed = 0;
+    int32_t _second_destroyed = 0;
+    flagged_payload_t _first = {&_first_destroyed, 1};
+    flagged_payload_t _second = {&_second_destroyed, 2};
+
+    zlang_shared_assign_fresh(_slot_address_k, sizeof(flagged_payload_t), mark_flag, &_first);
+    ZLANG_CHECK(context, _slot_k != NULL);
+    /* clang-analyzer does not model atomic counts, so every read after a helper looks freed. */
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    ZLANG_CHECK(context, _slot_k->value_ == 1);
+    /* The slot holds the only strong reference, so replacing the payload frees the previous one. */
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    zlang_shared_assign_fresh(_slot_address_k, sizeof(flagged_payload_t), mark_flag, &_second);
+    ZLANG_CHECK(context, _first_destroyed == 1);
+    ZLANG_CHECK(context, _second_destroyed == 0);
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    ZLANG_CHECK(context, _slot_k->value_ == 2);
+    // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
+    zlang_shared_release((void *)_slot_k);
+    ZLANG_CHECK(context, _second_destroyed == 1);
+}
+
 static void shared_weak_handles_outlive_each_other(zlang_test_context_t *const context) {
     int32_t *const _owner_k = (int32_t *)zlang_shared_allocate(sizeof(int32_t), NULL);
     int32_t *const _first_k = (int32_t *)zlang_shared_weak_retain(_owner_k);

@@ -3561,6 +3561,34 @@ static void emits_weak_handle_retain_and_release(zlang_test_context_t *const con
                 strstr(_session.output_, "zlang_shared_weak_release(app_local_borrowed)") != NULL);
 }
 
+static void emits_in_place_shared_field_construction(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Child {\n"
+                                  "    int32 value;\n"
+                                  "    constructor(clone int32 value) {\n"
+                                  "        self.value = value;\n"
+                                  "    }\n"
+                                  "}\n"
+                                  "struct Holder {\n"
+                                  "    shared heap Child child;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Holder holder;\n"
+                                  "    holder.child = Child(1);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The block is built and handed to the field in one call, so no temporary handle leaks. */
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "zlang_shared_assign_fresh((void **)&app_local_holder."
+                       "child_, sizeof(app_struct_child_t), NULL, "
+                       "&(app_struct_child_t[]){ app_fn_child_construct(1) }[0])") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_shared_release(app_local_holder.child_)") != NULL);
+}
+
 static void emits_shared_and_weak_field_assignment(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Pair {\n"

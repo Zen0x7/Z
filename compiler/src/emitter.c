@@ -3782,14 +3782,54 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                     _value_k->kind_ == zlang_expression_identifier_
                         ? zlang_find_active_symbol(emitter, _value_k->name_)
                         : NULL;
-                if (_object_k == NULL || _handle_depth_k != 0U || _source_k == NULL ||
-                    !_source_k->is_heap_handle_) {
+                if (_object_k == NULL || _handle_depth_k != 0U) {
                     (void)zlang_diagnostics_add(
                         emitter->diagnostics_, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT,
                         _expression_k->line_, _expression_k->column_,
-                        "assigning a shared or weak handle field takes a heap handle value; "
-                        "declare a shared heap local first");
+                        "the object that holds the handle field must be a named value");
                     return false;
+                }
+                const bool _binding_k = _source_k != NULL && _source_k->is_heap_handle_;
+                if (!_binding_k) {
+                    /* A weak field observes an owner that lives elsewhere, so a weak slot cannot be
+                       the only holder of a fresh payload: it would die on the same statement. */
+                    if (_handle_field_k->is_weak_heap_) {
+                        (void)zlang_diagnostics_add(
+                            emitter->diagnostics_, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT,
+                            _expression_k->line_, _expression_k->column_,
+                            "a weak field must be assigned from an existing strong owner");
+                        return false;
+                    }
+                    const char *const _field_type_k =
+                        zlang_generated_type(program, emitter, _handle_field_k->type_name_);
+                    const zlang_ast_statement_t *const _aggregate_k =
+                        zlang_find_struct_statement(program, _handle_field_k->type_name_);
+                    char _destroy_k[ZLANG_EMITTED_NAME_CAPACITY];
+                    const bool _owns_fields_k =
+                        _aggregate_k != NULL &&
+                        zlang_struct_has_owning_fields(program, _aggregate_k);
+                    if (_field_type_k == NULL ||
+                        (_owns_fields_k &&
+                         !zlang_destroy_function_name(_handle_field_k->type_name_, _destroy_k,
+                                                      sizeof(_destroy_k)))) {
+                        return false;
+                    }
+                    const char *const _separator_fresh_k = _object_k->is_reference_ ? "->" : ".";
+                    return zlang_append_text(emitter, "zlang_shared_assign_fresh((void **)&") &&
+                           zlang_append_text(emitter, _object_k->generated_name_) &&
+                           zlang_append_text(emitter, _separator_fresh_k) &&
+                           zlang_append_field_name(emitter, _field_k->name_) &&
+                           zlang_append_text(emitter, ", sizeof(") &&
+                           zlang_append_text(emitter, _field_type_k) &&
+                           zlang_append_text(emitter, "), ") &&
+                           zlang_append_text(emitter, _owns_fields_k ? _destroy_k : "NULL") &&
+                           zlang_append_text(emitter, ", &(") &&
+                           zlang_append_text(emitter, _field_type_k) &&
+                           /* An array literal copies the value into its element; a struct literal
+                              would try to initialise the first member instead. */
+                           zlang_append_text(emitter, "[]){ ") &&
+                           zlang_emit_expression(program, _expression_k->right_, emitter) &&
+                           zlang_append_text(emitter, " }[0])");
                 }
                 const char *const _assign_k = _handle_field_k->is_weak_heap_
                                                   ? "zlang_shared_weak_assign("

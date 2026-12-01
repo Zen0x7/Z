@@ -56,6 +56,8 @@ static const zlang_ast_statement_t *zlang_effective_method(const zlang_program_t
                                                            const char *struct_name,
                                                            const char *method_name);
 static bool zlang_emit_base_chain(zlang_emitter_t *emitter, uint32_t depth, bool is_reference);
+static bool zlang_expression_is_handle(const zlang_program_t *program,
+                                       const zlang_emitter_t *emitter, size_t index);
 static const struct zlang_emitted_symbol_t *zlang_find_active_symbol(const zlang_emitter_t *emitter,
                                                                      const char *source_name);
 static const zlang_emitted_function_t *
@@ -3158,6 +3160,34 @@ static bool zlang_emit_expression_as(const zlang_program_t *program, size_t inde
 
 /* Expression trees are bounded by the caller-owned expression array. */
 // NOLINTNEXTLINE(misc-no-recursion,readability-function-size)
+/* A heap handle is emitted as a pointer, so a field access through it uses `->`. */
+static bool zlang_expression_is_handle(const zlang_program_t *program,
+                                       const zlang_emitter_t *emitter, size_t index) {
+    if (index >= program->expression_count_) {
+        return false;
+    }
+    const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];
+    if (_expression_k->kind_ == zlang_expression_identifier_) {
+        const zlang_emitted_symbol_t *const _symbol_k =
+            zlang_find_active_symbol(emitter, _expression_k->name_);
+        return _symbol_k != NULL && _symbol_k->is_heap_handle_;
+    }
+    if (_expression_k->kind_ == zlang_expression_field_ && _expression_k->base_name_ != NULL) {
+        const zlang_emitted_symbol_t *const _base_k =
+            zlang_find_active_symbol(emitter, _expression_k->base_name_);
+        const zlang_ast_statement_t *const _structure_k =
+            _base_k != NULL ? zlang_find_struct_statement(program, _base_k->type_name_) : NULL;
+        uint32_t _depth_k = 0U;
+        const zlang_ast_statement_t *const _field_k =
+            _structure_k != NULL
+                ? zlang_find_field_owner(program, _structure_k, _expression_k->name_, &_depth_k, 0U)
+                : NULL;
+        return _field_k != NULL && _field_k->kind_ == zlang_statement_declaration_ &&
+               _field_k->storage_ == zlang_storage_kind_heap_;
+    }
+    return false;
+}
+
 static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                                   zlang_emitter_t *emitter) {
     if (index == ZLANG_NO_EXPRESSION || index >= program->expression_count_) {
@@ -3746,7 +3776,8 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                     (void)zlang_diagnostics_add(
                         emitter->diagnostics_, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT,
                         _expression_k->line_, _expression_k->column_,
-                        "assigning a shared or weak handle field takes a heap handle value");
+                        "assigning a shared or weak handle field takes a heap handle value; "
+                        "declare a shared heap local first");
                     return false;
                 }
                 const char *const _assign_k = _handle_field_k->is_weak_heap_
@@ -3870,8 +3901,18 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 }
                 _separator_k = ".";
             }
-        } else if (!zlang_emit_expression(program, _field_k->left_, emitter)) {
-            return false;
+        } else {
+            if (!zlang_emit_expression(program, _field_k->left_, emitter)) {
+                return false;
+            }
+            /* `holder.child.field` reads through a handle field: the next link needs `->` when the
+               base is already a pointer, which is the case for a handle variable and for a handle
+               field read as a handle. A dereferenced field keeps `.`. */
+            if (zlang_expression_is_handle(program, emitter, _field_k->left_) &&
+                (emitter->emit_field_handle_ ||
+                 (program->expressions_[_field_k->left_].kind_ == zlang_expression_identifier_))) {
+                _separator_k = "->";
+            }
         }
         uint32_t _assigned_field_depth_k = 0U;
         const zlang_ast_statement_t *const _assigned_field_k =
@@ -9917,8 +9958,9 @@ static bool zlang_emit_clone_helper(const zlang_program_t *program, zlang_emitte
     if (!zlang_assemble_name(clone_prefix_k, _lower_k, "", _clone_k, sizeof(_clone_k))) {
         return false;
     }
-    if (!zlang_append_text(emitter, "static void ") || !zlang_append_text(emitter, _clone_k) ||
-        !zlang_append_text(emitter, "(") || !zlang_append_text(emitter, entry->type_name_) ||
+    if (!zlang_append_text(emitter, "ZLANG_MAYBE_UNUSED static void ") ||
+        !zlang_append_text(emitter, _clone_k) || !zlang_append_text(emitter, "(") ||
+        !zlang_append_text(emitter, entry->type_name_) ||
         !zlang_append_text(emitter, " *value) {\n")) {
         return false;
     }
@@ -9956,7 +9998,7 @@ static bool zlang_emit_destroy_functions(const zlang_program_t *program, zlang_e
         }
         char _destroy_k[ZLANG_EMITTED_NAME_CAPACITY];
         if (!zlang_destroy_function_name(_statement_k->name_, _destroy_k, sizeof(_destroy_k)) ||
-            !zlang_append_text(emitter, "static void ") ||
+            !zlang_append_text(emitter, "ZLANG_MAYBE_UNUSED static void ") ||
             !zlang_append_text(emitter, _destroy_k) ||
             !zlang_append_text(emitter, "(void *raw) {\n    ") ||
             !zlang_append_text(emitter, _entry_k->type_name_) ||

@@ -16,6 +16,14 @@
 #include <string.h>
 
 #include <stdatomic.h>
+
+/* Emitted per-type helpers (destructors, clone helpers) may be unused in a program that only
+   declares the type; silence the warning without changing code generation. */
+#if defined(__GNUC__) || defined(__clang__)
+#define ZLANG_MAYBE_UNUSED __attribute__((unused))
+#else
+#define ZLANG_MAYBE_UNUSED
+#endif
 #include <time.h>
 
 #ifndef ZLANG_ALLOCATE

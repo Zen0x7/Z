@@ -1,0 +1,31 @@
+struct Child {
+    int32 value;
+    weak heap Parent parent;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+struct Parent {
+    int32 value;
+    shared heap Child child;
+
+    constructor(clone int32 value) {
+        self.value = value;
+        shared heap Child child = Child(value);
+        self.child = child;
+    }
+}
+
+function main(): clone int32 {
+    shared heap Parent parent = Parent(4);
+    weak heap Parent borrowed = parent.child.parent;
+    stack result_type<shared Parent, status_code> upgraded = borrowed.upgrade();
+    shared heap Parent strong = upgraded.get();
+    stack int32 result = -1;
+    if (upgraded.is_ok()) {
+        result = strong.value;
+    }
+    return result;
+}

@@ -235,6 +235,7 @@ tools/zc/tests/emit_c.zlang|ok
 tools/zc/tests/extern.zlang|diag:1001
 tools/zc/tests/extern_struct.zlang|diag:1001
 tools/zc/tests/forward_calls.zlang|ok
+tools/zc/tests/heap_aggregate_shared.zlang|ok
 tools/zc/tests/interfaces.zlang|ok
 tools/zc/tests/invalid_diagnostic.zlang|diag:1003
 tools/zc/tests/io_read.zlang|ok
@@ -269,3 +270,4 @@ tools/zc/tests/user_result.zlang|ok
 tools/zc/tests/user_types.zlang|ok
 tools/zc/tests/variant_exhaustive.zlang|ok
 tools/zc/tests/views.zlang|ok
+tools/zc/tests/weak_upgrade_cycle.zlang|ok

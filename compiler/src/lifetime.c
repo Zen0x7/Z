@@ -348,8 +348,10 @@ static bool zlang_lifetime_plan_variant(const zlang_program_t *program, zlang_li
             plan->owners_[plan->owner_count_ - 1U].is_shared_ = true;
         }
         /* A shared aggregate owns its fields through the generated destructor, which runs when the
-           last strong owner drops; only `unique heap` fields are released statically here. */
-        if (_statement_k->kind_ == zlang_statement_declaration_ && !_statement_k->is_shared_heap_) {
+           last strong owner drops. A weak handle owns nothing: its fields belong to the pointee.
+           Only `unique heap` aggregates release their fields statically here. */
+        if (_statement_k->kind_ == zlang_statement_declaration_ && !_statement_k->is_shared_heap_ &&
+            !_statement_k->is_weak_heap_) {
             const zlang_ast_statement_t *const _struct_k =
                 zlang_lifetime_find_struct(program, _statement_k->type_name_);
             if (_struct_k != NULL) {

@@ -1,0 +1,24 @@
+struct Child {
+    int32 value;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+struct Parent {
+    int32 value;
+    shared heap Child child;
+
+    constructor(clone int32 value) {
+        self.value = value;
+        shared heap Child child = Child(value);
+        self.child = child;
+    }
+}
+
+function main(): clone int32 {
+    shared heap Parent parent = Parent(3);
+    stack int32 copy = parent.child.value;
+    return copy;
+}

@@ -1,0 +1,19 @@
+struct Child {
+    int32 value;
+
+    constructor() {
+        self.value = 0;
+    }
+}
+
+struct Bag {
+    unique heap Child child;
+
+    constructor() { }
+}
+
+function main(): clone int32 {
+    stack Bag bag = Bag();
+    stack Bag copy = bag;
+    return 0;
+}

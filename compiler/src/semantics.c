@@ -504,6 +504,24 @@ static bool zlang_is_integral_type(const char *name) {
                             strcmp(name, "int64") == 0 || strcmp(name, "uint64") == 0);
 }
 
+/* A struct with a `unique heap` field owns a move-only handle, so the value is move-only too. */
+static bool zlang_struct_has_unique_fields(const zlang_program_t *program, const char *type_name) {
+    const zlang_ast_statement_t *const _structure_k = zlang_find_struct(program, type_name);
+    if (_structure_k == NULL) {
+        return false;
+    }
+    const size_t _end_k = _structure_k->body_start_ + _structure_k->body_count_;
+    for (size_t _field = _structure_k->body_start_;
+         _field < _end_k && _field < program->statement_count_; ++_field) {
+        const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+        if (_field_k->kind_ == zlang_statement_declaration_ &&
+            _field_k->storage_ == zlang_storage_kind_heap_ && _field_k->is_unique_heap_) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // NOLINTNEXTLINE(misc-no-recursion)
 static bool zlang_is_known_type(const zlang_semantic_context_t *context, const char *name) {
     if (zlang_is_builtin_type(name) || zlang_is_user_type(context->program_, name)) {
@@ -2299,6 +2317,21 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               _expression_index_k, statement,
                                               "call argument does not match the parameter type");
             }
+            /* A clone parameter copies its argument, which a move-only value cannot allow. */
+            if (!_parameter_k->is_reference_ &&
+                zlang_struct_has_unique_fields(context->program_, _expected_k) &&
+                _expression_index_k < context->program_->expression_count_) {
+                const zlang_ast_expression_t *const _copied_k =
+                    &context->program_->expressions_[_expression_index_k];
+                const bool _moved_argument_k = _argument < _expression_k->argument_count_ &&
+                                               _expression_k->argument_is_move_[_argument];
+                if (_copied_k->kind_ != zlang_expression_construct_ &&
+                    _copied_k->kind_ != zlang_expression_call_ && !_moved_argument_k) {
+                    (void)zlang_report_expression(
+                        context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, _expression_index_k, statement,
+                        "a struct with a unique field can only be built or moved, not copied");
+                }
+            }
         }
         return _function_k->type_name_;
     }
@@ -2630,14 +2663,18 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 continue;
             }
             if (_field_k->storage_ == zlang_storage_kind_heap_) {
-                if (strcmp(_field_k->type_name_, "string") == 0 ||
-                    _field_k->expression_ != ZLANG_NO_EXPRESSION || _field_k->is_const_ ||
-                    (!_field_k->is_shared_heap_ && !_field_k->is_weak_heap_ &&
-                     (zlang_find_struct(context->program_, _field_k->type_name_) != NULL ||
-                      zlang_find_variant(context->program_, _field_k->type_name_) != NULL))) {
+                /* RAII kind is orthogonal to storage: `unique heap T`, `shared heap T` and
+                   `weak heap T` are valid for scalars, enums, structs and variants. A string field
+                   still needs the standalone heap string, which is not implemented. */
+                const bool _aggregate_k =
+                    zlang_find_struct(context->program_, _field_k->type_name_) != NULL ||
+                    zlang_find_variant(context->program_, _field_k->type_name_) != NULL;
+                if (_field_k->expression_ != ZLANG_NO_EXPRESSION || _field_k->is_const_ ||
+                    (!_field_k->is_unique_heap_ && !_field_k->is_shared_heap_ &&
+                     !_field_k->is_weak_heap_ && _aggregate_k)) {
                     _result_k =
                         zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _field_k,
-                                     "heap fields must be plain scalar or enum handles");
+                                     "heap fields need unique, shared or weak ownership");
                     continue;
                 }
                 continue;
@@ -2781,6 +2818,21 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                                          ? "generic type requires type arguments"
                                          : "declaration uses an unknown type");
             break;
+        }
+        /* A value with a `unique` field is move-only: building it and moving the handle are the
+           only ways to obtain one. */
+        if (statement->expression_ != ZLANG_NO_EXPRESSION &&
+            zlang_struct_has_unique_fields(context->program_, statement->type_name_)) {
+            const zlang_ast_expression_t *const _source_k =
+                &context->program_->expressions_[statement->expression_];
+            const bool _fresh_k = _source_k->kind_ == zlang_expression_construct_ ||
+                                  _source_k->kind_ == zlang_expression_call_;
+            if (!_fresh_k && !statement->is_move_expression_) {
+                _result_k = zlang_report(
+                    context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                    "a struct with a unique field can only be built or moved, not copied");
+                break;
+            }
         }
         const bool _previous_const_view_k = context->expected_const_view_;
         const bool _previous_weak_binding_k = context->weak_binding_;
@@ -2961,6 +3013,19 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             statement->expression_ < context->program_->expression_count_
                 ? &context->program_->expressions_[statement->expression_]
                 : NULL;
+        /* Returning a value that owns a `unique` handle would copy it: build it at the return or
+           move it explicitly. */
+        if (_return_expression_k != NULL &&
+            zlang_struct_has_unique_fields(context->program_, context->current_return_type_)) {
+            const bool _fresh_k = _return_expression_k->kind_ == zlang_expression_construct_ ||
+                                  _return_expression_k->kind_ == zlang_expression_call_;
+            if (!_fresh_k && !statement->is_move_expression_) {
+                _result_k = zlang_report(
+                    context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                    "a struct with a unique field can only be built or moved, not copied");
+                break;
+            }
+        }
         if (_function_k != NULL &&
             _function_k->result_category_ == zlang_result_category_reference_) {
             bool _is_lvalue_k = zlang_expression_is_lvalue(context, statement->expression_, NULL);

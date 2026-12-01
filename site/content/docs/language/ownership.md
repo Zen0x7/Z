@@ -119,11 +119,14 @@ releases every `shared` and `weak` field before the payload stops being reachabl
 aggregate releases its fields statically at the end of the scope, and copying a struct keeps one
 reference per owning field, so the copy can release its own.
 
-A handle's fields belong to the object it points at, not to the handle: `shared heap T` and
-`weak heap T` fields are what the compiler can reason about today. `unique heap T` fields, heap
-`string` and heap variants are not implemented yet (`ZLANG1004`), and assigning a fresh object into
-a `shared` field goes through a `shared heap` local:
-`shared heap Child child = Child(1); parent.child = child;`.
+Ownership and storage are independent: `unique heap T`, `shared heap T` and `weak heap T` are the
+three field kinds, for scalars, enums, structs and variants alike. A struct that owns a `unique`
+field is itself move-only, so it can be built or moved but never copied
+(`ZLANG3010: a struct with a unique field can only be built or moved, not copied`).
+
+Assigning a fresh object into a `shared` or `weak` field goes through a heap local:
+`shared heap Child child = Child(1); parent.child = child;`. Heap `string` fields and heap variants
+are still rejected.
 
 ## Upgrading a weak handle
 

@@ -7457,7 +7457,7 @@ static bool zlang_emit_string_storage(const zlang_program_t *program,
 
 /* A call whose result category is `clone string` writes into a buffer the caller provides. */
 static bool zlang_initializer_is_clone_string_call(const zlang_program_t *program, size_t index) {
-    if (index >= program->expression_count_) {
+    if (program->expressions_ == NULL || index >= program->expression_count_) {
         return false;
     }
     const zlang_ast_expression_t *const _expression_k = &program->expressions_[index];

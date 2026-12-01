@@ -73,6 +73,8 @@ A `clone string` result writes into storage the caller owns, so the receiving de
 capacity and the buffer is passed as the destination:
 
 ```zlang
+import { write } from "@std/io";
+
 function label(): clone string {
     return "done";
 }

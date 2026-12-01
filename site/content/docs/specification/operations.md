@@ -23,7 +23,9 @@ These operations define meaning. A program cannot call them.
 
 ## CheckResultContract
 
-`CheckResultContract(result_type<T, status_code>)` requires `status_code` as the error type. For a user payload `T`, `T` must be a struct that implements `dump(): string`. Native payloads use the public layouts in `<zlang/standard/result/result.h>`.
+`CheckResultContract(result_type<T, status_code>)` requires `status_code` as the error type. A value payload must be a struct that implements `dump(): string`; native payloads use the public layouts in `<zlang/standard/result/result.h>`.
+
+An owned payload (`shared T`, where `T` is a struct or a variant) is exempt from `dump()`: the envelope owns one strong reference and exposes it through `get()`, and the caller releases it by leaving the binding. Upgrading a `weak` handle produces `result_type<shared T, status_code>`, whose `value_` is a handle and whose `code_` reports the expired payload.
 
 ## CheckLabel
 

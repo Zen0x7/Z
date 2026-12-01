@@ -49,11 +49,12 @@ docs:site/content/docs/specification/functions.md:0|diag:1001
 docs:site/content/docs/specification/functions.md:1|ok
 docs:site/content/docs/specification/functions.md:2|diag:1004
 docs:site/content/docs/specification/functions.md:3|diag:1004
-docs:site/content/docs/specification/functions.md:4|ok
-docs:site/content/docs/specification/functions.md:5|diag:2003
-docs:site/content/docs/specification/functions.md:6|ok
+docs:site/content/docs/specification/functions.md:4|diag:2003
+docs:site/content/docs/specification/functions.md:5|ok
+docs:site/content/docs/specification/functions.md:6|diag:2003
 docs:site/content/docs/specification/functions.md:7|ok
-docs:site/content/docs/specification/functions.md:8|diag:2003
+docs:site/content/docs/specification/functions.md:8|ok
+docs:site/content/docs/specification/functions.md:9|diag:2003
 docs:site/content/docs/specification/generics.md:0|ok
 docs:site/content/docs/specification/generics.md:1|ok
 docs:site/content/docs/specification/generics.md:2|diag:1004

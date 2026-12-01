@@ -19,9 +19,9 @@
 
 
 /* generated sequence types */
-typedef struct app_array_fib_t {
+typedef struct zlang_gen_array_i32_10_t {
     int32_t data_[ZLANG_FIB_CAPACITY];
-} app_array_fib_t;
+} zlang_gen_array_i32_10_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -36,7 +36,7 @@ static const zlang_string_t zlang_gen_literal_1 = { zlang_gen_literal_1_data, ZL
 int32_t app_fn_main(void);
 
 int32_t app_fn_main(void) {
-    app_array_fib_t app_local_fib = { { 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 } };
+    zlang_gen_array_i32_10_t app_local_fib = { { 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 } };
 
     for (int32_t app_local_index = 2; (app_local_index < 10); app_local_index = zlang_add_i32(app_local_index, 1)) {
         int32_t zlang_gen_read_3 = app_local_fib.data_[(uint32_t)zlang_sub_i32(app_local_index, 1)];

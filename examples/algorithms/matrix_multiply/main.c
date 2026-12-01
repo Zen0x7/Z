@@ -44,17 +44,9 @@ static inline void zlang_gen_array_set_2_i32(int32_t *data_, uint32_t extent_0, 
 
 
 /* generated sequence types */
-typedef struct app_array_left_t {
+typedef struct zlang_gen_array_i32_2_2_t {
     int32_t data_[ZLANG_LEFT_CAPACITY];
-} app_array_left_t;
-
-typedef struct app_array_right_t {
-    int32_t data_[ZLANG_RIGHT_CAPACITY];
-} app_array_right_t;
-
-typedef struct app_array_result_t {
-    int32_t data_[ZLANG_RESULT_CAPACITY];
-} app_array_result_t;
+} zlang_gen_array_i32_2_2_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -69,9 +61,9 @@ static const zlang_string_t zlang_gen_literal_1 = { zlang_gen_literal_1_data, ZL
 int32_t app_fn_main(void);
 
 int32_t app_fn_main(void) {
-    app_array_left_t app_local_left = { { 1, 2, 3, 4 } };
-    app_array_right_t app_local_right = { { 5, 6, 7, 8 } };
-    app_array_result_t app_local_result = { { 0, 0, 0, 0 } };
+    zlang_gen_array_i32_2_2_t app_local_left = { { 1, 2, 3, 4 } };
+    zlang_gen_array_i32_2_2_t app_local_right = { { 5, 6, 7, 8 } };
+    zlang_gen_array_i32_2_2_t app_local_result = { { 0, 0, 0, 0 } };
 
     for (int32_t app_local_row = 0; (app_local_row < 2); app_local_row = zlang_add_i32(app_local_row, 1)) {
         for (int32_t app_local_column = 0; (app_local_column < 2); app_local_column = zlang_add_i32(app_local_column, 1)) {

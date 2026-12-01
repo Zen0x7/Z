@@ -1278,11 +1278,9 @@ static bool zlang_collect_sequences(zlang_emitter_t *emitter, const zlang_progra
             zlang_find_sequence_entry(program, emitter, _statement_k) != NULL) {
             continue;
         }
-        /* Two heap blocks with the same shape share one C type, so a handle can be passed to a
-           function that declares the same array shape. */
-        if (_statement_k->storage_ == zlang_storage_kind_heap_) {
-            zlang_mark_canonical_shape(program, _statement_k);
-        }
+        /* Two arrays with the same shape share one C type, so a value can be passed to a function
+           that declares the same shape, whatever the storage of either one. */
+        zlang_mark_canonical_shape(program, _statement_k);
         if (emitter->emitted_sequence_count_ >= ZLANG_EMITTED_SEQUENCE_CAPACITY) {
             return false;
         }
@@ -7771,6 +7769,20 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                                      sizeof(_symbol_k->generated_name_))) {
                     return false;
                 }
+                /* Moving an aggregate transfers the block: the target binds the same pointer and
+                   the source drops it, so only the target releases. */
+                if (_heap_move_symbol_k->storage_name_[0] != '\0' &&
+                    _symbol_k->storage_name_[0] != '\0' && statement->rank_ > 0U) {
+                    if (!zlang_append_text(emitter, _symbol_k->generated_name_) ||
+                        !zlang_append_text(emitter, " = ") ||
+                        !zlang_append_text(emitter, _heap_move_symbol_k->generated_name_) ||
+                        !zlang_append_text(emitter, ";\n") ||
+                        !zlang_append_indent(emitter, depth) ||
+                        !zlang_append_text(emitter, _heap_move_symbol_k->storage_name_) ||
+                        !zlang_append_text(emitter, " = NULL;\n")) {
+                        return false;
+                    }
+                }
                 return zlang_append_unused_guard(program, emitter, statement->name_,
                                                  _symbol_k->generated_name_, depth);
             }
@@ -8214,6 +8226,35 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                        zlang_append_text(emitter, "zlang_shared_retain(") &&
                        zlang_append_text(emitter, _array_symbol_k->storage_name_) &&
                        zlang_append_text(emitter, ");\n") &&
+                       zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
+            }
+            /* Moving a heap container transfers the block: the target binds the source's pointer
+               and the source drops it, so exactly one release remains. */
+            const zlang_emitted_symbol_t *const _moved_container_k =
+                statement->is_move_expression_ &&
+                        statement->expression_ < program->expression_count_ &&
+                        program->expressions_[statement->expression_].kind_ ==
+                            zlang_expression_identifier_
+                    ? zlang_find_active_symbol(emitter,
+                                               program->expressions_[statement->expression_].name_)
+                    : NULL;
+            if (_moved_container_k != NULL && _moved_container_k->storage_name_[0] != '\0') {
+                const zlang_emitted_symbol_t *const _mutable_source_k =
+                    zlang_find_mutable_emitted_symbol(
+                        emitter, program->expressions_[statement->expression_].name_);
+                return zlang_append_text(emitter, _entry_k->type_name_) &&
+                       zlang_append_text(emitter, " *") &&
+                       zlang_append_text(emitter, _array_symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, " = ") &&
+                       zlang_append_text(emitter, _moved_container_k->storage_name_) &&
+                       zlang_append_text(emitter, ";\n") && zlang_append_indent(emitter, depth) &&
+                       zlang_append_text(emitter, "#define ") &&
+                       zlang_append_text(emitter, _name) && zlang_append_text(emitter, " (*") &&
+                       zlang_append_text(emitter, _array_symbol_k->storage_name_) &&
+                       zlang_append_text(emitter, ")\n") && zlang_append_indent(emitter, depth) &&
+                       (_mutable_source_k == NULL ||
+                        (zlang_append_text(emitter, _mutable_source_k->storage_name_) &&
+                         zlang_append_text(emitter, " = NULL;\n"))) &&
                        zlang_append_unused_guard(program, emitter, statement->name_, _name, depth);
             }
             const bool _shared_with_elements_k =

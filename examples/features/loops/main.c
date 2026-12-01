@@ -21,9 +21,9 @@
 
 
 /* generated sequence types */
-typedef struct app_array_values_t {
+typedef struct zlang_gen_array_i32_4_t {
     int32_t data_[ZLANG_VALUES_CAPACITY];
-} app_array_values_t;
+} zlang_gen_array_i32_4_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -59,7 +59,7 @@ int32_t app_fn_main(void) {
         app_local_total = zlang_add_i32(app_local_total, app_local_index);
     }
 
-    app_array_values_t app_local_values = { { 1, 2, 3, 4 } };
+    zlang_gen_array_i32_4_t app_local_values = { { 1, 2, 3, 4 } };
 
     for (uint32_t zlang_gen_foreach_4 = ZLANG_ZERO; zlang_gen_foreach_4 < 4; ++zlang_gen_foreach_4) {
         int32_t app_local_value = app_local_values.data_[zlang_gen_foreach_4];

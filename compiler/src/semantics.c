@@ -2443,7 +2443,7 @@ static bool zlang_validate_array_declaration(zlang_semantic_context_t *context,
         statement->expression_ < context->program_->expression_count_ &&
         context->program_->expressions_[statement->expression_].kind_ ==
             zlang_expression_identifier_ &&
-        !statement->is_shared_heap_) {
+        !statement->is_shared_heap_ && !statement->is_move_expression_) {
         return zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
                             "a unique heap array is built in place and cannot be copied");
     }
@@ -2975,9 +2975,23 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             break;
         }
         if (statement->is_move_expression_) {
-            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
-                                     "move requires heap storage or a value return");
-            break;
+            /* Moving a heap container transfers its block, so the target and the source must both
+               be heap containers; a stack container is copied element by element. */
+            const zlang_ast_expression_t *const _source_k =
+                statement->expression_ < context->program_->expression_count_
+                    ? &context->program_->expressions_[statement->expression_]
+                    : NULL;
+            const zlang_symbol_t *const _moved_k =
+                _source_k != NULL && _source_k->kind_ == zlang_expression_identifier_
+                    ? zlang_find_symbol(context, _source_k->name_)
+                    : NULL;
+            if (statement->storage_ != zlang_storage_kind_heap_ || _moved_k == NULL ||
+                _moved_k->declaration_ == NULL || _moved_k->declaration_->rank_ == 0U ||
+                _moved_k->declaration_->storage_ != zlang_storage_kind_heap_) {
+                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                                         "move requires heap storage or a value return");
+                break;
+            }
         }
         if (!zlang_is_known_type(context, statement->type_name_)) {
             _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, statement,

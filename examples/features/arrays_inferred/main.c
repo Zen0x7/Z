@@ -41,13 +41,13 @@ static inline int32_t zlang_gen_array_get_2_i32(const int32_t *data_, uint32_t e
 
 
 /* generated sequence types */
-typedef struct app_array_flat_t {
+typedef struct zlang_gen_array_i32_3_t {
     int32_t data_[ZLANG_FLAT_CAPACITY];
-} app_array_flat_t;
+} zlang_gen_array_i32_3_t;
 
-typedef struct app_array_grid_t {
+typedef struct zlang_gen_array_i32_2_2_t {
     int32_t data_[ZLANG_GRID_CAPACITY];
-} app_array_grid_t;
+} zlang_gen_array_i32_2_2_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -62,9 +62,9 @@ static const zlang_string_t zlang_gen_literal_1 = { zlang_gen_literal_1_data, ZL
 int32_t app_fn_main(void);
 
 int32_t app_fn_main(void) {
-    app_array_flat_t app_local_flat = { { 1, 2, 3 } };
+    zlang_gen_array_i32_3_t app_local_flat = { { 1, 2, 3 } };
     (void)app_local_flat;
-    app_array_grid_t app_local_grid = { { 1, 2, 3, 4 } };
+    zlang_gen_array_i32_2_2_t app_local_grid = { { 1, 2, 3, 4 } };
     uint32_t app_local_flat_length = 0U;
     uint32_t app_local_grid_length = 0U;
 

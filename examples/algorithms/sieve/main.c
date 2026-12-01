@@ -19,9 +19,9 @@
 
 
 /* generated sequence types */
-typedef struct app_array_prime_t {
+typedef struct zlang_gen_array_bool_30_t {
     bool data_[ZLANG_PRIME_CAPACITY];
-} app_array_prime_t;
+} zlang_gen_array_bool_30_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -36,7 +36,7 @@ static const zlang_string_t zlang_gen_literal_1 = { zlang_gen_literal_1_data, ZL
 int32_t app_fn_main(void);
 
 int32_t app_fn_main(void) {
-    app_array_prime_t app_local_prime = { { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
+    zlang_gen_array_bool_30_t app_local_prime = { { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
 
     for (int32_t app_local_index = 0; (app_local_index < 30); app_local_index = zlang_add_i32(app_local_index, 1)) {
                 app_local_prime.data_[(uint32_t)app_local_index] = true;

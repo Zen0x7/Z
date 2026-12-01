@@ -25,9 +25,9 @@
 
 
 /* generated sequence types */
-typedef struct app_array_data_t {
+typedef struct zlang_gen_array_i32_6_t {
     int32_t data_[ZLANG_DATA_CAPACITY];
-} app_array_data_t;
+} zlang_gen_array_i32_6_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -44,7 +44,7 @@ int32_t app_fn_sum(zlang_view_t app_param_values) {
 }
 
 int32_t app_fn_main(void) {
-    app_array_data_t app_local_data = { { 0, 0, 0, 0, 0, 0 } };
+    zlang_gen_array_i32_6_t app_local_data = { { 0, 0, 0, 0, 0, 0 } };
     zlang_view_t app_local_window = zlang_view_make(app_local_data.data_, 6, 2U, 4U, sizeof(app_local_data.data_[0]));
 
         (*(int32_t *)zlang_array_get(app_local_window.data_, 0, app_local_window.length_, app_local_window.element_size_)) = 3;

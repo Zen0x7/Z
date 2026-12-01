@@ -22,13 +22,9 @@
 
 
 /* generated sequence types */
-typedef struct app_array_source_t {
+typedef struct zlang_gen_array_i32_3_t {
     int32_t data_[ZLANG_SOURCE_CAPACITY];
-} app_array_source_t;
-
-typedef struct app_array_target_t {
-    int32_t data_[ZLANG_TARGET_CAPACITY];
-} app_array_target_t;
+} zlang_gen_array_i32_3_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -43,8 +39,8 @@ static const zlang_string_t zlang_gen_literal_1 = { zlang_gen_literal_1_data, ZL
 int32_t app_fn_main(void);
 
 int32_t app_fn_main(void) {
-    const app_array_source_t app_local_source = { { 1, 2, 3 } };
-    app_array_target_t app_local_target = { { 0, 0, 0 } };
+    const zlang_gen_array_i32_3_t app_local_source = { { 1, 2, 3 } };
+    zlang_gen_array_i32_3_t app_local_target = { { 0, 0, 0 } };
     memcpy(&app_local_target, &app_local_source, sizeof(app_local_target));
 
     for (uint32_t zlang_gen_foreach_2 = ZLANG_ZERO; zlang_gen_foreach_2 < 3; ++zlang_gen_foreach_2) {

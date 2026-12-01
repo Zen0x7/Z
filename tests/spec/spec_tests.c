@@ -1165,11 +1165,12 @@ static void uses_readable_emitted_layout(zlang_test_context_t *const context) {
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, ZLANG_SPEC_READABLE_LAYOUT_SOURCE));
     const char *const _type_position_k =
-        strstr(_session.output_, "typedef struct app_array_values_t");
+        strstr(_session.output_, "typedef struct zlang_gen_array_i32_3_t");
     const char *const _main_position_k = strstr(_session.output_, "int main(void)");
     ZLANG_CHECK(context, strstr(_session.output_, "#define ZLANG_VALUES_CAPACITY 3U") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "int32_t app_local_base = 2;") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_array_values_t app_local_values") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_gen_array_i32_3_t app_local_values") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_gen_literal_0") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "zlang_array_get_i32") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "#define ZLANG_ZERO 0U") != NULL);

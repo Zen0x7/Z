@@ -19,9 +19,9 @@
 
 
 /* generated sequence types */
-typedef struct app_array_values_t {
+typedef struct zlang_gen_array_i32_5_t {
     int32_t data_[ZLANG_VALUES_CAPACITY];
-} app_array_values_t;
+} zlang_gen_array_i32_5_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -36,7 +36,7 @@ static const zlang_string_t zlang_gen_literal_1 = { zlang_gen_literal_1_data, ZL
 int32_t app_fn_main(void);
 
 int32_t app_fn_main(void) {
-    app_array_values_t app_local_values = { { 4, 5, 0, 0, 0 } };
+    zlang_gen_array_i32_5_t app_local_values = { { 4, 5, 0, 0, 0 } };
     int32_t app_local_capacity = 5;
 
     app_local_values.data_[0] = 6;

@@ -17,7 +17,7 @@
     "    write(\"Hello\");\n"                                                                      \
     "}"
 #define ZLANG_SPEC_FOREACH_SEQUENCE_EXPECTED                                                       \
-    "app_array_values_t app_local_values = { { 0, 0, 0, 0 } };"
+    "zlang_gen_array_i32_4_t app_local_values = { { 0, 0, 0, 0 } };"
 #define ZLANG_SPEC_FOREACH_LOOP_EXPECTED                                                           \
     "for (uint32_t zlang_gen_foreach_1 = ZLANG_ZERO; zlang_gen_foreach_1 < 4; "                    \
     "++zlang_gen_foreach_1)"
@@ -29,7 +29,7 @@
 #define ZLANG_SPEC_UNBOUNDED_EXPECTED_CODE 3001U
 
 #define ZLANG_SPEC_STATIC_SEQUENCE_SOURCE "static array[32] int32 values;"
-#define ZLANG_SPEC_STATIC_SEQUENCE_EXPECTED "static app_array_values_t app_local_values ="
+#define ZLANG_SPEC_STATIC_SEQUENCE_EXPECTED "static zlang_gen_array_i32_32_t app_local_values ="
 #define ZLANG_SPEC_ADD_SOURCE "stack int32 total = 1 + 2;"
 #define ZLANG_SPEC_ADD_EXPECTED "int32_t app_local_total = zlang_add_i32(1, 2);"
 
@@ -81,7 +81,7 @@
 #define ZLANG_SPEC_APPEND_INDEX_SOURCE                                                             \
     "stack array[4] int32 values;\n"                                                               \
     "stack int32 first = values[0];"
-#define ZLANG_SPEC_APPEND_EXPECTED "app_array_values_t app_local_values = "
+#define ZLANG_SPEC_APPEND_EXPECTED "zlang_gen_array_i32_4_t app_local_values = "
 #define ZLANG_SPEC_INDEX_EXPECTED "zlang_array_get_i32(app_local_values.data_, 0"
 
 #define ZLANG_SPEC_CONFORMANCE_SOURCE                                                              \
@@ -120,11 +120,11 @@
 
 #define ZLANG_SPEC_INFERRED_INITIALIZER_SOURCE "stack array[3] int32 values = {1, 2, 3};"
 #define ZLANG_SPEC_INFERRED_INITIALIZER_EXPECTED                                                   \
-    "app_array_values_t app_local_values = { { 1, 2, 3 } };"
+    "zlang_gen_array_i32_3_t app_local_values = { { 1, 2, 3 } };"
 
 #define ZLANG_SPEC_PARTIAL_INITIALIZER_SOURCE "stack array[5] int32 values = {1, 2, 3};"
 #define ZLANG_SPEC_PARTIAL_INITIALIZER_EXPECTED                                                    \
-    "app_array_values_t app_local_values = { { 1, 2, 3, 0, 0 } };"
+    "zlang_gen_array_i32_5_t app_local_values = { { 1, 2, 3, 0, 0 } };"
 
 #define ZLANG_SPEC_INDEX_ASSIGNMENT_SOURCE                                                         \
     "stack array[4] int32 values;\n"                                                               \
@@ -250,7 +250,7 @@
 #define ZLANG_SPEC_STRING_SEQUENCE_SOURCE                                                          \
     "stack array[2] string[8] names = {\"a\", \"b\"};\n"                                           \
     "names[0] = \"d\";"
-#define ZLANG_SPEC_STRING_SEQUENCE_TYPE_EXPECTED "typedef struct app_array_names_t"
+#define ZLANG_SPEC_STRING_SEQUENCE_TYPE_EXPECTED "typedef struct zlang_gen_array_string_2_t"
 #define ZLANG_SPEC_STRING_SEQUENCE_APPEND_EXPECTED "_names.data_[0] = zlang_string_concat("
 #define ZLANG_SPEC_STRING_SEQUENCE_STORAGE_EXPECTED "ZLANG_NAMES_ELEMENT_CAPACITY + ZLANG_ONE"
 
@@ -300,7 +300,7 @@
     "{ stack array[3] int32 values; }"
 #define ZLANG_SPEC_SIBLING_CAPACITY_FIRST "ZLANG_VALUES_CAPACITY 2U"
 #define ZLANG_SPEC_SIBLING_CAPACITY_SECOND "ZLANG_VALUES_0_CAPACITY 3U"
-#define ZLANG_SPEC_SIBLING_TYPE_SECOND "app_array_values_0_t"
+#define ZLANG_SPEC_SIBLING_TYPE_SECOND "zlang_gen_array_i32_3_t"
 
 #define ZLANG_SPEC_LITERAL_DEDUPE_SOURCE "write(\"a\");\nwrite(\"a\");"
 

@@ -65,17 +65,17 @@ static inline int32_t zlang_gen_array_get_4_i32(const int32_t *data_, uint32_t e
 
 
 /* generated sequence types */
-typedef struct app_array_square_t {
+typedef struct zlang_gen_array_i32_2_2_t {
     int32_t data_[ZLANG_SQUARE_CAPACITY];
-} app_array_square_t;
+} zlang_gen_array_i32_2_2_t;
 
-typedef struct app_array_cube_t {
+typedef struct zlang_gen_array_i32_2_2_2_t {
     int32_t data_[ZLANG_CUBE_CAPACITY];
-} app_array_cube_t;
+} zlang_gen_array_i32_2_2_2_t;
 
-typedef struct app_array_hyper_t {
+typedef struct zlang_gen_array_i32_2_2_2_2_t {
     int32_t data_[ZLANG_HYPER_CAPACITY];
-} app_array_hyper_t;
+} zlang_gen_array_i32_2_2_2_2_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 1U
@@ -87,9 +87,9 @@ static const zlang_string_t zlang_gen_literal_0 = { zlang_gen_literal_0_data, ZL
 int32_t app_fn_main(void);
 
 int32_t app_fn_main(void) {
-    app_array_square_t app_local_square = { { 1, 2, 3, 4 } };
-    app_array_cube_t app_local_cube = { { 1, 2, 3, 4, 5, 6, 7, 8 } };
-    app_array_hyper_t app_local_hyper = { { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } };
+    zlang_gen_array_i32_2_2_t app_local_square = { { 1, 2, 3, 4 } };
+    zlang_gen_array_i32_2_2_2_t app_local_cube = { { 1, 2, 3, 4, 5, 6, 7, 8 } };
+    zlang_gen_array_i32_2_2_2_2_t app_local_hyper = { { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } };
     int32_t app_local_total = 0;
 
     for (uint32_t app_local_row = ZLANG_ZERO; app_local_row < 2; ++app_local_row) {

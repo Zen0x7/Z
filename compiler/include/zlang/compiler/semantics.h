@@ -45,6 +45,9 @@ typedef struct zlang_semantic_context_t {
     size_t switch_depth_;
     const char *current_return_type_;
     bool expected_const_view_;
+    /* Set while analyzing the initializer of a `weak heap` declaration: binding the handle is the
+       one place a weak handle is read outside `upgrade()`. */
+    bool weak_binding_;
     bool has_error_;
     zlang_diagnostics_t *diagnostics_;
     zlang_program_t *program_;

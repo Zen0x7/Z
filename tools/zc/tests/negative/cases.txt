@@ -5,7 +5,7 @@ unjoined_thread|3012|thread is never joined|4|5
 invalid_lock_order|3018|nested lock order is not strictly increasing|6|28
 recursion_required|3022|recursion requires the recursive annotation|3|5
 heap_owner_required|3021|heap requires unique or shared ownership|3|5
-weak_dangling|3023|weak heap handle is used after its shared owner|8|5
+weak_dangling|3023|a weak handle can only be read through upgrade()|8|12
 indirect_shared_cycle|3020|shared heap ownership cycle|4|12
 sequential_lock_order|3018|nested lock order is not strictly increasing|6|5
 call_lock_order|3018|nested lock order is not strictly increasing|12|9

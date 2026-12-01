@@ -120,7 +120,8 @@ aggregate releases its fields statically at the end of the scope.
 
 ## Upgrading a weak handle
 
-`weak` never keeps the payload alive, so reading it directly is not allowed. `upgrade()` returns
+`weak` never keeps the payload alive, so reading it directly is rejected
+(`ZLANG3023: a weak handle can only be read through upgrade()`). `upgrade()` returns
 `result_type<shared T, status_code>`: on success it adds one strong reference that the result owns,
 and `get()` borrows it. Binding the borrowed handle to a `shared heap` declaration retains a second
 reference, exactly like copying a `std::shared_ptr`. When the payload is already gone, `is_ok()` is

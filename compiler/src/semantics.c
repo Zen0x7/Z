@@ -35,6 +35,7 @@ void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol
     context->switch_depth_ = 0U;
     context->current_return_type_ = NULL;
     context->expected_const_view_ = false;
+    context->weak_binding_ = false;
     context->has_error_ = false;
     context->diagnostics_ = diagnostics;
     context->program_ = program;
@@ -1080,6 +1081,14 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
     case zlang_expression_identifier_: {
         const zlang_symbol_t *const _symbol_k = zlang_find_symbol(context, _expression_k->name_);
         if (_symbol_k != NULL) {
+            /* weak_ptr semantics: the payload may already be gone, so the handle is only usable
+               through `upgrade()`. */
+            if (_symbol_k->is_weak_heap_ && !context->weak_binding_) {
+                (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_WEAK_DANGLING, index,
+                                              statement,
+                                              "a weak handle can only be read through upgrade()");
+                return NULL;
+            }
             if (_symbol_k->is_moved_) {
                 (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
                                               statement, "use of a moved value");
@@ -1559,6 +1568,11 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
         if (_native_field_k == NULL && _field_k == NULL) {
             (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNDEFINED_IDENTIFIER, index,
                                           statement, "field is not declared on the struct");
+            return NULL;
+        }
+        if (_native_field_k == NULL && _field_k->is_weak_heap_ && !context->weak_binding_) {
+            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_WEAK_DANGLING, index, statement,
+                                          "a weak handle can only be read through upgrade()");
             return NULL;
         }
         if (_native_field_k == NULL && _field_k->kind_ == zlang_statement_array_declaration_ &&
@@ -2769,11 +2783,14 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             break;
         }
         const bool _previous_const_view_k = context->expected_const_view_;
+        const bool _previous_weak_binding_k = context->weak_binding_;
         context->expected_const_view_ =
             statement->is_const_ && zlang_std_is_view_type(statement->type_name_);
+        context->weak_binding_ = statement->is_weak_heap_;
         const char *const _actual_k =
             zlang_analyze_expression(context, statement->expression_, statement);
         context->expected_const_view_ = _previous_const_view_k;
+        context->weak_binding_ = _previous_weak_binding_k;
         if (_moved_symbol_k != NULL) {
             _moved_symbol_k->is_moved_ = true;
         }

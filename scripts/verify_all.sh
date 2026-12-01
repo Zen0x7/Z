@@ -41,7 +41,8 @@ run_ctest() {
 cd "${root}"
 
 step 'toolchain'
-require_tools cmake ninja clang gcc clang-format clang-tidy cppcheck valgrind gcovr
+# node runs the wasm differential; without it the corpus would silently skip that check.
+require_tools cmake ninja clang gcc clang-format clang-tidy cppcheck valgrind gcovr node
 if [[ -z "${ZLANG_DOXYGEN:-}" ]] && ! command -v doxygen >/dev/null 2>&1; then
     require_tools curl sha256sum tar
 fi

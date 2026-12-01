@@ -88,7 +88,8 @@ if(ZLANG_NODE_EXECUTABLE)
                          LABELS "module:corpus"
                          SKIP_RETURN_CODE 77)
 else()
-    message(STATUS "zlang corpus: node not found, the wasm differential check is skipped")
+    message(WARNING "zlang corpus: node not found, the wasm differential check is skipped;"
+                    " install node to compare the browser toolchain with the driver")
 endif()
 
 add_test(NAME zlang.corpus.check_matches_emit

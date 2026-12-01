@@ -369,6 +369,10 @@ static const char *zlang_generated_type(const zlang_program_t *program,
 static bool zlang_struct_has_owning_fields(const zlang_program_t *program,
                                            const zlang_ast_statement_t *structure);
 static bool zlang_destroy_function_name(const char *struct_name, char *output, size_t capacity);
+static void zlang_request_type_helper(zlang_emitter_t *emitter, const char *type_name, bool destroy,
+                                      bool clone);
+static bool zlang_type_helper_requested(const zlang_emitter_t *emitter, const char *type_name,
+                                        bool destroy);
 
 static bool zlang_same_text(const char *left, const char *right);
 
@@ -3202,11 +3206,21 @@ static bool zlang_expression_is_handle(const zlang_program_t *program,
             zlang_find_active_symbol(emitter, _expression_k->name_);
         return _symbol_k != NULL && _symbol_k->is_heap_handle_;
     }
-    if (_expression_k->kind_ == zlang_expression_field_ && _expression_k->base_name_ != NULL) {
+    if (_expression_k->kind_ == zlang_expression_field_) {
+        /* The owner type comes from the symbol for `base.field`, and from the left expression for a
+           chain such as `tree.root.leaf`. */
         const zlang_emitted_symbol_t *const _base_k =
-            zlang_find_active_symbol(emitter, _expression_k->base_name_);
+            _expression_k->base_name_ != NULL
+                ? zlang_find_active_symbol(emitter, _expression_k->base_name_)
+                : NULL;
+        const char *const _owner_type_k =
+            _expression_k->base_name_ != NULL
+                ? (_base_k != NULL ? _base_k->type_name_ : NULL)
+                : (_expression_k->left_ != ZLANG_NO_EXPRESSION
+                       ? zlang_expression_type(program, emitter, _expression_k->left_)
+                       : NULL);
         const zlang_ast_statement_t *const _structure_k =
-            _base_k != NULL ? zlang_find_struct_statement(program, _base_k->type_name_) : NULL;
+            _owner_type_k != NULL ? zlang_find_struct_statement(program, _owner_type_k) : NULL;
         uint32_t _depth_k = 0U;
         const zlang_ast_statement_t *const _field_k =
             _structure_k != NULL
@@ -3840,6 +3854,10 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                                                       sizeof(_destroy_k)))) {
                         return false;
                     }
+                    if (_owns_fields_k) {
+                        zlang_request_type_helper(emitter, _handle_field_k->type_name_, true,
+                                                  false);
+                    }
                     const char *const _separator_fresh_k = _object_k->is_reference_ ? "->" : ".";
                     return zlang_append_text(emitter, "zlang_shared_assign_fresh((void **)&") &&
                            zlang_append_text(emitter, _object_k->generated_name_) &&
@@ -3979,15 +3997,20 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 _separator_k = ".";
             }
         } else {
-            if (!zlang_emit_expression(program, _field_k->left_, emitter)) {
+            /* `holder.child.field` reads through a handle field: the next link needs `->` and the
+               left link has to be emitted as the pointer itself, not as the value behind it. */
+            const bool _left_handle_k =
+                zlang_expression_is_handle(program, emitter, _field_k->left_);
+            const bool _previous_handle_k = emitter->emit_field_handle_;
+            if (_left_handle_k) {
+                emitter->emit_field_handle_ = true;
+            }
+            const bool _left_ok_k = zlang_emit_expression(program, _field_k->left_, emitter);
+            emitter->emit_field_handle_ = _previous_handle_k;
+            if (!_left_ok_k) {
                 return false;
             }
-            /* `holder.child.field` reads through a handle field: the next link needs `->` when the
-               base is already a pointer, which is the case for a handle variable and for a handle
-               field read as a handle. A dereferenced field keeps `.`. */
-            if (zlang_expression_is_handle(program, emitter, _field_k->left_) &&
-                (emitter->emit_field_handle_ ||
-                 (program->expressions_[_field_k->left_].kind_ == zlang_expression_identifier_))) {
+            if (_left_handle_k) {
                 _separator_k = "->";
             }
         }
@@ -7946,6 +7969,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                         !zlang_append_text(emitter, _destroy_k)) {
                         return false;
                     }
+                    zlang_request_type_helper(emitter, statement->type_name_, true, false);
                 } else if (!zlang_append_text(emitter, "NULL")) {
                     return false;
                 }
@@ -10214,19 +10238,123 @@ static bool zlang_emit_variant_type(const zlang_program_t *program, zlang_emitte
 
 /* A struct owns heap fields only through `shared` or `weak` handles; `unique` fields cannot be
    copied into a shared block, so they are released statically. */
-static bool zlang_struct_has_owning_fields(const zlang_program_t *program,
-                                           const zlang_ast_statement_t *structure) {
-    if (structure == NULL) {
+/* A struct owns something when it holds a shared or weak handle, or a struct value that owns
+   something itself. The nested case is why the check is recursive: a copy of the outer value must
+   retain the inner handles, and its destructor must release them. */
+// NOLINTNEXTLINE(misc-no-recursion)
+static bool zlang_struct_has_owning_fields_depth(const zlang_program_t *program,
+                                                 const zlang_ast_statement_t *structure,
+                                                 uint32_t depth) {
+    if (structure == NULL || depth > ZLANG_ARRAY_MAX_RANK) {
         return false;
     }
     const size_t _end_k = structure->body_start_ + structure->body_count_;
     for (size_t _field = structure->body_start_;
          _field < _end_k && _field < program->statement_count_; ++_field) {
         const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
-        if (_field_k->kind_ == zlang_statement_declaration_ &&
-            _field_k->storage_ == zlang_storage_kind_heap_ &&
+        if (_field_k->kind_ != zlang_statement_declaration_) {
+            continue;
+        }
+        if (_field_k->storage_ == zlang_storage_kind_heap_ &&
             (_field_k->is_shared_heap_ || _field_k->is_weak_heap_)) {
             return true;
+        }
+        if (_field_k->storage_ == zlang_storage_kind_heap_) {
+            continue;
+        }
+        const zlang_ast_statement_t *const _inner_k =
+            zlang_find_struct_statement(program, _field_k->type_name_);
+        if (_inner_k != NULL && _inner_k != structure &&
+            zlang_struct_has_owning_fields_depth(program, _inner_k, depth + 1U)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool zlang_struct_has_owning_fields(const zlang_program_t *program,
+                                           const zlang_ast_statement_t *structure) {
+    return zlang_struct_has_owning_fields_depth(program, structure, 0U);
+}
+
+static void zlang_request_type_helper(zlang_emitter_t *emitter, const char *type_name, bool destroy,
+                                      bool clone) {
+    if (emitter == NULL || type_name == NULL) {
+        return;
+    }
+    for (size_t _index = 0U; _index < emitter->requested_type_helper_count_; ++_index) {
+        zlang_requested_type_helper_t *const _entry_k = &emitter->requested_type_helpers_[_index];
+        if (strcmp(_entry_k->type_name_, type_name) == 0) {
+            _entry_k->destroy_ = _entry_k->destroy_ || destroy;
+            _entry_k->clone_ = _entry_k->clone_ || clone;
+            return;
+        }
+    }
+    if (emitter->requested_type_helper_count_ >= ZLANG_EMITTED_ARRAY_HELPER_CAPACITY) {
+        return;
+    }
+    zlang_requested_type_helper_t *const _entry_k =
+        &emitter->requested_type_helpers_[emitter->requested_type_helper_count_++];
+    if (!zlang_copy_name(type_name, _entry_k->type_name_, sizeof(_entry_k->type_name_))) {
+        --emitter->requested_type_helper_count_;
+        return;
+    }
+    _entry_k->destroy_ = destroy;
+    _entry_k->clone_ = clone;
+}
+
+/* Helper bodies call the helpers of the struct values they embed, so the requests have to reach a
+   fixed point before anything is emitted. Computing it here keeps emission a pure function of the
+   request set instead of discovering needs while writing the bodies. */
+static void zlang_propagate_type_helper_requests(const zlang_program_t *program,
+                                                 zlang_emitter_t *emitter) {
+    for (uint32_t _round = 0U; _round < ZLANG_ARRAY_MAX_RANK; ++_round) {
+        bool _changed_k = false;
+        const size_t _count_k = emitter->requested_type_helper_count_;
+        for (size_t _index = 0U; _index < _count_k; ++_index) {
+            const zlang_requested_type_helper_t _entry_k = emitter->requested_type_helpers_[_index];
+            const zlang_ast_statement_t *const _structure_k =
+                zlang_find_struct_statement(program, _entry_k.type_name_);
+            if (_structure_k == NULL) {
+                continue;
+            }
+            const size_t _end_k = _structure_k->body_start_ + _structure_k->body_count_;
+            for (size_t _field = _structure_k->body_start_;
+                 _field < _end_k && _field < program->statement_count_; ++_field) {
+                const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+                if (_field_k->kind_ != zlang_statement_declaration_ ||
+                    _field_k->storage_ == zlang_storage_kind_heap_) {
+                    continue;
+                }
+                const zlang_ast_statement_t *const _inner_k =
+                    zlang_find_struct_statement(program, _field_k->type_name_);
+                if (_inner_k == NULL || !zlang_struct_has_owning_fields(program, _inner_k)) {
+                    continue;
+                }
+                const size_t _before_k = emitter->requested_type_helper_count_;
+                zlang_request_type_helper(emitter, _field_k->type_name_, _entry_k.destroy_,
+                                          _entry_k.clone_);
+                if (emitter->requested_type_helper_count_ != _before_k) {
+                    _changed_k = true;
+                }
+            }
+        }
+        if (!_changed_k) {
+            return;
+        }
+    }
+}
+
+static bool zlang_type_helper_requested(const zlang_emitter_t *emitter, const char *type_name,
+                                        bool destroy) {
+    if (emitter == NULL || type_name == NULL) {
+        return false;
+    }
+    for (size_t _index = 0U; _index < emitter->requested_type_helper_count_; ++_index) {
+        const zlang_requested_type_helper_t *const _entry_k =
+            &emitter->requested_type_helpers_[_index];
+        if (strcmp(_entry_k->type_name_, type_name) == 0) {
+            return destroy ? _entry_k->destroy_ : _entry_k->clone_;
         }
     }
     return false;
@@ -10277,9 +10405,31 @@ static bool zlang_emit_clone_helper(const zlang_program_t *program, zlang_emitte
     for (size_t _field = structure->body_start_;
          _field < _end_k && _field < program->statement_count_; ++_field) {
         const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
-        if (_field_k->kind_ != zlang_statement_declaration_ ||
-            _field_k->storage_ != zlang_storage_kind_heap_ ||
-            (!_field_k->is_shared_heap_ && !_field_k->is_weak_heap_)) {
+        if (_field_k->kind_ != zlang_statement_declaration_) {
+            continue;
+        }
+        if (!(_field_k->storage_ == zlang_storage_kind_heap_ &&
+              (_field_k->is_shared_heap_ || _field_k->is_weak_heap_))) {
+            /* A struct value that owns something retains it through its own clone helper. */
+            const zlang_ast_statement_t *const _inner_k =
+                _field_k->storage_ == zlang_storage_kind_heap_
+                    ? NULL
+                    : zlang_find_struct_statement(program, _field_k->type_name_);
+            if (_inner_k == NULL || !zlang_struct_has_owning_fields(program, _inner_k)) {
+                continue;
+            }
+            char _inner_clone_k[ZLANG_EMITTED_NAME_CAPACITY];
+            char _inner_lower_k[ZLANG_EMITTED_NAME_CAPACITY];
+            if (!zlang_lower_name(_field_k->type_name_, _inner_lower_k, sizeof(_inner_lower_k)) ||
+                !zlang_assemble_name(clone_prefix_k, _inner_lower_k, "", _inner_clone_k,
+                                     sizeof(_inner_clone_k)) ||
+                !zlang_append_text(emitter, "    ") ||
+                !zlang_append_text(emitter, _inner_clone_k) ||
+                !zlang_append_text(emitter, "(&value->") ||
+                !zlang_append_field_name(emitter, _field_k->name_) ||
+                !zlang_append_text(emitter, ");\n")) {
+                return false;
+            }
             continue;
         }
         if (!zlang_append_text(emitter, "    if (value->") ||
@@ -10298,11 +10448,51 @@ static bool zlang_emit_clone_helper(const zlang_program_t *program, zlang_emitte
 
 static bool zlang_emit_destroy_functions(const zlang_program_t *program, zlang_emitter_t *emitter) {
     bool _emitted_k = false;
+    zlang_propagate_type_helper_requests(program, emitter);
+    /* A helper may call the helper of a struct value it embeds, and that type may be defined later
+       in the source file, so the requested helpers are declared before any body. */
+    for (size_t _index = 0U; _index < emitter->emitted_user_type_count_; ++_index) {
+        const zlang_emitted_user_type_t *const _entry_k = &emitter->emitted_user_types_[_index];
+        const zlang_ast_statement_t *const _statement_k = _entry_k->statement_;
+        if (_statement_k == NULL || _statement_k->kind_ != zlang_statement_struct_ ||
+            _statement_k->is_extern_) {
+            continue;
+        }
+        char _name_k[ZLANG_EMITTED_NAME_CAPACITY];
+        char _lower_k[ZLANG_EMITTED_NAME_CAPACITY];
+        if (zlang_type_helper_requested(emitter, _statement_k->name_, true)) {
+            if (!zlang_destroy_function_name(_statement_k->name_, _name_k, sizeof(_name_k)) ||
+                !zlang_append_text(emitter, "static void ") ||
+                !zlang_append_text(emitter, _name_k) ||
+                !zlang_append_text(emitter, "(void *raw);\n")) {
+                return false;
+            }
+        }
+        if (zlang_type_helper_requested(emitter, _statement_k->name_, false)) {
+            if (!zlang_lower_name(_statement_k->name_, _lower_k, sizeof(_lower_k)) ||
+                !zlang_assemble_name(clone_prefix_k, _lower_k, "", _name_k, sizeof(_name_k)) ||
+                !zlang_append_text(emitter, "static void ") ||
+                !zlang_append_text(emitter, _name_k) || !zlang_append_text(emitter, "(") ||
+                !zlang_append_text(emitter, _entry_k->type_name_) ||
+                !zlang_append_text(emitter, " *value);\n")) {
+                return false;
+            }
+        }
+    }
     for (size_t _index = 0U; _index < emitter->emitted_user_type_count_; ++_index) {
         const zlang_emitted_user_type_t *const _entry_k = &emitter->emitted_user_types_[_index];
         const zlang_ast_statement_t *const _statement_k = _entry_k->statement_;
         if (_statement_k->kind_ != zlang_statement_struct_ || _statement_k->is_extern_ ||
             !zlang_struct_has_owning_fields(program, _statement_k)) {
+            continue;
+        }
+        /* The destructor and the clone helper are independent: a value can be copied without ever
+           being destroyed through a destructor, and the other way around. */
+        if (!zlang_type_helper_requested(emitter, _statement_k->name_, true)) {
+            if (zlang_type_helper_requested(emitter, _statement_k->name_, false) &&
+                !zlang_emit_clone_helper(program, emitter, _statement_k, _entry_k)) {
+                return false;
+            }
             continue;
         }
         char _destroy_k[ZLANG_EMITTED_NAME_CAPACITY];
@@ -10320,32 +10510,98 @@ static bool zlang_emit_destroy_functions(const zlang_program_t *program, zlang_e
         for (size_t _field = _statement_k->body_start_;
              _field < _end_k && _field < program->statement_count_; ++_field) {
             const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
-            if (_field_k->kind_ != zlang_statement_declaration_ ||
-                _field_k->storage_ != zlang_storage_kind_heap_ ||
-                (!_field_k->is_shared_heap_ && !_field_k->is_weak_heap_)) {
+            if (_field_k->kind_ != zlang_statement_declaration_) {
                 continue;
             }
-            if (!zlang_append_text(emitter, "    if (value->") ||
+            if (_field_k->storage_ == zlang_storage_kind_heap_ &&
+                (_field_k->is_shared_heap_ || _field_k->is_weak_heap_)) {
+                if (!zlang_append_text(emitter, "    if (value->") ||
+                    !zlang_append_field_name(emitter, _field_k->name_) ||
+                    !zlang_append_text(emitter, " != NULL) { ") ||
+                    !zlang_append_text(emitter, _field_k->is_weak_heap_
+                                                    ? "zlang_shared_weak_release("
+                                                    : "zlang_shared_release(") ||
+                    !zlang_append_text(emitter, "value->") ||
+                    !zlang_append_field_name(emitter, _field_k->name_) ||
+                    !zlang_append_text(emitter, "); }\n")) {
+                    return false;
+                }
+                continue;
+            }
+            /* A struct value that owns something releases it through its own destructor. */
+            const zlang_ast_statement_t *const _inner_k =
+                _field_k->storage_ == zlang_storage_kind_heap_
+                    ? NULL
+                    : zlang_find_struct_statement(program, _field_k->type_name_);
+            if (_inner_k == NULL || !zlang_struct_has_owning_fields(program, _inner_k)) {
+                continue;
+            }
+            char _inner_destroy_k[ZLANG_EMITTED_NAME_CAPACITY];
+            if (!zlang_destroy_function_name(_field_k->type_name_, _inner_destroy_k,
+                                             sizeof(_inner_destroy_k)) ||
+                !zlang_append_text(emitter, "    ") ||
+                !zlang_append_text(emitter, _inner_destroy_k) ||
+                !zlang_append_text(emitter, "(void *)&value->") ||
                 !zlang_append_field_name(emitter, _field_k->name_) ||
-                !zlang_append_text(emitter, " != NULL) { ") ||
-                !zlang_append_text(emitter, _field_k->is_weak_heap_ ? "zlang_shared_weak_release("
-                                                                    : "zlang_shared_release(") ||
-                !zlang_append_text(emitter, "value->") ||
-                !zlang_append_field_name(emitter, _field_k->name_) ||
-                !zlang_append_text(emitter, "); }\n")) {
+                !zlang_append_text(emitter, ");\n")) {
                 return false;
             }
         }
         if (!zlang_append_text(emitter, "}\n\n")) {
             return false;
         }
-        if (!zlang_emit_clone_helper(program, emitter, _statement_k, _entry_k)) {
+        if (zlang_type_helper_requested(emitter, _statement_k->name_, false) &&
+            !zlang_emit_clone_helper(program, emitter, _statement_k, _entry_k)) {
             return false;
         }
         _emitted_k = true;
     }
     (void)_emitted_k;
     return true;
+}
+
+/* A struct field of a struct or enum type needs that type to be complete, so definitions are
+   emitted in dependency order. Pointers do not, and the forward typedefs above already cover them.
+ */
+// NOLINTNEXTLINE(misc-no-recursion)
+static void zlang_visit_user_type(const zlang_program_t *program, zlang_emitter_t *emitter,
+                                  size_t index, uint32_t *order, size_t *count, uint8_t *state,
+                                  uint32_t depth) {
+    if (index >= emitter->emitted_user_type_count_ || state[index] != 0U || depth > 64U) {
+        return;
+    }
+    state[index] = 1U;
+    const zlang_emitted_user_type_t *const _entry_k = &emitter->emitted_user_types_[index];
+    const zlang_ast_statement_t *const _statement_k = _entry_k->statement_;
+    if (_statement_k != NULL && _statement_k->kind_ == zlang_statement_struct_) {
+        const size_t _end_k = _statement_k->body_start_ + _statement_k->body_count_;
+        for (size_t _field = _statement_k->body_start_;
+             _field < _end_k && _field < program->statement_count_; ++_field) {
+            const zlang_ast_statement_t *const _field_k = &program->statements_[_field];
+            if (_field_k->kind_ != zlang_statement_declaration_ ||
+                _field_k->storage_ == zlang_storage_kind_heap_ || _field_k->type_name_ == NULL) {
+                continue;
+            }
+            for (size_t _candidate = 0U; _candidate < emitter->emitted_user_type_count_;
+                 ++_candidate) {
+                const zlang_emitted_user_type_t *const _candidate_k =
+                    &emitter->emitted_user_types_[_candidate];
+                if (_candidate_k->statement_ != NULL && _candidate_k->statement_->is_extern_) {
+                    continue;
+                }
+                if (_candidate_k->statement_ != NULL &&
+                    zlang_same_text(_candidate_k->statement_->name_, _field_k->type_name_)) {
+                    zlang_visit_user_type(program, emitter, _candidate, order, count, state,
+                                          depth + 1U);
+                    break;
+                }
+            }
+        }
+    }
+    if (*count < (size_t)ZLANG_EMITTED_USER_TYPE_CAPACITY) {
+        order[(*count)++] = (uint32_t)index;
+    }
+    state[index] = 2U;
 }
 
 static bool zlang_emit_user_types(const zlang_program_t *program, zlang_emitter_t *emitter) {
@@ -10371,10 +10627,19 @@ static bool zlang_emit_user_types(const zlang_program_t *program, zlang_emitter_
             return false;
         }
     }
+    /* Definitions come in dependency order, so a struct value field sees a complete type. */
+    uint32_t _order_k[ZLANG_EMITTED_USER_TYPE_CAPACITY];
+    uint8_t _state_k[ZLANG_EMITTED_USER_TYPE_CAPACITY];
+    size_t _order_count_k = 0U;
+    memset(_state_k, 0, sizeof(_state_k));
+    for (uint32_t _index = 0U; _index < emitter->emitted_user_type_count_; ++_index) {
+        zlang_visit_user_type(program, emitter, _index, _order_k, &_order_count_k, _state_k, 0U);
+    }
     /* Variants come first: a struct may hold a variant handle even when the variant is declared
        later in the source file. */
     for (uint32_t _pass = 0U; _pass < 2U; ++_pass) {
-        for (size_t _index = 0U; _index < emitter->emitted_user_type_count_; ++_index) {
+        for (size_t _slot = 0U; _slot < _order_count_k; ++_slot) {
+            const uint32_t _index = _order_k[_slot];
             const zlang_emitted_user_type_t *const _entry_k = &emitter->emitted_user_types_[_index];
             const zlang_ast_statement_t *const _statement_k = _entry_k->statement_;
             if (_statement_k == NULL) {
@@ -11091,6 +11356,7 @@ static bool zlang_emit_aggregate_clone(const zlang_program_t *program, zlang_emi
     if (!zlang_assemble_name(clone_prefix_k, _lower_k, "", _clone_k, sizeof(_clone_k))) {
         return false;
     }
+    zlang_request_type_helper(emitter, type_name, false, true);
     return zlang_append_text(emitter, _clone_k) && zlang_append_text(emitter, "(&") &&
            zlang_append_text(emitter, generated_name) && zlang_append_text(emitter, ");\n");
 }
@@ -12261,6 +12527,9 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     zlang_emitted_array_helper_t _helpers_k[ZLANG_EMITTED_ARRAY_HELPER_CAPACITY];
     const size_t _helper_count_k = emitter->requested_array_helper_count_;
     memcpy(_helpers_k, emitter->requested_array_helpers_, sizeof(_helpers_k));
+    zlang_requested_type_helper_t _type_helpers_k[ZLANG_EMITTED_ARRAY_HELPER_CAPACITY];
+    const size_t _type_helper_count_k = emitter->requested_type_helper_count_;
+    memcpy(_type_helpers_k, emitter->requested_type_helpers_, sizeof(_type_helpers_k));
     zlang_emitter_init(emitter, _buffer_k, _capacity_k, _diagnostics_k, _plan_k);
     zlang_emitter_set_lifetime(emitter, _lifetime_k);
     emitter->specialization_limit_ = _specialization_limit_k;
@@ -12274,5 +12543,7 @@ bool zlang_emit_program(const zlang_program_t *program, zlang_emitter_t *emitter
     emitter->collecting_array_helpers_ = false;
     emitter->requested_array_helper_count_ = _helper_count_k;
     memcpy(emitter->requested_array_helpers_, _helpers_k, sizeof(_helpers_k));
+    emitter->requested_type_helper_count_ = _type_helper_count_k;
+    memcpy(emitter->requested_type_helpers_, _type_helpers_k, sizeof(_type_helpers_k));
     return zlang_emit_program_pass(program, emitter);
 }

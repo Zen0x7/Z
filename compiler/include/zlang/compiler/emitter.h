@@ -99,6 +99,14 @@ typedef struct zlang_array_specialization_t {
     bool is_outer_heap_;
 } zlang_array_specialization_t;
 
+/* A type helper is emitted only when a call site asks for it, so the collecting pass records the
+   request and the emitting pass honours it. */
+typedef struct zlang_requested_type_helper_t {
+    char type_name_[ZLANG_EMITTED_NAME_CAPACITY];
+    bool destroy_;
+    bool clone_;
+} zlang_requested_type_helper_t;
+
 typedef struct zlang_emitted_array_helper_t {
     char name_[ZLANG_EMITTED_NAME_CAPACITY];
     char type_name_[ZLANG_EMITTED_NAME_CAPACITY];
@@ -171,6 +179,8 @@ typedef struct zlang_emitter_t {
     bool emit_dump_;
     bool force_timing_;
     bool force_dump_;
+    zlang_requested_type_helper_t requested_type_helpers_[ZLANG_EMITTED_ARRAY_HELPER_CAPACITY];
+    size_t requested_type_helper_count_;
     zlang_emitted_array_helper_t requested_array_helpers_[ZLANG_EMITTED_ARRAY_HELPER_CAPACITY];
     size_t requested_array_helper_count_;
     bool collecting_array_helpers_;

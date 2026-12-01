@@ -151,7 +151,36 @@ the old payload is released as the field is overwritten. A `weak` field takes an
 owner instead — building a fresh payload into a weak slot would drop it on the same statement
 (`ZLANG1004: a weak field must be assigned from an existing strong owner`).
 
-Heap variants are still rejected.
+A variant can live on the heap too. Because a variant payload is a scalar or an enum, a variant
+never owns memory, so a shared variant block needs no destructor:
+
+```zlang
+variant Shape = Circle(int32 radius)
+              | Rect(int32 width, int32 height);
+
+function read(clone Shape shape): clone int32 {
+    return match (shape) {
+        Circle(radius) => radius,
+        Rect(width, height) => width + height
+    };
+}
+
+function main(): clone int32 {
+    shared heap Shape shape = Circle(3);
+    weak heap Shape borrowed = shape;
+    stack result_type<shared Shape, status_code> upgraded = borrowed.upgrade();
+    stack int32 result = -1;
+    if (upgraded.is_ok()) {
+        shared heap Shape strong = upgraded.get();
+        result = read(strong);
+    }
+    return result;
+}
+```
+
+`match` reads a heap variant through its handle, so the tag and the payload are dereferenced for you.
+A heap variant can be a field kind like any other aggregate, and the variant type may be declared
+after the struct that holds it.
 
 A bounded string can live on the heap too: the characters are the payload and the view is the
 label, so the ownership kind decides when the buffer is freed.

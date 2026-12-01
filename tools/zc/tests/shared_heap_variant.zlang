@@ -1,0 +1,28 @@
+variant Shape = Circle(int32 radius)
+              | Rect(int32 width, int32 height);
+
+struct Holder {
+    shared heap Shape shape;
+}
+
+function read(clone Shape shape): clone int32 {
+    return match (shape) {
+        Circle(radius) => radius,
+        Rect(width, height) => width + height
+    };
+}
+
+function main(): clone int32 {
+    stack Holder holder;
+    holder.shape = Circle(3);
+    shared heap Shape owner = holder.shape;
+    shared heap Shape alias = owner;
+    weak heap Shape borrowed = alias;
+    stack result_type<shared Shape, status_code> upgraded = borrowed.upgrade();
+    stack int32 result = -1;
+    if (upgraded.is_ok()) {
+        shared heap Shape strong = upgraded.get();
+        result = read(strong);
+    }
+    return result + read(alias);
+}

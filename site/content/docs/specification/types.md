@@ -154,8 +154,20 @@ return match (shape) {
 };
 ```
 
-The runtime representation is an internal tag plus a C11 union. No heap allocation, vtable or
-runtime name lookup is emitted. Variant payload fields are scalar or enum values.
+The runtime representation is an internal tag plus a C11 union. No vtable or runtime name lookup is
+emitted, and a variant value copied between scopes copies its tag and payload. Variant payload fields
+are scalar or enum values, so a variant never owns memory.
+
+A variant value can be stored on the heap with any ownership kind:
+
+```zlang
+unique heap Shape pending = Circle(2);
+shared heap Shape shared = Rect(3, 4);
+```
+
+A shared variant block carries no destructor, because the payload cannot own anything. `match` reads
+the variant through its handle, and the variant type may be declared after the struct or function
+that names it.
 
 A `match` over a variant is exhaustive when every constructor has an arm. Exhaustive variant
 matches may omit `default`. A missing constructor is `ZLANG2007`; `default` that hides an uncovered

@@ -3561,6 +3561,72 @@ static void emits_weak_handle_retain_and_release(zlang_test_context_t *const con
                 strstr(_session.output_, "zlang_shared_weak_release(app_local_borrowed)") != NULL);
 }
 
+static void emits_heap_variant_blocks(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "variant Shape = Circle(int32 radius)\n"
+                                  "              | Rect(int32 width, int32 height);\n"
+                                  "function main(): clone int32 {\n"
+                                  "    unique heap Shape first = Circle(2);\n"
+                                  "    shared heap Shape owner = Circle(3);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* A variant payload is scalar or enum, so an owned block needs no destructor. */
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "zlang_heap_allocate(sizeof(app_variant_shape_t))") != NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "zlang_shared_allocate(sizeof(app_variant_shape_t), NULL)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "(*app_local_first) = app_variant_shape_circle(2)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_heap_release(app_local_first)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "zlang_shared_release(app_local_owner)") != NULL);
+}
+
+static void emits_heap_variant_match_dereference(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "variant Shape = Circle(int32 radius)\n"
+                                  "              | Rect(int32 width, int32 height);\n"
+                                  "function area(clone Shape shape): clone int32 {\n"
+                                  "    return match (shape) {\n"
+                                  "        Circle(radius) => radius,\n"
+                                  "        Rect(width, height) => width + height\n"
+                                  "    };\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    shared heap Shape shape = Circle(1);\n"
+                                  "    return area(shape);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The selector is a handle, so the tag and the payload are read through the dereference. */
+    ZLANG_CHECK(context, strstr(_session.output_, "((*app_param_shape).tag_") != NULL ||
+                             strstr(_session.output_, "app_param_shape.tag_") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_area((*app_local_shape))") != NULL);
+}
+
+static void emits_variant_before_a_struct_that_holds_it(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Holder {\n"
+                                  "    shared heap Shape shape;\n"
+                                  "}\n"
+                                  "variant Shape = Circle(int32 radius)\n"
+                                  "              | Rect(int32 width, int32 height);\n"
+                                  "function main(): clone int32 {\n"
+                                  "    stack Holder holder;\n"
+                                  "    holder.shape = Circle(4);\n"
+                                  "    return 0;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* A field may name a variant declared later, so the variant type comes first. */
+    const char *_variant_k = strstr(_session.output_, "typedef struct app_variant_shape_t {");
+    const char *_struct_k = strstr(_session.output_, "typedef struct app_struct_holder_t {");
+    ZLANG_CHECK(context, _variant_k != NULL && _struct_k != NULL && _variant_k < _struct_k);
+    ZLANG_CHECK(context, strstr(_session.output_, "sizeof(app_variant_shape_t), NULL, ") != NULL);
+}
+
 static void emits_in_place_shared_field_construction(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Child {\n"

@@ -832,7 +832,8 @@ static const char *zlang_generic_result_payload(const zlang_program_t *program,
     const char *const _payload_k = _application_k->arguments_[0];
     /* A handle payload carries ownership instead of a value, so it needs no dump() method. */
     const char *const _handle_payload_k = zlang_semantic_handle_element(_payload_k);
-    if (_handle_payload_k != NULL && zlang_find_struct(program, _handle_payload_k) != NULL) {
+    if (_handle_payload_k != NULL && (zlang_find_struct(program, _handle_payload_k) != NULL ||
+                                      zlang_find_variant(program, _handle_payload_k) != NULL)) {
         return _payload_k;
     }
     const zlang_ast_statement_t *const _payload_struct_k = zlang_find_struct(program, _payload_k);
@@ -2836,12 +2837,6 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 !statement->has_explicit_capacity_) {
                 _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
                                          "a heap string needs an explicit capacity: string[N]");
-                break;
-            }
-            /* Heap variants are not implemented. */
-            if (zlang_find_variant(context->program_, statement->type_name_) != NULL) {
-                _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                                         "heap aggregates are not implemented");
                 break;
             }
         }

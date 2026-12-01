@@ -41,5 +41,7 @@ bool zlang_plan_memory(const zlang_program_t *program, zlang_memory_plan_t *plan
 
 zlang_storage_t zlang_plan_storage_for(const zlang_memory_plan_t *plan,
                                        const zlang_ast_statement_t *statement);
+/** @brief Size in bytes of a value of @p type_name, or 0 when it has no fixed size. */
+uint32_t zlang_planner_type_size(const zlang_program_t *program, const char *type_name);
 
 #endif /* ZLANG_COMPILER_PLANNER_H */

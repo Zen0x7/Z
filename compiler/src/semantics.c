@@ -4,6 +4,7 @@
 
 #include "zlang/compiler/semantics.h"
 #include "zlang/compiler/generics.h"
+#include "zlang/compiler/planner.h"
 #include "zlang/compiler/stdlib.h"
 
 #include <stdio.h>
@@ -3972,6 +3973,37 @@ static bool zlang_reject_value_cycle(zlang_semantic_context_t *context,
                         "a struct cannot contain itself by value; use a heap handle field");
 }
 
+/* A `stack` qualifier turns the stack limit into a contract on the signature, so an oversized
+   parameter is rejected at the declaration instead of at every call site. */
+static bool zlang_validate_stack_parameters(zlang_semantic_context_t *context) {
+    const zlang_program_t *const _program_k = context->program_;
+    bool _result_k = true;
+    for (size_t _index = 0U; _index < _program_k->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &_program_k->statements_[_index];
+        if (_statement_k->kind_ != zlang_statement_function_ || _statement_k->is_extern_ ||
+            zlang_is_nested(_program_k, _index)) {
+            continue;
+        }
+        const size_t _end_k = _statement_k->parameter_start_ + _statement_k->parameter_count_;
+        for (size_t _parameter = _statement_k->parameter_start_;
+             _parameter < _end_k && _parameter < _program_k->parameter_count_; ++_parameter) {
+            const zlang_parameter_t *const _parameter_k = &_program_k->parameters_[_parameter];
+            if (_parameter_k->storage_ != zlang_storage_kind_stack_ || _parameter_k->is_array_ ||
+                _parameter_k->type_name_ == NULL) {
+                continue;
+            }
+            const uint32_t _size_k = zlang_planner_type_size(_program_k, _parameter_k->type_name_);
+            if (_size_k > ZLANG_DEFAULT_STACK_LIMIT) {
+                (void)zlang_diagnostics_add(context->diagnostics_, ZLANG_DIAGNOSTIC_STACK_OVERFLOW,
+                                            _parameter_k->line_, _parameter_k->column_,
+                                            "stack parameter exceeds the stack limit");
+                _result_k = false;
+            }
+        }
+    }
+    return _result_k;
+}
+
 static bool zlang_validate_value_cycles(zlang_semantic_context_t *context) {
     const zlang_program_t *const _program_k = context->program_;
     bool _result_k = true;
@@ -4428,6 +4460,7 @@ bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *c
         !zlang_validate_thread_handles(program, context->diagnostics_) ||
         !zlang_validate_thread_domains(program, context->diagnostics_) ||
         !zlang_validate_generic_applications(context) || !zlang_validate_value_cycles(context) ||
+        !zlang_validate_stack_parameters(context) ||
         !zlang_validate_inferred_shapes(program, context->diagnostics_)) {
         return false;
     }

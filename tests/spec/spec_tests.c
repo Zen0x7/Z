@@ -3562,6 +3562,23 @@ static void emits_weak_handle_retain_and_release(zlang_test_context_t *const con
                 strstr(_session.output_, "zlang_shared_weak_release(app_local_borrowed)") != NULL);
 }
 
+static void emits_a_stack_parameter_as_a_plain_value(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function total(stack clone int32 first,\n"
+                                  "               const stack clone int32 second): clone int32 {\n"
+                                  "    return first + second;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    return total(3, 4);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The qualifier is a contract, not a C storage class: the parameter stays a plain value. */
+    ZLANG_CHECK(context, strstr(_session.output_, "int32_t app_param_first") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_total(3, 4)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "stack int32_t") == NULL);
+}
+
 static void emits_nested_aggregate_helpers(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Tree {\n"

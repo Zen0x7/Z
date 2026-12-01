@@ -31,6 +31,20 @@ A function with no return type emits `void`. A function with no parameters emits
 
 Parameter and return types spell their element type. Arrays use `array<T>` in signatures; local array declarations still state their extents. Views use `view<T>`.
 
+A parameter may state `stack` before its binding mode. The qualifier is a contract, not a C storage
+class: it promises the argument is a stack value, and it makes the stack limit a rule the signature
+can be checked against, so an oversized parameter fails at the declaration instead of at every call
+site.
+
+```zlang
+function total(stack clone int32 first, const stack clone int32 second): clone int32 {
+    return first + second;
+}
+```
+
+A `stack` parameter larger than the stack limit is `ZLANG3006: stack parameter exceeds the stack
+limit`. Array parameters are exempt because `array<T>` carries no extent.
+
 ```zlang
 function sum(clone array<int32> values): clone int32 { ... }
 function first(clone view<int32> window): clone int32 { ... }

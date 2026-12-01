@@ -47,14 +47,15 @@ docs:site/content/docs/specification/declarations.md:7|ok
 docs:site/content/docs/specification/emitted-c.md:0|ok
 docs:site/content/docs/specification/functions.md:0|diag:1001
 docs:site/content/docs/specification/functions.md:1|ok
-docs:site/content/docs/specification/functions.md:2|diag:1004
+docs:site/content/docs/specification/functions.md:10|diag:2003
+docs:site/content/docs/specification/functions.md:2|ok
 docs:site/content/docs/specification/functions.md:3|diag:1004
-docs:site/content/docs/specification/functions.md:4|ok
+docs:site/content/docs/specification/functions.md:4|diag:1004
 docs:site/content/docs/specification/functions.md:5|ok
-docs:site/content/docs/specification/functions.md:6|diag:2003
-docs:site/content/docs/specification/functions.md:7|ok
+docs:site/content/docs/specification/functions.md:6|ok
+docs:site/content/docs/specification/functions.md:7|diag:2003
 docs:site/content/docs/specification/functions.md:8|ok
-docs:site/content/docs/specification/functions.md:9|diag:2003
+docs:site/content/docs/specification/functions.md:9|ok
 docs:site/content/docs/specification/generics.md:0|ok
 docs:site/content/docs/specification/generics.md:1|ok
 docs:site/content/docs/specification/generics.md:2|diag:1004
@@ -266,6 +267,7 @@ tools/zc/tests/negative/recursion_required.zlang|diag:3022
 tools/zc/tests/negative/sequential_lock_order.zlang|diag:3018
 tools/zc/tests/negative/shared_cycle.zlang|diag:3020
 tools/zc/tests/negative/stack_overflow.zlang|diag:3006
+tools/zc/tests/negative/stack_parameter_overflow.zlang|diag:3006
 tools/zc/tests/negative/unique_field_copy.zlang|diag:3010
 tools/zc/tests/negative/unique_heap_string_copy.zlang|diag:3010
 tools/zc/tests/negative/unjoined_thread.zlang|diag:3012
@@ -280,6 +282,7 @@ tools/zc/tests/range.zlang|ok
 tools/zc/tests/self_edges.zlang|ok
 tools/zc/tests/shared_container_owning_elements.zlang|ok
 tools/zc/tests/shared_heap_variant.zlang|ok
+tools/zc/tests/stack_parameter.zlang|ok
 tools/zc/tests/stateful_calls.zlang|ok
 tools/zc/tests/switch.zlang|ok
 tools/zc/tests/ternary.zlang|ok

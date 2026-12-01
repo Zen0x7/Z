@@ -1,0 +1,7 @@
+function total(stack clone int32 first, const stack clone int32 second): clone int32 {
+    return first + second;
+}
+
+function main(): clone int32 {
+    return total(3, 4);
+}

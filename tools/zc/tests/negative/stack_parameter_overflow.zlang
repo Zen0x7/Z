@@ -1,0 +1,12 @@
+struct Huge {
+    stack array[600] int64 data;
+}
+
+function take(stack clone Huge value): clone int32 {
+    return 0;
+}
+
+function main(): clone int32 {
+    stack Huge huge;
+    return take(huge);
+}

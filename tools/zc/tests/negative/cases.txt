@@ -9,6 +9,7 @@ recursion_required|3022|recursion requires the recursive annotation|3|5
 sequential_lock_order|3018|nested lock order is not strictly increasing|6|5
 shared_cycle|3020|shared heap ownership cycle|2|15
 stack_overflow|3006|stack declaration exceeds the stack limit|3|5
+stack_parameter_overflow|3006|stack parameter exceeds the stack limit|6|15
 unique_field_copy|3010|a struct with a unique field can only be built or moved, not copied|18|5
 unique_heap_string_copy|3010|a unique heap string can only be built or moved, not copied|4|5
 unjoined_thread|3012|thread is never joined|4|5

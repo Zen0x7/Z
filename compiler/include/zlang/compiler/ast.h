@@ -190,6 +190,9 @@ typedef struct zlang_parameter_t {
     bool is_reference_;
     bool is_array_;
     bool is_view_;
+    /* A `stack` qualifier states that the argument is stored on the stack, which turns the stack
+       limit into a contract on the signature. `unspecified` means no qualifier was written. */
+    zlang_storage_kind_t storage_;
 } zlang_parameter_t;
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)

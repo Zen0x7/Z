@@ -84,8 +84,7 @@ static bool zlang_struct_has_descendant(const zlang_program_t *program, const ch
 
 // NOLINTNEXTLINE(misc-no-recursion)
 static bool zlang_element_size(const zlang_program_t *program, const char *type_name,
-                               uint32_t depth,
-                               uint32_t *size) { // NOLINT(misc-no-recursion)
+                               uint32_t depth, uint32_t *size) {
     if (type_name == NULL || size == NULL || depth > 8U) {
         return false;
     }
@@ -382,4 +381,9 @@ zlang_storage_t zlang_plan_storage_for(const zlang_memory_plan_t *plan,
         }
     }
     return zlang_storage_automatic_;
+}
+
+uint32_t zlang_planner_type_size(const zlang_program_t *program, const char *type_name) {
+    uint32_t _size_k = 0U;
+    return zlang_element_size(program, type_name, 0U, &_size_k) ? _size_k : 0U;
 }

@@ -2396,6 +2396,57 @@ static bool zlang_body_has_escape(const zlang_program_t *program, size_t start, 
     return false;
 }
 
+/* Copying a value whose handle has a single owner is a downgrade the compiler refuses. */
+static bool zlang_validate_declaration_copy(zlang_semantic_context_t *context,
+                                            const zlang_ast_statement_t *statement) {
+    if (statement->expression_ == ZLANG_NO_EXPRESSION ||
+        statement->expression_ >= context->program_->expression_count_) {
+        return true;
+    }
+    const zlang_ast_expression_t *const _source_k =
+        &context->program_->expressions_[statement->expression_];
+    if (statement->is_unique_heap_ && strcmp(statement->type_name_, "string") == 0 &&
+        !statement->is_move_expression_) {
+        const zlang_symbol_t *const _symbol_k = _source_k->kind_ == zlang_expression_identifier_
+                                                    ? zlang_find_symbol(context, _source_k->name_)
+                                                    : NULL;
+        if (_symbol_k != NULL && _symbol_k->type_name_ != NULL &&
+            strcmp(_symbol_k->type_name_, "string") == 0) {
+            return zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                                "a unique heap string can only be built or moved, not copied");
+        }
+    }
+    if (zlang_struct_has_unique_fields(context->program_, statement->type_name_)) {
+        const bool _fresh_k = _source_k->kind_ == zlang_expression_construct_ ||
+                              _source_k->kind_ == zlang_expression_call_;
+        if (!_fresh_k && !statement->is_move_expression_) {
+            return zlang_report(
+                context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
+                "a struct with a unique field can only be built or moved, not copied");
+        }
+    }
+    return true;
+}
+
+/* Container and element carry storage and ownership independently; reject the shapes the block
+   cannot release yet. */
+static bool zlang_validate_array_declaration(zlang_semantic_context_t *context,
+                                             const zlang_ast_statement_t *statement) {
+    if ((statement->is_shared_heap_ || statement->is_weak_heap_) && statement->is_element_heap_) {
+        return zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                            "a shared container cannot own heap elements");
+    }
+    if (statement->storage_ == zlang_storage_kind_heap_ &&
+        statement->expression_ != ZLANG_NO_EXPRESSION &&
+        statement->expression_ < context->program_->expression_count_ &&
+        context->program_->expressions_[statement->expression_].kind_ ==
+            zlang_expression_identifier_) {
+        return zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
+                            "a heap array is built in place and cannot be copied");
+    }
+    return true;
+}
+
 static bool
 // NOLINTNEXTLINE(misc-no-recursion)
 zlang_analyze_statement(zlang_semantic_context_t *context,
@@ -2825,37 +2876,9 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                                          : "declaration uses an unknown type");
             break;
         }
-        /* A unique heap string owns its buffer, so it can only be built or moved. */
-        if (statement->is_unique_heap_ && strcmp(statement->type_name_, "string") == 0 &&
-            statement->expression_ != ZLANG_NO_EXPRESSION && !statement->is_move_expression_) {
-            const zlang_ast_expression_t *const _string_source_k =
-                &context->program_->expressions_[statement->expression_];
-            const zlang_symbol_t *const _string_symbol_k =
-                _string_source_k->kind_ == zlang_expression_identifier_
-                    ? zlang_find_symbol(context, _string_source_k->name_)
-                    : NULL;
-            if (_string_symbol_k != NULL && _string_symbol_k->type_name_ != NULL &&
-                strcmp(_string_symbol_k->type_name_, "string") == 0) {
-                _result_k =
-                    zlang_report(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
-                                 "a unique heap string can only be built or moved, not copied");
-                break;
-            }
-        }
-        /* A value with a `unique` field is move-only: building it and moving the handle are the
-           only ways to obtain one. */
-        if (statement->expression_ != ZLANG_NO_EXPRESSION &&
-            zlang_struct_has_unique_fields(context->program_, statement->type_name_)) {
-            const zlang_ast_expression_t *const _source_k =
-                &context->program_->expressions_[statement->expression_];
-            const bool _fresh_k = _source_k->kind_ == zlang_expression_construct_ ||
-                                  _source_k->kind_ == zlang_expression_call_;
-            if (!_fresh_k && !statement->is_move_expression_) {
-                _result_k = zlang_report(
-                    context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, statement,
-                    "a struct with a unique field can only be built or moved, not copied");
-                break;
-            }
+        if (!zlang_validate_declaration_copy(context, statement)) {
+            _result_k = false;
+            break;
         }
         const bool _previous_const_view_k = context->expected_const_view_;
         const bool _previous_weak_binding_k = context->weak_binding_;
@@ -2950,23 +2973,8 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
                 break;
             }
         }
-        /* A shared container cannot own its elements yet: the block has no destructor that
-           releases them, so a second holder would double free. */
-        if ((statement->is_shared_heap_ || statement->is_weak_heap_) &&
-            statement->is_element_heap_) {
-            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                                     "a shared container cannot own heap elements");
-            break;
-        }
-        /* A heap array handle is built in place; sharing or moving the container is not modelled
-           yet, so an initializer from another array is a copy the compiler cannot honour. */
-        if (statement->storage_ == zlang_storage_kind_heap_ &&
-            statement->expression_ != ZLANG_NO_EXPRESSION &&
-            statement->expression_ < context->program_->expression_count_ &&
-            context->program_->expressions_[statement->expression_].kind_ ==
-                zlang_expression_identifier_) {
-            _result_k = zlang_report(context, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, statement,
-                                     "a heap array is built in place and cannot be copied");
+        if (!zlang_validate_array_declaration(context, statement)) {
+            _result_k = false;
             break;
         }
         if (statement->is_move_expression_) {

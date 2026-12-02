@@ -125,7 +125,8 @@ The browser toolchain is built from upstream LLVM, Emscripten and wasi-sdk:
 
 ```sh
 ./tools/wasm/build-toolchain.sh
-./tools/wasm/build-zc-wasm.sh
+./scripts/rebuild_wasm.sh     # finds the toolchain, builds and copies into site/public/compiler/
+./tools/wasm/build-zc-wasm.sh # same build, when the environment variables are already set
 ```
 
 `build-zc-wasm.sh` uses Emscripten when `emcc` is on `PATH`. Without it, the script builds the same

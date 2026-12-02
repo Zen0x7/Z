@@ -275,21 +275,30 @@ try {
       console.error(`site smoke: FAILED — ${scenario.name}: ${scenario.describe(state)}`)
     }
   }
-  /* The docs code blocks link to the playground, so a reader can open any example there. */
+  /* The docs code blocks link to the playground, so a reader can open any example there. The page
+     hydrates after the first paint, so the anchor is looked for a few times before giving up. */
   await client.send('Page.navigate', { url: `${base}/docs/specification/functions/` })
-  await new Promise(done => setTimeout(done, 2500))
-  const link = await client.evaluate(
-    `(() => {
-       const anchor = [...document.querySelectorAll('a')].find(node =>
-         (node.getAttribute('aria-label') ?? '').includes('playground'))
-       return anchor ? anchor.getAttribute('href') ?? '' : ''
-     })()`)
+  let link = ''
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await new Promise(done => setTimeout(done, 700))
+    link = await client.evaluate(
+      `(() => {
+         const anchor = [...document.querySelectorAll('a')].find(node =>
+           (node.getAttribute('aria-label') ?? '').includes('playground'))
+         return anchor ? anchor.getAttribute('href') ?? '' : ''
+       })()`)
+    if (link.includes('/playground?code=')) break
+  }
   if (link.includes('/playground?code=')) {
     await client.send('Page.navigate', { url: `${base}${link.replace(/^\/playground/, '/playground/')}` })
-    await new Promise(done => setTimeout(done, 2500))
-    const loaded = await client.evaluate(
-      `document.querySelector('.cm-content')?.textContent ?? ''`)
-    const keptQuery = await client.evaluate(`location.search.includes('code=')`)
+    let loaded = ''
+    let keptQuery = false
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      await new Promise(done => setTimeout(done, 700))
+      loaded = await client.evaluate(`document.querySelector('.cm-content')?.textContent ?? ''`)
+      keptQuery = await client.evaluate(`location.search.includes('code=')`)
+      if (loaded.trim().length > 0 && keptQuery) break
+    }
     if (loaded.trim().length > 0 && keptQuery) {
       console.log('site smoke: ok — a docs example opens in the playground')
     } else {

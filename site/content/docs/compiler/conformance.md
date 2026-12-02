@@ -53,7 +53,7 @@ Each entry is one CTest case (`zlang.corpus.*`). Besides the expected outcome, t
 | `zlang.corpus.check_matches_emit` | `zlang check` accepts and rejects exactly what `--emit-c` does |
 
 The differential test is the artifact-freshness guard: when the compiler core changes, the browser
-build must be rebuilt with `tools/wasm/build-zc-wasm.sh`, or the test fails. It needs `node`; without
+build must be rebuilt with `scripts/rebuild_wasm.sh`, or the test fails. It needs `node`; without
 it the test skips. Sources that need the module assembler (`@app/*`, `@native/*`, project entries) are
 skipped because the browser entry compiles a single file.
 

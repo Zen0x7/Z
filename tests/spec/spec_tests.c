@@ -1482,7 +1482,7 @@ static void rejects_implicit_numeric_conversion(zlang_test_context_t *const cont
                 zlang_spec_find_diagnostic(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) != NULL);
 }
 
-static void emits_a_bounds_check_for_a_literal_index(zlang_test_context_t *const context) {
+static void rejects_a_literal_index_past_a_declared_extent(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function bounds(): clone int32 {\n"
                                   "    stack array[2] int32 values;\n"
@@ -1493,9 +1493,10 @@ static void emits_a_bounds_check_for_a_literal_index(zlang_test_context_t *const
                                   "    return bounds();\n"
                                   "}\n";
 
-    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    /* The declared extent is in the signature, and a literal index still checks at runtime. */
-    ZLANG_CHECK(context, strstr(_session.output_, "ZLANG_TRAP_BOUNDS") != NULL);
+    /* The declared extent is known at compile time, so the literal is rejected there. */
+    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                zlang_spec_find_diagnostic(&_session, ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE) != NULL);
 }
 
 static void rejects_float_modulo(zlang_test_context_t *const context) {

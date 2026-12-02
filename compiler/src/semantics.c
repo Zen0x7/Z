@@ -52,6 +52,9 @@ static bool zlang_reject_value_cycle(zlang_semantic_context_t *context,
 static void zlang_check_argument_shape(zlang_semantic_context_t *context,
                                        const zlang_ast_statement_t *statement,
                                        const zlang_parameter_t *parameter, size_t expression_index);
+static void zlang_check_literal_index(zlang_semantic_context_t *context,
+                                      const zlang_ast_statement_t *statement,
+                                      const zlang_symbol_t *target, size_t expression_index);
 static zlang_symbol_t *zlang_check_moved_argument(zlang_semantic_context_t *context,
                                                   const zlang_ast_statement_t *statement,
                                                   size_t expression_index,
@@ -1516,6 +1519,9 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             return NULL;
         }
         (void)zlang_analyze_expression(context, _target_k->right_, statement);
+        if (!_is_view_k) {
+            zlang_check_literal_index(context, statement, _symbol_k, _target_k->right_);
+        }
         zlang_symbol_t *_moved_slot_source_k = NULL;
         if (_expression_k->is_move_assignment_) {
             const zlang_ast_expression_t *const _value_k =
@@ -1747,6 +1753,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             return NULL;
         }
         (void)zlang_analyze_expression(context, _expression_k->right_, statement);
+        zlang_check_literal_index(context, statement, _target_k, _expression_k->right_);
         return _is_string_k ? "uint32" : _target_k->type_name_;
     }
     case zlang_expression_variant_construct_: {
@@ -4124,6 +4131,29 @@ static zlang_symbol_t *zlang_check_moved_argument(zlang_semantic_context_t *cont
         moved_names[(*moved_count)++] = _symbol_k->name_;
     }
     return _symbol_k;
+}
+
+/* An index written as a literal must fit the extent the declaration states. */
+static void zlang_check_literal_index(zlang_semantic_context_t *context,
+                                      const zlang_ast_statement_t *statement,
+                                      const zlang_symbol_t *target, size_t expression_index) {
+    if (target == NULL || !target->is_sequence_ || target->extents_[0] == 0U ||
+        expression_index >= context->program_->expression_count_) {
+        return;
+    }
+    const zlang_ast_expression_t *const _index_k =
+        &context->program_->expressions_[expression_index];
+    if (_index_k->kind_ != zlang_expression_integer_literal_) {
+        return;
+    }
+    const int64_t _value_k = _index_k->is_unsigned_ || _index_k->is_uint64_
+                                 ? (int64_t)_index_k->integer64_value_
+                                 : (int64_t)_index_k->integer_value_;
+    if (_value_k >= 0 && (uint64_t)_value_k < (uint64_t)target->extents_[0]) {
+        return;
+    }
+    (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE, expression_index,
+                                  statement, "literal index exceeds the declared array extent");
 }
 
 static bool zlang_validate_value_cycles(zlang_semantic_context_t *context) {

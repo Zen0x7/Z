@@ -2,6 +2,7 @@
  * @brief Command line driver that emits C or builds a native binary.
  */
 
+#include "zlang/compiler/ast_dump.h"
 #include "zlang/compiler/certificate.h"
 #include "zlang/compiler/diagnostics.h"
 #include "zlang/compiler/emitter.h"
@@ -66,7 +67,7 @@ static bool zlang_cli_runtime_include_dir(const char *self_path, char *output, s
 static void zlang_cli_usage(void) {
     (void)fprintf(stderr, "usage: zlang <source.zlang> [--emit-c] [--c-output PATH] "
                           "[--output PATH] [--certificate PATH] [--disable-comments] [--tto] "
-                          "[--timing] [--dump] [--dump-lifetime[=json]]\n"
+                          "[--timing] [--dump] [--emit-ast] [--dump-lifetime[=json]]\n"
                           "       zlang check <source.zlang>\n"
                           "       zlang explain <ZLANGnnnn>\n"
                           "       zlang init [path]\n");
@@ -1339,6 +1340,7 @@ int main(int argc, char **argv) {
     bool _timing_k = false;
     bool _dump_k = false;
     bool _dump_lifetime_k = false;
+    bool _emit_ast_k = false;
     bool _dump_lifetime_json_k = false;
     const char *_c_output_k = NULL;
     const char *_executable_output_k = NULL;
@@ -1374,6 +1376,8 @@ int main(int argc, char **argv) {
             _timing_k = true;
         } else if (strcmp(argv[_argument], "--dump") == 0) {
             _dump_k = true;
+        } else if (strcmp(argv[_argument], "--emit-ast") == 0) {
+            _emit_ast_k = true;
         } else if (strcmp(argv[_argument], "--dump-lifetime") == 0) {
             _dump_lifetime_k = true;
         } else if (strcmp(argv[_argument], "--dump-lifetime=json") == 0) {
@@ -1426,6 +1430,12 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (_emit_ast_k) {
+        if (!zlang_ast_dump_json(&_result.program_, stdout)) {
+            return zlang_cli_fail(&_diagnostic_state, _source_path_k, 4, "ast dump");
+        }
+        return 0;
+    }
     zlang_memory_plan_init(&_plan, _plan_entries, sizeof(_plan_entries) / sizeof(_plan_entries[0]),
                            ZLANG_DEFAULT_STACK_LIMIT, &_diagnostic_state);
     zlang_lifetime_plan_init(&_lifetime);

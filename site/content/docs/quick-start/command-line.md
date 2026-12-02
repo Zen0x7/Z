@@ -22,6 +22,7 @@ zlang input.zlang --timing                        # instrument registered stdlib
 zlang input.zlang --dump                          # enable bounded result dump storage
 zlang input.zlang --dump-lifetime                 # print the static lifetime plan
 zlang input.zlang --dump-lifetime=json            # machine-readable lifetime plan
+zlang input.zlang --emit-ast                       # print the parsed program as JSON
 ```
 
 `--c-output` and `--output` override `compiler.c_output` and `compiler.executable_output` in
@@ -45,6 +46,14 @@ next to the source. With `--emit-c`, the driver stops after C generation. Otherw
 `--timing` defines `ZLANG_STD_RESULT_TIMING`; without it, `time()` returns `0` and emits no clock
 read. `--dump` defines `ZLANG_STD_RESULT_DUMP`; without it, `dump()` returns the empty view. The
 flags are independent and can be combined.
+
+### The AST dump
+
+`--emit-ast` writes the parsed program as JSON and exits. The document mirrors the compiler's arrays:
+one object per statement and one per expression, each with its kind name, source position and the
+indices that link them (`body_start`/`body_count`, `left`, `right`, `arguments`, `moves`). An absent
+expression is `null`, never a sentinel index, and a consumer rebuilds the tree by following those
+indices. Field names are stable and only ever gain entries.
 
 ## Release bundles
 

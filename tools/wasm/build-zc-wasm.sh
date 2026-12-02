@@ -19,6 +19,7 @@ DIST="$ZLANG_WASM_ROOT/dist"
 # Keep this list identical to the zlang_compiler_core sources in
 # compiler/CMakeLists.txt. zlang.cli.wasm_sources enforces the match.
 CORE_SOURCES=(
+  "$REPO/compiler/src/ast_dump.c"
   "$REPO/compiler/src/certificate.c"
   "$REPO/compiler/src/cfg.c"
   "$REPO/compiler/src/diagnostics.c"

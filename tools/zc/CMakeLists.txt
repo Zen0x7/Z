@@ -79,6 +79,14 @@ if(ZLANG_BUILD_TESTS)
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_explanations.cmake)
     set_tests_properties(zlang.cli.explanations_complete PROPERTIES LABELS module:cli)
 
+    add_test(NAME zlang.cli.emit_ast
+             COMMAND ${CMAKE_COMMAND}
+                     -DZLANG_COMPILE=$<TARGET_FILE:zlang_driver>
+                     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/moved_argument_return.zlang
+                     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/ast_dump
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ast_dump.cmake)
+    set_tests_properties(zlang.cli.emit_ast PROPERTIES LABELS module:cli)
+
     add_test(NAME zlang.cli.library_unit
              COMMAND $<TARGET_FILE:zlang_driver>
                      ${CMAKE_CURRENT_SOURCE_DIR}/tests/library_unit.zlang

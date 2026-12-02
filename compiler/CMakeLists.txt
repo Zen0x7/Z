@@ -1,4 +1,5 @@
 add_library(zlang_compiler_core STATIC
+    src/ast_dump.c
     src/cfg.c
     src/certificate.c
     src/diagnostics.c

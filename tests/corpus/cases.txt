@@ -227,6 +227,7 @@ project:tools/zc/tests/modules_project|ok
 project:tools/zc/tests/native_ownership_project|ok
 project:tools/zc/tests/native_project|ok
 project:tools/zc/tests/specialization_project|diag:3019
+tools/zc/tests/array_shape_without_call_site.zlang|ok
 tools/zc/tests/auto.zlang|ok
 tools/zc/tests/bitwise.zlang|ok
 tools/zc/tests/branch_handle_upgrade.zlang|ok

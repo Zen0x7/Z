@@ -1,0 +1,7 @@
+function lonely(clone array[3] int32 values): clone int32 {
+    return values[0];
+}
+
+function main(): clone int32 {
+    return 0;
+}

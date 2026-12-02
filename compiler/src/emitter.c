@@ -1302,6 +1302,65 @@ static bool zlang_collect_sequences(zlang_emitter_t *emitter, const zlang_progra
         }
         ++emitter->emitted_sequence_count_;
     }
+    /* A function may declare a shape that no local declaration uses. The parameter's shape becomes
+       a synthetic declaration so the canonical typedef exists for the signature. */
+    for (size_t _index = 0U; _index < program->parameter_count_; ++_index) {
+        const zlang_parameter_t *const _parameter_k = &program->parameters_[_index];
+        if (!_parameter_k->is_array_ || !_parameter_k->has_explicit_extents_ ||
+            _parameter_k->type_name_ == NULL ||
+            emitter->parameter_shape_count_ >= ZLANG_EMITTED_SEQUENCE_CAPACITY ||
+            emitter->emitted_sequence_count_ >= ZLANG_EMITTED_SEQUENCE_CAPACITY) {
+            continue;
+        }
+        zlang_ast_statement_t *const _shape_k =
+            &emitter->parameter_shapes_[emitter->parameter_shape_count_];
+        memset(_shape_k, 0, sizeof(*_shape_k));
+        _shape_k->kind_ = zlang_statement_array_declaration_;
+        /* The signature names the canonical shape type, so the typedef must use the same name. The
+           macro base is derived from the shape, not from the parameter name, so two functions with
+           a parameter of the same name and different extents do not collide. */
+        _shape_k->use_canonical_type_ = true;
+        _shape_k->type_name_ = _parameter_k->type_name_;
+        char *const _name_k = emitter->parameter_shape_names_[emitter->parameter_shape_count_];
+        const int _name_written_k =
+            snprintf(_name_k, ZLANG_EMITTED_NAME_CAPACITY, "shape_%s_%u", _parameter_k->type_name_,
+                     (unsigned int)_parameter_k->extents_[0]);
+        if (_name_written_k < 0 || (size_t)_name_written_k >= ZLANG_EMITTED_NAME_CAPACITY) {
+            continue;
+        }
+        for (uint32_t _axis = 1U; _axis < _parameter_k->rank_; ++_axis) {
+            const size_t _used_k = strlen(_name_k);
+            const int _axis_written_k =
+                snprintf(_name_k + _used_k, ZLANG_EMITTED_NAME_CAPACITY - _used_k, "_%u",
+                         (unsigned int)_parameter_k->extents_[_axis]);
+            if (_axis_written_k < 0 ||
+                (size_t)_axis_written_k >= ZLANG_EMITTED_NAME_CAPACITY - _used_k) {
+                break;
+            }
+        }
+        _shape_k->name_ = _name_k;
+        _shape_k->rank_ = _parameter_k->rank_;
+        _shape_k->capacity_ = 1U;
+        for (uint32_t _axis = 0U; _axis < _parameter_k->rank_; ++_axis) {
+            _shape_k->extents_[_axis] = _parameter_k->extents_[_axis];
+            _shape_k->capacity_ *= _parameter_k->extents_[_axis];
+        }
+        if (zlang_find_sequence_entry(program, emitter, _shape_k) != NULL) {
+            continue;
+        }
+        ++emitter->parameter_shape_count_;
+        zlang_emitted_sequence_t *const _entry_k =
+            &emitter->emitted_sequences_[emitter->emitted_sequence_count_];
+        memset(_entry_k, 0, sizeof(*_entry_k));
+        _entry_k->statement_ = _shape_k;
+        if (!zlang_make_sequence_names(program, emitter, _shape_k->name_, _shape_k, false,
+                                       _entry_k->type_name_, _entry_k->capacity_macro_,
+                                       _entry_k->element_macro_, _entry_k->length_macro_,
+                                       _entry_k->extent_macros_, sizeof(_entry_k->type_name_))) {
+            return false;
+        }
+        ++emitter->emitted_sequence_count_;
+    }
     return true;
 }
 

@@ -41,6 +41,10 @@ static inline int32_t zlang_gen_array_get_2_i32(const int32_t *data_, uint32_t e
 #define ZLANG_STAMPED_LENGTH ZLANG_STAMPED_EXTENT_0
 #define ZLANG_STAMPED_EXTENT_0 2U
 #define ZLANG_STAMPED_EXTENT_1 3U
+#define ZLANG_SHAPE_INT32_2_3_CAPACITY 6U
+#define ZLANG_SHAPE_INT32_2_3_LENGTH ZLANG_SHAPE_INT32_2_3_EXTENT_0
+#define ZLANG_SHAPE_INT32_2_3_EXTENT_0 2U
+#define ZLANG_SHAPE_INT32_2_3_EXTENT_1 3U
 
 
 /* generated sequence types */

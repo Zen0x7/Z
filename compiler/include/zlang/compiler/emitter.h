@@ -179,6 +179,11 @@ typedef struct zlang_emitter_t {
     bool emit_dump_;
     bool force_timing_;
     bool force_dump_;
+    /* A parameter may state a shape that no declaration in the program uses, so the shape needs a
+       stable statement to hang its typedef on. */
+    zlang_ast_statement_t parameter_shapes_[ZLANG_EMITTED_SEQUENCE_CAPACITY];
+    char parameter_shape_names_[ZLANG_EMITTED_SEQUENCE_CAPACITY][ZLANG_EMITTED_NAME_CAPACITY];
+    size_t parameter_shape_count_;
     zlang_requested_type_helper_t requested_type_helpers_[ZLANG_EMITTED_ARRAY_HELPER_CAPACITY];
     size_t requested_type_helper_count_;
     zlang_emitted_array_helper_t requested_array_helpers_[ZLANG_EMITTED_ARRAY_HELPER_CAPACITY];

@@ -8862,9 +8862,10 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 !zlang_append_text(emitter, ";\n")) {
                 return false;
             }
-            /* The returned copy carries its own references, so retain the owning fields before the
-               locals are released. */
-            if ((zlang_type_needs_clone(program, emitter->current_return_type_) &&
+            /* A moved argument left this frame with the callee, so the source is nulled before the
+               releases run; otherwise the release would free the handle the callee already owns. */
+            if (!zlang_emit_move_source_nulls(program, statement->expression_, emitter, depth) ||
+                (zlang_type_needs_clone(program, emitter->current_return_type_) &&
                  (!zlang_append_indent(emitter, depth) ||
                   !zlang_emit_aggregate_clone(program, emitter, emitter->current_return_type_,
                                               _value_name_k))) ||

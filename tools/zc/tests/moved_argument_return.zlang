@@ -1,0 +1,8 @@
+function consume(clone int32 value): clone int32 {
+    return value + 1;
+}
+
+function main(): clone int32 {
+    unique heap int32 owned = 7;
+    return consume(move owned);
+}

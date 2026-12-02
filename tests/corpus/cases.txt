@@ -235,6 +235,7 @@ tools/zc/tests/capabilities.zlang|ok
 tools/zc/tests/clone_string_result.zlang|ok
 tools/zc/tests/comments.zlang|ok
 tools/zc/tests/compiles.zlang|ok
+tools/zc/tests/conditional_move_release.zlang|ok
 tools/zc/tests/constraints.zlang|ok
 tools/zc/tests/do_while.zlang|ok
 tools/zc/tests/early_return_certificate.zlang|ok
@@ -259,6 +260,7 @@ tools/zc/tests/library_unit.zlang|ok
 tools/zc/tests/lock_order_across_calls.zlang|ok
 tools/zc/tests/match.zlang|ok
 tools/zc/tests/mixed_array_ranks.zlang|ok
+tools/zc/tests/moved_argument_return.zlang|ok
 tools/zc/tests/multidimensional.zlang|ok
 tools/zc/tests/negative/array_shape_mismatch.zlang|diag:2004
 tools/zc/tests/negative/call_lock_order.zlang|diag:3018

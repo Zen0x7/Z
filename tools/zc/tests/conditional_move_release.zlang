@@ -1,0 +1,15 @@
+function consume(clone int32 value): clone int32 {
+    return value + 1;
+}
+
+function transfer(clone boolean flag): clone int32 {
+    unique heap int32 owned = 5;
+    if (flag) {
+        return consume(move owned);
+    }
+    return 0;
+}
+
+function main(): clone int32 {
+    return transfer(true) + transfer(false);
+}

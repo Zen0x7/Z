@@ -702,6 +702,24 @@ static void emits_array_record_field_access(zlang_test_context_t *const context)
                        "zlang_gen_array_get_2_i32(app_local_matrix.cells_.data_, 2, 3") != NULL);
 }
 
+/* A moved argument leaves the frame with the callee, so the caller must null the handle before the
+   release that follows, or both sides free the same block. */
+static void nulls_a_moved_argument_before_the_release(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function consume(clone int32 value): clone int32 {\n"
+                                  "    return value + 1;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    unique heap int32 owned = 7;\n"
+                                  "    return consume(move owned);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    const char *_null_k = strstr(_session.output_, "app_local_owned = (void *)0;");
+    const char *_release_k = strstr(_session.output_, "zlang_heap_release(app_local_owned)");
+    ZLANG_CHECK(context, _null_k != NULL && _release_k != NULL && _null_k < _release_k);
+}
+
 static void emits_one_body_per_declared_shape(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =

@@ -386,6 +386,15 @@ static bool zlang_parser_parse_array_extents(zlang_parser_t *parser, uint32_t ex
     return true;
 }
 
+/* An array signature states its shape; `array<T>` alone would let the call sites pick it. */
+static bool zlang_parser_reject_shape_generic_array(zlang_parser_t *parser) {
+    if (zlang_parser_current(parser)->kind_ != zlang_token_less_) {
+        return true;
+    }
+    zlang_parser_unsupported(parser, "an array signature states its shape: array[N] T");
+    return false;
+}
+
 static bool zlang_parser_parse_result_type(zlang_parser_t *parser,
                                            zlang_ast_statement_t *statement) {
     zlang_result_category_t _category_k = zlang_result_category_value_;
@@ -398,22 +407,22 @@ static bool zlang_parser_parse_result_type(zlang_parser_t *parser,
     }
     statement->result_category_ = _category_k;
     if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
-        /* `array[3] int32` states the shape of the return; `array<T>` keeps the inferred form. */
-        const size_t _marker_k = parser->position_;
+        /* An array return states its shape, `array[3] int32`. */
         zlang_parser_advance(parser);
+        if (!zlang_parser_reject_shape_generic_array(parser)) {
+            return false;
+        }
         uint32_t _rank_k = 0U;
         uint32_t _extents_k[ZLANG_ARRAY_MAX_RANK] = {0};
-        if (zlang_parser_current(parser)->kind_ == zlang_token_left_bracket_ &&
-            !zlang_parser_parse_array_extents(parser, _extents_k, &_rank_k)) {
+        if (!zlang_parser_parse_array_extents(parser, _extents_k, &_rank_k)) {
+            return false;
+        }
+        if (_rank_k == 0U) {
+            zlang_parser_unsupported(parser, "an array signature states its shape: array[N] T");
             return false;
         }
         const char *_element_type_k = NULL;
         if (zlang_parser_current(parser)->kind_ == zlang_token_array_) {
-            if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
-                return false;
-            }
-        } else if (zlang_parser_current(parser)->kind_ == zlang_token_less_) {
-            parser->position_ = _marker_k;
             if (!zlang_parser_parse_typed_array(parser, &_element_type_k)) {
                 return false;
             }
@@ -422,12 +431,10 @@ static bool zlang_parser_parse_result_type(zlang_parser_t *parser,
         }
         statement->type_name_ = _element_type_k;
         statement->is_array_return_ = true;
-        if (_rank_k > 0U) {
-            statement->has_explicit_return_extents_ = true;
-            statement->return_rank_ = _rank_k;
-            for (uint32_t _axis = 0U; _axis < _rank_k; ++_axis) {
-                statement->return_extents_[_axis] = _extents_k[_axis];
-            }
+        statement->has_explicit_return_extents_ = true;
+        statement->return_rank_ = _rank_k;
+        for (uint32_t _axis = 0U; _axis < _rank_k; ++_axis) {
+            statement->return_extents_[_axis] = _extents_k[_axis];
         }
         return true;
     }
@@ -3207,9 +3214,13 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
             _parameter_type_k = _element_type_k;
             _has_explicit_extents_k = true;
         } else if (_is_array_type_k) {
-            if (!zlang_parser_parse_typed_array(parser, &_parameter_type_k)) {
+            /* An array signature states its shape; the call sites no longer pick it. */
+            zlang_parser_advance(parser);
+            if (!zlang_parser_reject_shape_generic_array(parser)) {
                 return false;
             }
+            zlang_parser_unsupported(parser, "an array signature states its shape: array[N] T");
+            return false;
         } else if (_is_view_type_k) {
             if (!zlang_parser_parse_view_type(parser, &_parameter_type_k)) {
                 return false;

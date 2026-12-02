@@ -60,7 +60,7 @@ This guide covers the types the examples need. Each of the following has a norma
 | `variant` with `match` | tagged alternatives; `default` covers the rest |
 | `view<T>` | a bounded borrowed window over an array |
 | `result_type<T, status_code>` | the value and status pair every standard function returns |
-| `array<T>` in a signature | an array parameter specialized per call site |
+| `array[3] T` in a signature | the parameter shape, checked at every call site |
 
 See [Types and values](/docs/specification/types),
 [Functions, methods and traits](/docs/specification/functions) and

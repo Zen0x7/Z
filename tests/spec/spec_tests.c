@@ -1482,22 +1482,20 @@ static void rejects_implicit_numeric_conversion(zlang_test_context_t *const cont
                 zlang_spec_find_diagnostic(&_session, ZLANG_DIAGNOSTIC_TYPE_MISMATCH) != NULL);
 }
 
-static void rejects_index_outside_inferred_shape(zlang_test_context_t *const context) {
+static void emits_a_bounds_check_for_a_literal_index(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k =
-        "function stamp(clone array<int32> source): clone array<int32> {\n"
-        "    stack array result;\n"
-        "    result[9] = 1;\n"
-        "    return result;\n"
-        "}\n"
-        "stack array[2] int32 small;\n"
-        "stack array[4] int32 large;\n"
-        "stack array[2] int32 a = stamp(small);\n"
-        "stack array[4] int32 b = stamp(large);";
+    const char *const _source_k = "function bounds(): clone int32 {\n"
+                                  "    stack array[2] int32 values;\n"
+                                  "    values[9] = 1;\n"
+                                  "    return values[0];\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    return bounds();\n"
+                                  "}\n";
 
-    ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context,
-                zlang_spec_find_diagnostic(&_session, ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE) != NULL);
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The declared extent is in the signature, and a literal index still checks at runtime. */
+    ZLANG_CHECK(context, strstr(_session.output_, "ZLANG_TRAP_BOUNDS") != NULL);
 }
 
 static void rejects_float_modulo(zlang_test_context_t *const context) {
@@ -2666,7 +2664,7 @@ static void emits_destination_passing_string_move(zlang_test_context_t *const co
 
 static void emits_destination_passing_array_move(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function make(): array<int32> {\n"
+    const char *const _source_k = "function make(): array[2] int32 {\n"
                                   "    stack array[2] int32 values = {1, 2};\n"
                                   "    return move values;\n"
                                   "}\n"
@@ -2676,9 +2674,10 @@ static void emits_destination_passing_array_move(zlang_test_context_t *const con
                                   "}";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
-    ZLANG_CHECK(context, strstr(_session.output_, "void app_fn_make_2_i32(") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_,
+                                "void app_fn_make(zlang_gen_array_i32_2_t *app_return)") != NULL);
     ZLANG_CHECK(context, strstr(_session.output_, "(*app_return) = ") != NULL);
-    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_make_2_i32(&app_local_result)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_make(&app_local_result)") != NULL);
 }
 
 static void emits_exhaustive_variant_match(zlang_test_context_t *const context) {

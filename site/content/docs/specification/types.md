@@ -29,13 +29,13 @@ The `arguments` type appears in `main` and in `@std/program_options` functions. 
 
 ## Arrays
 
-A local array declaration is written as `array[<capacity>] <type>`. Capacity is part of the type, not a dynamic property. Function signatures use `array<T>` and specialize from call sites.
+A local array declaration is written as `array[<capacity>] <type>`. Capacity is part of the type, not a dynamic property. A function signature states the same shape, `array[<extent>] <type>`, so the declaration and the function agree and the emitted C has one body per declaration.
 
 ```zlang
 stack array[4] int32 values;
 stack array[8] string[32] names;
 
-function sum(clone array<int32> values): clone int32 { ... }
+function sum(clone array[3] int32 values): clone int32 { ... }
 ```
 
 The capacity must be a positive int32 literal. A brace initializer may infer the capacity from its element count. An explicit capacity may be combined with a shorter initializer; the capacity stays unchanged and the remaining elements are zero-filled.

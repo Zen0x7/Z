@@ -18,7 +18,7 @@ function report(clone string file, clone int32 line, clone int32 column, clone i
     return 1;
 }
 
-function unsupported_construct(clone string line, reference array<uint32> starts, reference array<uint32> lens, clone uint32 count): clone int32 {
+function unsupported_construct(clone string line, reference array[256] uint32 starts, reference array[256] uint32 lens, clone uint32 count): clone int32 {
     stack uint32 index = 0U;
     while (index < count) {
         if (token_is(line, starts[index], lens[index], "struct")) { return 1; }

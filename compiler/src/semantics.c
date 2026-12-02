@@ -49,6 +49,13 @@ void zlang_semantic_context_init(zlang_semantic_context_t *context, zlang_symbol
 
 static bool zlang_reject_value_cycle(zlang_semantic_context_t *context,
                                      const zlang_ast_statement_t *structure);
+static void zlang_check_argument_shape(zlang_semantic_context_t *context,
+                                       const zlang_ast_statement_t *statement,
+                                       const zlang_parameter_t *parameter, size_t expression_index);
+static zlang_symbol_t *zlang_check_moved_argument(zlang_semantic_context_t *context,
+                                                  const zlang_ast_statement_t *statement,
+                                                  size_t expression_index,
+                                                  const char *moved_names[], size_t *moved_count);
 
 static zlang_symbol_t *zlang_find_mutable_symbol(zlang_semantic_context_t *context,
                                                  const char *name) {
@@ -2262,32 +2269,8 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
             const bool _argument_is_move_k = _argument < ZLANG_CALL_ARGUMENT_CAPACITY &&
                                              _expression_k->argument_is_move_[_argument];
             if (_argument_is_move_k) {
-                const zlang_ast_expression_t *const _argument_expression_k =
-                    _expression_index_k < context->program_->expression_count_
-                        ? &context->program_->expressions_[_expression_index_k]
-                        : NULL;
-                _moved_argument_symbol_k =
-                    _argument_expression_k != NULL &&
-                            _argument_expression_k->kind_ == zlang_expression_identifier_
-                        ? zlang_find_mutable_symbol(context, _argument_expression_k->name_)
-                        : NULL;
-                if (_moved_argument_symbol_k == NULL || !_moved_argument_symbol_k->is_heap_) {
-                    (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE,
-                                                  _expression_index_k, statement,
-                                                  "move argument must be a heap handle");
-                } else {
-                    for (size_t _seen = 0U; _seen < _moved_name_count_k; ++_seen) {
-                        if (strcmp(_moved_names_k[_seen], _moved_argument_symbol_k->name_) == 0) {
-                            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE,
-                                                          _expression_index_k, statement,
-                                                          "the same heap handle is moved twice");
-                            break;
-                        }
-                    }
-                    if (_moved_name_count_k < ZLANG_CALL_ARGUMENT_CAPACITY) {
-                        _moved_names_k[_moved_name_count_k++] = _moved_argument_symbol_k->name_;
-                    }
-                }
+                _moved_argument_symbol_k = zlang_check_moved_argument(
+                    context, statement, _expression_index_k, _moved_names_k, &_moved_name_count_k);
             }
             bool _argument_is_const_k = false;
             if (_parameter_k->is_reference_ &&
@@ -2301,6 +2284,7 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               _expression_index_k, statement,
                                               "mutable reference cannot bind a const argument");
             }
+            zlang_check_argument_shape(context, statement, _parameter_k, _expression_index_k);
             const char *const _actual_k =
                 zlang_analyze_expression(context, _expression_index_k, statement);
             context->expected_const_view_ = _previous_const_view_k;
@@ -2485,10 +2469,11 @@ static bool zlang_validate_array_declaration(zlang_semantic_context_t *context,
     return true;
 }
 
-static bool
-// NOLINTNEXTLINE(misc-no-recursion)
-zlang_analyze_statement(zlang_semantic_context_t *context,
-                        const zlang_ast_statement_t *statement) { // NOLINT(misc-no-recursion)
+/* The walker is one arm per statement kind by design; the shape and move checks it used to inline
+   live in named helpers. */
+// NOLINTNEXTLINE(misc-no-recursion,readability-function-size)
+static bool zlang_analyze_statement(zlang_semantic_context_t *context,
+                                    const zlang_ast_statement_t *statement) {
     bool _result_k = true;
     switch (statement->kind_) {
     case zlang_statement_variant_: {
@@ -3523,6 +3508,12 @@ zlang_analyze_statement(zlang_semantic_context_t *context,
             _parameter_statement_k.line_ = _parameter_k->line_;
             _parameter_statement_k.column_ = _parameter_k->column_;
             _parameter_statement_k.is_const_ = _parameter_k->is_const_;
+            /* An array parameter carries its shape, so the symbol must record it: forwarding a
+               parameter is checked against the same shape as a local array. */
+            _parameter_statement_k.rank_ = _parameter_k->rank_;
+            for (uint32_t _axis = 0U; _axis < _parameter_k->rank_; ++_axis) {
+                _parameter_statement_k.extents_[_axis] = _parameter_k->extents_[_axis];
+            }
             if (!zlang_add_symbol(context, &_parameter_statement_k, 0U, false, false)) {
                 context->symbol_count_ = _scope_start_k;
                 --context->scope_depth_;
@@ -4068,6 +4059,71 @@ static bool zlang_validate_stack_parameters(zlang_semantic_context_t *context) {
         }
     }
     return _result_k;
+}
+
+/* A parameter that states its shape accepts exactly that shape and element storage. */
+static void zlang_check_argument_shape(zlang_semantic_context_t *context,
+                                       const zlang_ast_statement_t *statement,
+                                       const zlang_parameter_t *parameter,
+                                       size_t expression_index) {
+    if (!parameter->is_array_ || !parameter->has_explicit_extents_) {
+        return;
+    }
+    const zlang_ast_expression_t *const _argument_k =
+        expression_index < context->program_->expression_count_
+            ? &context->program_->expressions_[expression_index]
+            : NULL;
+    const zlang_symbol_t *const _symbol_k =
+        _argument_k != NULL && _argument_k->kind_ == zlang_expression_identifier_
+            ? zlang_find_symbol(context, _argument_k->name_)
+            : NULL;
+    bool _matches_k = _symbol_k != NULL && _symbol_k->rank_ == parameter->rank_;
+    for (uint32_t _axis = 0U; _matches_k && _axis < parameter->rank_; ++_axis) {
+        _matches_k = _symbol_k->extents_[_axis] == parameter->extents_[_axis];
+    }
+    if (!_matches_k) {
+        (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, expression_index,
+                                      statement,
+                                      "call argument shape does not match the parameter shape");
+        return;
+    }
+    if (_symbol_k->is_element_heap_) {
+        (void)zlang_report_expression(
+            context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, expression_index, statement,
+            "an element heap array does not match a plain element parameter");
+    }
+}
+
+/* A `move` argument must be a heap handle, and moving the same handle twice in one call is an
+   error: the second transfer would hand over a handle that no longer exists. */
+static zlang_symbol_t *zlang_check_moved_argument(zlang_semantic_context_t *context,
+                                                  const zlang_ast_statement_t *statement,
+                                                  size_t expression_index,
+                                                  const char *moved_names[], size_t *moved_count) {
+    const zlang_ast_expression_t *const _argument_k =
+        expression_index < context->program_->expression_count_
+            ? &context->program_->expressions_[expression_index]
+            : NULL;
+    zlang_symbol_t *const _symbol_k =
+        _argument_k != NULL && _argument_k->kind_ == zlang_expression_identifier_
+            ? zlang_find_mutable_symbol(context, _argument_k->name_)
+            : NULL;
+    if (_symbol_k == NULL || !_symbol_k->is_heap_) {
+        (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, expression_index,
+                                      statement, "move argument must be a heap handle");
+        return NULL;
+    }
+    for (size_t _seen = 0U; _seen < *moved_count; ++_seen) {
+        if (strcmp(moved_names[_seen], _symbol_k->name_) == 0) {
+            (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, expression_index,
+                                          statement, "the same heap handle is moved twice");
+            return _symbol_k;
+        }
+    }
+    if (*moved_count < ZLANG_CALL_ARGUMENT_CAPACITY) {
+        moved_names[(*moved_count)++] = _symbol_k->name_;
+    }
+    return _symbol_k;
 }
 
 static bool zlang_validate_value_cycles(zlang_semantic_context_t *context) {

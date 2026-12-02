@@ -31,19 +31,19 @@ A function with no return type emits `void`. A function with no parameters emits
 
 Parameter and return types spell their element type. Views use `view<T>`.
 
-An array parameter either states its shape, `array[3] int32`, or leaves it to the call sites, `array<T>`:
+An array signature states its shape, `array[3] int32`, in a parameter or a return:
 
-- `array[N] T` makes the shape part of the contract. The function has exactly one body, its C
-  signature uses the canonical shape type of the language, and every call site must pass an array of
-  that exact rank and extent (`ZLANG2004: call argument shape does not match the parameter shape`).
-  A `reference` parameter receives a pointer to that shape.
-- `array<T>` asks the compiler to specialize: one body per distinct shape found at the call sites.
-  That is why a function with no call site cannot be emitted this way
-  (`ZLANG3001: cannot infer function array shape`).
+- The shape is part of the contract. The function has exactly one body, its C signature uses the
+  canonical shape type of the language, and every call site must pass an array of that exact rank and
+  extent (`ZLANG2004: call argument shape does not match the parameter shape`).
+- A `reference` parameter receives a pointer to that shape.
+- `array<T>` is not a signature form. It would let the call sites pick the shape, which turns one
+  declaration into several emitted bodies and makes a function with no call site impossible to emit
+  (`ZLANG1004: an array signature states its shape: array[N] T`).
 
 ```zlang
-function sum(clone array[3] int32 values): clone int32 { ... }   // one body
-function total(clone array<int32> values): clone int32 { ... }   // one body per call-site shape
+function sum(clone array[3] int32 values): clone int32 { ... }        // one body
+function grid(clone array[2][3] int32 cells): clone int32 { ... }     // two dimensions
 function first(clone view<int32> window): clone int32 { ... }
 ```
 
@@ -59,10 +59,10 @@ function total(stack clone int32 first, const stack clone int32 second): clone i
 ```
 
 A `stack` parameter larger than the stack limit is `ZLANG3006: stack parameter exceeds the stack
-limit`. Array parameters are exempt because `array<T>` carries no extent.
+limit`. An array parameter is exempt because its extent is a shape, not a value size.
 
 ```zlang
-function sum(clone array<int32> values): clone int32 { ... }
+function sum(clone array[3] int32 values): clone int32 { ... }
 function first(clone view<int32> window): clone int32 { ... }
 ```
 

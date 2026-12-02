@@ -87,7 +87,7 @@ function line_text(clone string line): clone uint32 {
     return len;
 }
 
-function scan_line(clone string line, reference array<uint32> starts, reference array<uint32> lens): clone int32 {
+function scan_line(clone string line, reference array[256] uint32 starts, reference array[256] uint32 lens): clone int32 {
     stack uint32 len = line_text(line);
     stack uint32 index = 0U;
     stack uint32 count = 0U;

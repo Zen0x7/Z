@@ -111,7 +111,7 @@ newline and drops the delimiter. Neither overload copies buffer bytes into new s
 
 Parameter modes are unchanged. `clone` copies a scalar or a trivial descriptor: cloning a `string`
 copies only the `zlang_string_t` descriptor, not its bytes, and cloning a `stream` copies a borrowed
-handle. `reference` is a mutable caller-owned destination; `const reference` is a borrowed view that
+handle. `reference` is a mutable caller-owned destination; `reference const ` is a borrowed view that
 is not mutated.
 
 ## Generated C provenance

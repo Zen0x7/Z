@@ -1,4 +1,4 @@
-function total(stack clone int32 first, const stack clone int32 second): clone int32 {
+function total(clone stack int32 first, clone const stack int32 second): clone int32 {
     return first + second;
 }
 

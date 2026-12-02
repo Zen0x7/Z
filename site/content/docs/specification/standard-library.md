@@ -38,7 +38,7 @@ Native results introduce no allocation, formatting or reflection. Every register
 
 `read` and `read_line` have two overloads. The convenience overload reads from implicit `STDIN` at offset `0` into a caller-owned destination with its declared capacity. The explicit overload takes a borrowed stream and a bounded offset/count window. Both return `result_type<int32, status_code>` whose `value` is the number of bytes transferred. `read` copies raw bytes and keeps a newline when it fits the window; `read_line` stops at a newline and drops the delimiter. Neither overload copies buffer bytes into new storage.
 
-Parameter modes are unchanged: `clone` copies scalars or trivial descriptors (a cloned `string` copies its descriptor, not its bytes, and a cloned `stream` copies a borrowed handle), `reference` is a mutable caller-owned destination, and `const reference` is a borrowed view that is not mutated.
+Parameter modes are unchanged: `clone` copies scalars or trivial descriptors (a cloned `string` copies its descriptor, not its bytes, and a cloned `stream` copies a borrowed handle), `reference` is a mutable caller-owned destination, and `reference const ` is a borrowed view that is not mutated.
 
 Result capabilities are opt-in at compile time. `time()` reads elapsed nanoseconds from results
 returned by registered functions; it returns `0` and performs no clock read when

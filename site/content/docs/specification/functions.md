@@ -23,9 +23,9 @@ function add(clone int32 left, clone int32 right): clone int32 {
 }
 ```
 
-`clone` passes a value copy. Mutation affects only the local parameter. `reference` passes an alias to the caller's lvalue; mutation is visible to the caller. `const clone` is a read-only copy and `const reference` is a read-only alias. A mutable `reference` cannot bind a const argument, and reference arguments must be lvalues. References cannot be stored or returned.
+`clone` passes a value copy. Mutation affects only the local parameter. `reference` passes an alias to the caller's lvalue; mutation is visible to the caller. `clone const ` is a read-only copy and `reference const ` is a read-only alias. A mutable `reference` cannot bind a const argument, and reference arguments must be lvalues. References cannot be stored or returned.
 
-A `reference` parameter of a small value type with no mutational purpose produces `ZLANG3004`. A mutable reference is warned about when the body never mutates it; `const reference` to a scalar, string or enum is always warned about. Mutated references and references to structs are accepted.
+A `reference` parameter of a small value type with no mutational purpose produces `ZLANG3004`. A mutable reference is warned about when the body never mutates it; `reference const ` to a scalar, string or enum is always warned about. Mutated references and references to structs are accepted.
 
 A function with no return type emits `void`. A function with no parameters emits `(void)` in C, and unused parameters receive `(void)` guards. User functions are declared before their definitions, so a function may call one defined later. Functions have no access to mutable globals, because Zlang has none.
 
@@ -53,7 +53,7 @@ can be checked against, so an oversized parameter fails at the declaration inste
 site.
 
 ```zlang
-function total(stack clone int32 first, const stack clone int32 second): clone int32 {
+function total(clone stack int32 first, clone const stack int32 second): clone int32 {
     return first + second;
 }
 ```

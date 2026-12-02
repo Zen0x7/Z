@@ -243,7 +243,7 @@ and a bounded offset/count window. Both return `result_type<int32, status_code>`
 byte count in `value`. `read` copies raw bytes and keeps a newline when it fits the window;
 `read_line` stops at a newline and drops the delimiter. `clone` copies scalars or trivial
 descriptors: a cloned `string` copies its descriptor, not its bytes, and a cloned `stream` copies a
-borrowed handle. `reference` is a mutable caller-owned destination; `const reference` is a borrowed
+borrowed handle. `reference` is a mutable caller-owned destination; `reference const ` is a borrowed
 view.
 
 

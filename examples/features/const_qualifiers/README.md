@@ -1,6 +1,6 @@
 # Const qualifiers
 
-Reads a struct through a `const reference` parameter and a scalar through a `const clone`
+Reads a struct through a `reference const ` parameter and a scalar through a `clone const `
 parameter.
 
 This example exercises:

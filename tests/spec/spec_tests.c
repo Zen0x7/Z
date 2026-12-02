@@ -493,7 +493,7 @@ static void emits_parameter_qualifiers(zlang_test_context_t *const context) {
         "function bump(reference Point point, clone int32 amount) {\n"
         "    point.x = point.x + amount;\n"
         "}\n"
-        "function add_to(reference int32 value, const clone int32 amount) {\n"
+        "function add_to(reference int32 value, clone const int32 amount) {\n"
         "    value = value + amount;\n"
         "}\n"
         "stack Point origin;\n"
@@ -528,7 +528,7 @@ static void rejects_missing_parameter_qualifier(zlang_test_context_t *const cont
 static void rejects_mutation_of_const_parameter(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Point { stack int32 x; }\n"
-                                  "function bad(const reference Point point) { point.x = 1; }";
+                                  "function bad(reference const Point point) { point.x = 1; }";
     ZLANG_CHECK(context, !zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
                 zlang_diagnostics_contains(&_session.diagnostics_, ZLANG_DIAGNOSTIC_TYPE_MISMATCH));
@@ -546,7 +546,7 @@ static void rejects_non_lvalue_reference_argument(zlang_test_context_t *const co
 static void warns_about_unnecessary_references(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =
-        "function read(const reference int32 value): clone int32 { return value; }\n"
+        "function read(reference const int32 value): clone int32 { return value; }\n"
         "function unused(reference boolean flag) { return; }";
 
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
@@ -3620,8 +3620,8 @@ emits_one_body_for_a_parameter_that_states_its_shape(zlang_test_context_t *const
 
 static void emits_a_stack_parameter_as_a_plain_value(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
-    const char *const _source_k = "function total(stack clone int32 first,\n"
-                                  "               const stack clone int32 second): clone int32 {\n"
+    const char *const _source_k = "function total(clone stack int32 first,\n"
+                                  "               clone const stack int32 second): clone int32 {\n"
                                   "    return first + second;\n"
                                   "}\n"
                                   "function main(): clone int32 {\n"

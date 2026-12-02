@@ -53,7 +53,7 @@ Small programs focused on one construct or a tight group of related constructs.
 | [comments](features/comments/) | source comment preservation |
 | [constraints](features/constraints/) | generic interface constraints and constrained method calls |
 | [conditions](features/conditions/) | comparisons and logical operators |
-| [const_qualifiers](features/const_qualifiers/) | `const clone` and `const reference` parameters |
+| [const_qualifiers](features/const_qualifiers/) | `clone const ` and `reference const ` parameters |
 | [functions](features/functions/) | function calls, returns and `reference` mutation |
 | [functions_array_specializations](features/functions_array_specializations/) | one inferred array function called with two shapes |
 | [functions_arrays](features/functions_arrays/) | inferred array parameters and returns |

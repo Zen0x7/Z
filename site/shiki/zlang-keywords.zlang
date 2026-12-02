@@ -67,11 +67,11 @@ function identity<T>(clone T item): T {
     return item;
 }
 
-function add(const clone int32 left, clone int32 right): int32 {
+function add(clone const int32 left, clone int32 right): int32 {
     return left + right;
 }
 
-function peek(const reference string text): string {
+function peek(reference const string text): string {
     return text;
 }
 

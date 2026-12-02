@@ -2,7 +2,7 @@ struct Huge {
     stack array[600] int64 data;
 }
 
-function take(stack clone Huge value): clone int32 {
+function take(clone stack Huge value): clone int32 {
     return 0;
 }
 

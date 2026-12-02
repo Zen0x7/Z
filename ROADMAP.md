@@ -18,7 +18,7 @@ at runtime that could have been decided at compile time.
 - Fixed-shape arrays with compile-time storage and bounds-checked access.
 - Native C control flow; no callbacks or hidden runtime dispatch except internal vtables for
   single inheritance.
-- Explicit `clone`, `reference` and `const reference` parameter modes.
+- Explicit `clone`, `reference` and `reference const ` parameter modes.
 - Canonical `@std/<domain>` imports and domain-based activation macros.
 - Stable diagnostic codes with one-based source locations.
 - Compile-time generics with monomorphization; no runtime generic representation.

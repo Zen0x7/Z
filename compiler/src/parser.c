@@ -2969,8 +2969,16 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
             return false;
         }
         bool _is_const_k = false;
+        /* A parameter is a binding mode followed by the tail a declaration has. */
+        const zlang_token_kind_t _mode_kind_k = zlang_parser_current(parser)->kind_;
+        if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_) {
+            zlang_parser_unsupported(parser, "expected 'clone' or 'reference' parameter qualifier");
+            return false;
+        }
+        const bool _is_reference_k = _mode_kind_k == zlang_token_reference_;
+        zlang_parser_advance(parser);
         /* `stack` states where the binding lives, so the stack limit becomes a contract the
-           signature can be checked against. `const` and the storage may appear in either order. */
+           signature can be checked against. */
         zlang_storage_kind_t _storage_k = zlang_storage_kind_unspecified_;
         for (;;) {
             if (zlang_parser_current(parser)->kind_ == zlang_token_const_) {
@@ -2989,13 +2997,6 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
             }
             break;
         }
-        const zlang_token_kind_t _mode_kind_k = zlang_parser_current(parser)->kind_;
-        if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_) {
-            zlang_parser_unsupported(parser, "expected 'clone' or 'reference' parameter qualifier");
-            return false;
-        }
-        const bool _is_reference_k = _mode_kind_k == zlang_token_reference_;
-        zlang_parser_advance(parser);
         const zlang_token_t *const _type_k = zlang_parser_current(parser);
         const bool _is_array_type_k = _type_k->kind_ == zlang_token_array_;
         const bool _is_view_type_k = _type_k->kind_ == zlang_token_view_;
@@ -3138,12 +3139,24 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
             _is_reference_k = _main_parameter_k == 1U;
             ++_main_parameter_k;
         } else {
-            /* `stack` states where the binding lives, so the stack limit becomes a contract the
-               signature can be checked against. `const` and the storage may appear in either
-               order. */
+            /* A parameter is a binding mode followed by the same tail a declaration has: `const`,
+               storage, type and name. `stack` states where the binding lives, so the stack limit
+               becomes a contract the signature can be checked against. */
+            const zlang_token_kind_t _mode_kind_k = zlang_parser_current(parser)->kind_;
+            if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_) {
+                zlang_parser_unsupported(parser,
+                                         "expected 'clone' or 'reference' parameter qualifier");
+                return false;
+            }
+            _is_reference_k = _mode_kind_k == zlang_token_reference_;
+            zlang_parser_advance(parser);
             zlang_storage_kind_t _storage_k = zlang_storage_kind_unspecified_;
             for (;;) {
                 if (zlang_parser_current(parser)->kind_ == zlang_token_const_) {
+                    if (_is_const_k) {
+                        zlang_parser_unsupported(parser, "a parameter is const once");
+                        return false;
+                    }
                     _is_const_k = true;
                     zlang_parser_advance(parser);
                     continue;
@@ -3159,14 +3172,6 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
                 }
                 break;
             }
-            const zlang_token_kind_t _mode_kind_k = zlang_parser_current(parser)->kind_;
-            if (_mode_kind_k != zlang_token_clone_ && _mode_kind_k != zlang_token_reference_) {
-                zlang_parser_unsupported(parser,
-                                         "expected 'clone' or 'reference' parameter qualifier");
-                return false;
-            }
-            _is_reference_k = _mode_kind_k == zlang_token_reference_;
-            zlang_parser_advance(parser);
             _parameter_storage_k = _storage_k;
         }
         const zlang_token_t *const _type_k = zlang_parser_current(parser);

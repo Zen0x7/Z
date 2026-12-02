@@ -148,5 +148,5 @@ The two `read`/`read_line` overload pairs share this shape. The convenience form
 stream plus a bounded offset/count window. Each returns an `int32` transferred-byte count in `value`.
 `read` copies raw bytes and keeps a newline when it fits; `read_line` stops at a newline and drops
 the delimiter. Parameter modes remain `clone` for scalars and trivial descriptors, `reference` for
-mutable caller-owned destinations and `const reference` for borrowed views; a cloned `string`
+mutable caller-owned destinations and `reference const ` for borrowed views; a cloned `string`
 copies only its descriptor, and a cloned `stream` copies only its borrowed handle.

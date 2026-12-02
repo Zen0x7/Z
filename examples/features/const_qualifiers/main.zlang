@@ -3,11 +3,11 @@ struct Point {
     stack int32 x;
 }
 
-function read(const reference Point point): clone int32 {
+function read(reference const Point point): clone int32 {
     return point.x;
 }
 
-function copy_value(const clone int32 value): clone int32 {
+function copy_value(clone const int32 value): clone int32 {
     return value;
 }
 

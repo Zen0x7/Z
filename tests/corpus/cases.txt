@@ -289,10 +289,12 @@ tools/zc/tests/negative/value_cycle.zlang|diag:3024
 tools/zc/tests/negative/value_result_without_destination.zlang|diag:3010
 tools/zc/tests/negative/weak_dangling.zlang|diag:3023
 tools/zc/tests/negative/weak_field_fresh.zlang|diag:1004
+tools/zc/tests/negative/weak_over_unique.zlang|diag:3023
 tools/zc/tests/negative/weak_parameter.zlang|diag:1004
 tools/zc/tests/nested_aggregate.zlang|ok
 tools/zc/tests/ownership_parameter.zlang|ok
 tools/zc/tests/ownership_parameter_shared.zlang|ok
+tools/zc/tests/ownership_parameter_weak.zlang|ok
 tools/zc/tests/program_options.zlang|ok
 tools/zc/tests/range.zlang|ok
 tools/zc/tests/self_edges.zlang|ok

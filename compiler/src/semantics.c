@@ -2463,6 +2463,32 @@ static bool zlang_validate_declaration_copy(zlang_semantic_context_t *context,
 
 /* Container and element carry storage and ownership independently; reject the shapes the block
    cannot release yet. */
+/* A weak handle keeps a control block alive; `unique heap` has none, because it is the only owner.
+   Binding a weak handle to a unique one would call the shared runtime on a plain block, which
+   writes before the payload. */
+static bool zlang_reject_weak_over_unique(zlang_semantic_context_t *context,
+                                          const zlang_ast_statement_t *statement) {
+    if (!statement->is_weak_heap_ || statement->expression_ == ZLANG_NO_EXPRESSION ||
+        statement->expression_ >= context->program_->expression_count_) {
+        return true;
+    }
+    const zlang_ast_expression_t *const _source_k =
+        &context->program_->expressions_[statement->expression_];
+    if (_source_k->kind_ != zlang_expression_identifier_ || _source_k->name_ == NULL) {
+        return true;
+    }
+    const zlang_symbol_t *const _owner_k = zlang_find_symbol(context, _source_k->name_);
+    if (_owner_k == NULL || !_owner_k->is_heap_ || _owner_k->is_weak_heap_) {
+        return true;
+    }
+    const zlang_ast_statement_t *const _declaration_k = _owner_k->declaration_;
+    if (_declaration_k == NULL || !_declaration_k->is_unique_heap_) {
+        return true;
+    }
+    return zlang_report(context, ZLANG_DIAGNOSTIC_WEAK_DANGLING, statement,
+                        "a weak handle needs a shared owner; a unique handle has no control block");
+}
+
 static bool zlang_validate_array_declaration(zlang_semantic_context_t *context,
                                              const zlang_ast_statement_t *statement) {
     /* A shared container owns its elements through the generated block destructor. */
@@ -2915,6 +2941,9 @@ static bool zlang_analyze_statement(zlang_semantic_context_t *context,
         context->expected_const_view_ =
             statement->is_const_ && zlang_std_is_view_type(statement->type_name_);
         context->weak_binding_ = statement->is_weak_heap_;
+        if (!zlang_reject_weak_over_unique(context, statement)) {
+            _result_k = false;
+        }
         const char *const _actual_k =
             zlang_analyze_expression(context, statement->expression_, statement);
         context->expected_const_view_ = _previous_const_view_k;

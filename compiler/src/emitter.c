@@ -9301,6 +9301,26 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                         sizeof(_parameter_name))) {
                     return false;
                 }
+                if (_parameter_k->ownership_ != zlang_ownership_none_) {
+                    /* A declared ownership makes the parameter a handle, so field reads, weak
+                       bindings and retains take the pointer path. */
+                    zlang_emitted_symbol_t *_owner_symbol_k = NULL;
+                    for (size_t _active = emitter->active_symbol_count_; _active > 0U; --_active) {
+                        zlang_emitted_symbol_t *const _candidate_k =
+                            &emitter->emitted_symbols_[_active - 1U];
+                        if (strcmp(_candidate_k->source_name_, _parameter_k->name_) == 0) {
+                            _owner_symbol_k = _candidate_k;
+                            break;
+                        }
+                    }
+                    if (_owner_symbol_k != NULL) {
+                        _owner_symbol_k->is_heap_handle_ = true;
+                        _owner_symbol_k->is_shared_heap_ =
+                            _parameter_k->ownership_ == zlang_ownership_shared_;
+                        _owner_symbol_k->is_weak_heap_ =
+                            _parameter_k->ownership_ == zlang_ownership_weak_;
+                    }
+                }
                 if (_parameter_k->is_array_) {
                     zlang_emitted_symbol_t *_symbol_k = NULL;
                     for (size_t _active = emitter->active_symbol_count_; _active > 0U; --_active) {

@@ -1,0 +1,23 @@
+struct Leaf {
+    int32 value;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+function peek(clone shared heap Leaf leaf): clone int32 {
+    weak heap Leaf borrowed = leaf;
+    stack result_type<shared Leaf, status_code> got = borrowed.upgrade();
+    stack int32 result = -1;
+    if (got.is_ok()) {
+        shared heap Leaf strong = got.get();
+        result = strong.value;
+    }
+    return result;
+}
+
+function main(): clone int32 {
+    shared heap Leaf leaf = Leaf(7);
+    return peek(leaf);
+}

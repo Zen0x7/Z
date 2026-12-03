@@ -7,6 +7,7 @@ function emit_type(clone string line, clone uint32 start, clone uint32 len): clo
     if (token_is(line, start, len, "int32")) { return out("int32_t"); }
     if (token_is(line, start, len, "boolean")) { return out("bool"); }
     if (token_is(line, start, len, "string")) { return out("zlang_string_t"); }
+    if (host_byte(line, start) >= 65) { out("struct "); }
     return out_range(line, start, len);
 }
 
@@ -168,9 +169,36 @@ function emit_declaration(clone string line, reference array[256] uint32 starts,
     return 0;
 }
 
+// `type name;` with a type in first position is a struct field; a declaration always carries storage.
+function is_field_line(clone string line, reference array[256] uint32 starts, reference array[256] uint32 lens, clone uint32 count): clone int32 {
+    if (count != 3U) { return 0; }
+    if (token_is(line, starts[0U], lens[0U], "int32")) { return 1; }
+    if (token_is(line, starts[0U], lens[0U], "uint32")) { return 1; }
+    if (token_is(line, starts[0U], lens[0U], "boolean")) { return 1; }
+    if (token_is(line, starts[0U], lens[0U], "string")) { return 1; }
+    stack int32 first = host_byte(line, starts[0U]);
+    if (first >= 65) {
+        if (first <= 90) { return 1; }
+    }
+    return 0;
+}
+
+// A field has no storage keyword: `int32 value;` is type, name and semicolon.
+function emit_field(clone string line, reference array[256] uint32 starts, reference array[256] uint32 lens, clone uint32 count): clone int32 {
+    if (count < 3U) { return 0; }
+    emit_type(line, starts[0U], lens[0U]);
+    out(" ");
+    out_range(line, starts[1U], lens[1U]);
+    out(";\n");
+    return 0;
+}
+
 function emit_statement(clone string line, reference array[256] uint32 starts, reference array[256] uint32 lens, clone uint32 count): clone int32 {
     if (token_is(line, starts[0U], lens[0U], "stack")) {
         return emit_declaration(line, starts, lens, count);
+    }
+    if (is_field_line(line, starts, lens, count) == 1) {
+        return emit_field(line, starts, lens, count);
     }
     stack uint32 index = 0U;
     while (index < count) {

@@ -1,0 +1,19 @@
+import { host_write_i32, host_write } from "@native/hostio";
+
+struct Pair {
+    int32 left;
+    int32 right;
+}
+
+function sum_pair(clone Pair pair): clone int32 {
+    return pair.left + pair.right;
+}
+
+function main(): clone int32 {
+    stack Pair pair;
+    pair.left = 4;
+    pair.right = 5;
+    host_write_i32(sum_pair(pair));
+    host_write("\n");
+    return 0;
+}

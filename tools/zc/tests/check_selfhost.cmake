@@ -64,7 +64,7 @@ if(NOT stage1_text STREQUAL stage2_text)
     message(FATAL_ERROR "selfhost fixed point failed: stage1 and stage2 differ")
 endif()
 
-foreach(_name arithmetic arrays_loops strings)
+foreach(_name arithmetic arrays_loops strings structs)
     set(_fixture "${WORK_DIR}/tests/${_name}.zlang")
     set(_fixture_c "${WORK_DIR}/build/${_name}.c")
     set(_fixture_exe "${WORK_DIR}/bin/${_name}")
@@ -103,24 +103,24 @@ foreach(_name arithmetic arrays_loops strings)
 endforeach()
 
 
-set(_unsupported_fixture "${WORK_DIR}/tests/unsupported_struct.zlang")
+set(_unsupported_fixture "${WORK_DIR}/tests/unsupported_heap.zlang")
 execute_process(
     COMMAND "${WORK_DIR}/bin/zlang_stage1" "${_unsupported_fixture}"
     WORKING_DIRECTORY "${WORK_DIR}"
     RESULT_VARIABLE unsupported_result OUTPUT_VARIABLE unsupported_text
     ERROR_VARIABLE unsupported_error)
 if(unsupported_result EQUAL 0)
-    message(FATAL_ERROR "selfhost silently accepted a struct declaration")
+    message(FATAL_ERROR "selfhost silently accepted heap ownership")
 endif()
-file(READ "${WORK_DIR}/golden/unsupported_struct.expected" expected_unsupported)
+file(READ "${WORK_DIR}/golden/unsupported_heap.expected" expected_unsupported)
 string(STRIP "${expected_unsupported}" expected_unsupported)
 string(FIND "${unsupported_error}" "${expected_unsupported}" unsupported_position)
 if(unsupported_position LESS 0)
     message(FATAL_ERROR "selfhost unsupported diagnostic mismatch: '${unsupported_error}'")
 endif()
-string(FIND "${unsupported_text}" "struct Pair" struct_position)
-if(struct_position GREATER -1)
-    message(FATAL_ERROR "selfhost emitted C for a struct it cannot translate")
+string(FIND "${unsupported_text}" "app_local_owner" heap_position)
+if(heap_position GREATER -1)
+    message(FATAL_ERROR "selfhost emitted C for a heap handle it cannot translate")
 endif()
 
 set(_error_fixture "${WORK_DIR}/tests/error_string.zlang")

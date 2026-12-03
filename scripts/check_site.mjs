@@ -277,16 +277,20 @@ try {
   }
   /* The docs code blocks link to the playground, so a reader can open any example there. The page
      hydrates after the first paint, so the anchor is looked for a few times before giving up. */
-  await client.send('Page.navigate', { url: `${base}/docs/specification/functions/` })
+  const pages = ['/docs/specification/functions/', '/docs/language/ownership/']
   let link = ''
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    await new Promise(done => setTimeout(done, 700))
-    link = await client.evaluate(
-      `(() => {
-         const anchor = [...document.querySelectorAll('a')].find(node =>
-           (node.getAttribute('aria-label') ?? '').includes('playground'))
-         return anchor ? anchor.getAttribute('href') ?? '' : ''
-       })()`)
+  for (const page of pages) {
+    await client.send('Page.navigate', { url: `${base}${page}` })
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await new Promise(done => setTimeout(done, 600))
+      link = await client.evaluate(
+        `(() => {
+           const anchor = [...document.querySelectorAll('a')].find(node =>
+             (node.getAttribute('aria-label') ?? '').includes('playground'))
+           return anchor ? anchor.getAttribute('href') ?? '' : ''
+         })()`)
+      if (link.includes('/playground?code=')) break
+    }
     if (link.includes('/playground?code=')) break
   }
   if (link.includes('/playground?code=')) {

@@ -21,7 +21,6 @@ function report(clone string file, clone int32 line, clone int32 column, clone i
 function unsupported_construct(clone string line, reference array[256] uint32 starts, reference array[256] uint32 lens, clone uint32 count): clone int32 {
     stack uint32 index = 0U;
     while (index < count) {
-        if (token_is(line, starts[index], lens[index], "struct")) { return 1; }
         if (token_is(line, starts[index], lens[index], "enum")) { return 1; }
         if (token_is(line, starts[index], lens[index], "variant")) { return 2; }
         if (token_is(line, starts[index], lens[index], "trait")) { return 2; }
@@ -58,7 +57,7 @@ function report_unsupported(clone string file, clone int32 line, clone int32 col
     return 1;
 }
 
-function compile_line(clone string file, clone string line, clone int32 number): clone int32 {
+function compile_line(clone string file, clone string line, clone int32 number, reference array[1] uint32 in_struct): clone int32 {
     stack array[256] uint32 starts;
     stack array[256] uint32 lens;
     if (line_comment_start(line) < line_text(line)) {
@@ -78,6 +77,16 @@ function compile_line(clone string file, clone string line, clone int32 number):
     }
     if (token_is(line, starts[0U], lens[0U], "import")) { return 0; }
     if (line_starts_with(line, "import")) { return 0; }
+    if (token_is(line, starts[0U], lens[0U], "struct")) { in_struct[0U] = 1U; }
+    if (in_struct[0U] == 1U) {
+        if (count == 1U) {
+            if (token_is(line, starts[0U], lens[0U], "}")) {
+                in_struct[0U] = 0U;
+                out("};\n");
+                return 0;
+            }
+        }
+    }
     // The bootstrap translates a line at a time, so a construct it does not model would be copied
     // into the output and fail later in C. Refuse it here instead.
     stack int32 unsupported = unsupported_construct(line, starts, lens, count);
@@ -103,6 +112,10 @@ function compile_file(clone string path): clone int32 {
     stack int32 errors = 0;
     stack int32 number = 0;
     stack boolean skipping = false;
+    // A struct body needs its closing brace followed by a semicolon in C, and the bootstrap has no
+    // other way to know that a `}` ends a struct instead of a function.
+    stack array[1] uint32 in_struct;
+    in_struct[0U] = 0U;
     while (true) {
         stack string[512] line;
         stack int32 read = host_read_line(handle, line, 512U);
@@ -116,7 +129,7 @@ function compile_file(clone string path): clone int32 {
             if (!line_ends_with_semicolon(line)) { skipping = true; }
             continue;
         }
-        errors = errors + compile_line(path, line, number);
+        errors = errors + compile_line(path, line, number, in_struct);
     }
     host_close(handle);
     return errors;

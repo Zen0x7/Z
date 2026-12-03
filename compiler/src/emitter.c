@@ -6449,6 +6449,11 @@ static bool zlang_collect_literals(zlang_emitter_t *emitter, const zlang_program
             continue;
         }
         if (emitter->emitted_literal_count_ >= ZLANG_EMITTED_LITERAL_CAPACITY) {
+            /* A full table is a limit of the compiler, not a user error, but it must still be
+               reported: returning false alone becomes `ZLANG1000` with no location. */
+            (void)zlang_diagnostics_add(emitter->diagnostics_, ZLANG_DIAGNOSTIC_EMISSION_LIMIT,
+                                        _expression_k->line_, _expression_k->column_,
+                                        "the unit has more string literals than the emitter holds");
             return false;
         }
         size_t _duplicate_k = ZLANG_NO_EXPRESSION;
@@ -12473,7 +12478,9 @@ static bool zlang_is_file_scope(const zlang_emitter_t *emitter,
 }
 
 static bool zlang_debug_step(bool ok, const char *label) {
-    (void)label;
+    if (!ok) {
+        (void)fprintf(stderr, "[emit-step-failed] %s\n", label);
+    }
     return ok;
 }
 
@@ -12553,6 +12560,10 @@ static bool zlang_emit_program_pass(const zlang_program_t *program, zlang_emitte
         }
         if (zlang_is_file_scope(emitter, _statement_k)) {
             if (!zlang_emit_statement(program, _statement_k, emitter, 0U)) {
+                (void)fprintf(stderr, "[emit-stmt-failed] %s at %u:%u kind=%d\n",
+                              _statement_k->name_ != NULL ? _statement_k->name_ : "(none)",
+                              (unsigned)_statement_k->line_, (unsigned)_statement_k->column_,
+                              (int)_statement_k->kind_);
                 return false;
             }
         }

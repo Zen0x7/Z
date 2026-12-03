@@ -1159,7 +1159,10 @@ static const zlang_cli_explanation_t explanations_k[] = {
     {ZLANG_DIAGNOSTIC_WEAK_DANGLING, "weak heap handle is used after its shared owner",
      "Use the weak handle while its owner is still live."},
     {ZLANG_DIAGNOSTIC_VALUE_CYCLE, "a struct contains itself by value",
-     "Use a heap handle field such as shared heap Node to break the cycle."}};
+     "Use a heap handle field such as shared heap Node to break the cycle."},
+    {ZLANG_DIAGNOSTIC_EMISSION_LIMIT, "the compiler ran out of emission capacity",
+     "Split the unit into smaller modules; the limit is on generated literals and helpers per "
+     "unit."}};
 
 static bool zlang_cli_explain(const char *argument) {
     const char *const _digits_k = strncmp(argument, "ZLANG", 5U) == 0 ? argument + 5U : argument;

@@ -13,6 +13,8 @@ itself:
 
 - `stack` scalars (`uint32`, `int32`, `boolean`) and bounded `string[N]`;
 - fixed arrays of scalars and bounded strings;
+- `struct` declarations with scalar fields: a capitalised type name is emitted as `struct Name`, a field
+  line is translated by shape, and the closing brace is tracked by a flag so C gets `};`;
 - top-level functions with `clone`/`reference` scalar parameters and scalar returns;
 - `if`, `while`, assignment, compound assignment, calls, literals and checked scalar operators;
 - a single native host bridge for stdin/stdout byte I/O (`@native/hostio`);
@@ -44,8 +46,10 @@ builds `zlang_stage2`. `stage1.c` and `stage2.c` must be byte-identical. This po
 
 Stage 1 compiles `selfhost/tests/*.zlang`; native compilation and execution must match the
 corresponding `selfhost/golden/*.expected` files. The corpus covers arithmetic, functions,
-declarations, loops, arrays and strings. `error_string.zlang` checks that a lexical error is
-reported as `file:line:column: error[ZLANG1002]: ...` on stderr with a non-zero exit code.
+declarations, loops, arrays, strings and structs. `error_string.zlang` checks that a lexical error is
+reported as `file:line:column: error[ZLANG1002]: ...` on stderr with a non-zero exit code, and
+`unsupported_heap.zlang` checks that a construct outside the subset is refused with `ZLANG1004` instead
+of copied into the output.
 
 ### SH2b — multiple translation-unit inputs
 

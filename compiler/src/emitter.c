@@ -4884,6 +4884,11 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 if (_parameter_index_k >= program->parameter_count_ || _moved_k) {
                     continue;
                 }
+                /* A `reference` parameter borrows: it neither retains nor releases, so the caller
+                   keeps its own handle untouched. */
+                if (program->parameters_[_parameter_index_k].is_reference_) {
+                    continue;
+                }
                 const zlang_ownership_kind_t _kind_k =
                     program->parameters_[_parameter_index_k].ownership_;
                 if (_kind_k != zlang_ownership_shared_ && _kind_k != zlang_ownership_weak_) {

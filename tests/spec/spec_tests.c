@@ -3947,6 +3947,28 @@ static void exports_common_release_point(zlang_test_context_t *const context) {
 
 /* An early release needs proof that nothing observes the owner afterwards. A call in the same scope
    can hand the handle to a callee, so the release stays at the exits instead. */
+static void borrows_an_ownership_parameter(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Leaf {\n"
+                                  "    int32 value;\n"
+                                  "}\n"
+                                  "function peek(reference shared heap Leaf leaf): clone int32 {\n"
+                                  "    return leaf.value;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    shared heap Leaf leaf;\n"
+                                  "    return peek(leaf);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* A borrow neither retains at the call site nor releases in the callee. */
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_peek(app_local_leaf)") != NULL);
+    ZLANG_CHECK(context,
+                zlang_spec_count_occurrences(_session.output_, "zlang_shared_release(") == 1U);
+}
+
+/* An early release needs proof that nothing observes the owner afterwards. A call in the same scope
+   can hand the handle to a callee, so the release stays at the exits instead. */
 static void
 keeps_releases_at_the_exits_when_a_call_is_in_scope(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;

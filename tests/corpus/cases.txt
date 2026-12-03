@@ -233,6 +233,7 @@ project:tools/zc/tests/specialization_project|diag:3019
 tools/zc/tests/array_shape_without_call_site.zlang|ok
 tools/zc/tests/auto.zlang|ok
 tools/zc/tests/bitwise.zlang|ok
+tools/zc/tests/borrowed_ownership_parameter.zlang|ok
 tools/zc/tests/branch_handle_upgrade.zlang|ok
 tools/zc/tests/capabilities.zlang|ok
 tools/zc/tests/clone_string_result.zlang|ok

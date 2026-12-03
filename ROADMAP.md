@@ -1,6 +1,6 @@
 # Zlang roadmap
 
-Current version: **0.50**
+Current version: **0.51**
 
 This file is a compact record of delivered language levels, locked decisions and remaining work. The
 published specification at <https://z.iantorres.cl/docs/specification> is normative. Detailed design
@@ -225,6 +225,15 @@ removed after their decisions landed or were superseded by the site specificatio
 - Weak dangling, arbitrary shared cycles, executor/strand domains, CFG lock graph and dominating
   common release points. — delivered.
 - Formal lifecycle JSON schema and architecture decisions. — delivered.
+
+## 0.51 signatures say what the compiler used to infer
+
+Breaking: an array signature states its shape (`array[2][3] int32`), `array<T>` is rejected, and a
+parameter writes its binding mode first (`clone const stack int32`). Additive: `clone unique heap T`
+(requires `move`) and `clone shared heap T` (retains at the call site) put ownership in the signature,
+which removes the call-site-specialized variants; `--emit-ast` dumps the parsed program; the stack
+limit becomes a contract on the signature; a literal index past a declared extent is a compile-time
+diagnostic. `clone weak heap T` is refused until the parameter type can carry `upgrade()`.
 
 ## 0.50 verifiable output and self-hosting
 

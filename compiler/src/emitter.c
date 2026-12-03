@@ -4865,14 +4865,59 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 return false;
             }
         }
+        /* A shared or weak parameter takes one reference of its own, so the caller retains before
+           the call; a moved argument already hands its reference over. The comma expression keeps
+           the retain sequenced before the call in any context. */
+        const zlang_ast_statement_t *const _function_statement_k =
+            zlang_find_function_statement(program, _expression_k->name_);
+        bool _retained_k = false;
+        if (_function_statement_k != NULL) {
+            for (size_t _argument = 0U; _argument < _expression_k->argument_count_ &&
+                                        _argument < ZLANG_CALL_ARGUMENT_CAPACITY;
+                 ++_argument) {
+                const size_t _parameter_index_k =
+                    _function_statement_k->parameter_start_ + _argument;
+                /* The bit is set for every declared ownership; only a written `move` hands the
+                   caller's reference over. */
+                const bool _moved_k = _argument < ZLANG_CALL_ARGUMENT_CAPACITY &&
+                                      _expression_k->argument_is_move_[_argument];
+                if (_parameter_index_k >= program->parameter_count_ || _moved_k) {
+                    continue;
+                }
+                const zlang_ownership_kind_t _kind_k =
+                    program->parameters_[_parameter_index_k].ownership_;
+                if (_kind_k != zlang_ownership_shared_ && _kind_k != zlang_ownership_weak_) {
+                    continue;
+                }
+                const size_t _source_k = _expression_k->argument_indices_[_argument];
+                if (_source_k >= program->expression_count_ ||
+                    program->expressions_[_source_k].kind_ != zlang_expression_identifier_) {
+                    return false;
+                }
+                const zlang_emitted_symbol_t *const _symbol_k =
+                    zlang_find_active_symbol(emitter, program->expressions_[_source_k].name_);
+                if (_symbol_k == NULL) {
+                    return false;
+                }
+                if (!_retained_k && !zlang_append_text(emitter, "(")) {
+                    return false;
+                }
+                _retained_k = true;
+                if (!zlang_append_text(emitter, _kind_k == zlang_ownership_shared_
+                                                    ? "zlang_shared_retain("
+                                                    : "zlang_shared_weak_retain(") ||
+                    !zlang_append_text(emitter, _symbol_k->generated_name_) ||
+                    !zlang_append_text(emitter, "), ")) {
+                    return false;
+                }
+            }
+        }
         if (!zlang_append_text(emitter, _call_name_k) || !zlang_append_text(emitter, "(")) {
             return false;
         }
         if (_expression_k->argument_count_ > ZLANG_CALL_ARGUMENT_CAPACITY) {
             return false;
         }
-        const zlang_ast_statement_t *const _function_statement_k =
-            zlang_find_function_statement(program, _expression_k->name_);
         for (size_t _argument = 0U; _argument < _expression_k->argument_count_; ++_argument) {
             const size_t _index_k = _expression_k->argument_indices_[_argument];
             const zlang_parameter_t *_parameter_k = NULL;
@@ -4969,7 +5014,7 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                 }
             }
         }
-        return zlang_append_text(emitter, ")");
+        return zlang_append_text(emitter, ")") && (!_retained_k || zlang_append_text(emitter, ")"));
     }
     default:
         return false;
@@ -5269,7 +5314,7 @@ static uint32_t zlang_declaration_move_mask(const zlang_program_t *program,
     const size_t _end_k = function->parameter_start_ + function->parameter_count_;
     for (size_t _index = function->parameter_start_;
          _index < _end_k && _index < program->parameter_count_; ++_index) {
-        if (program->parameters_[_index].ownership_ == zlang_ownership_unique_ &&
+        if (program->parameters_[_index].ownership_ != zlang_ownership_none_ &&
             _index - function->parameter_start_ < 32U) {
             _mask_k |= (uint32_t)1U << (uint32_t)(_index - function->parameter_start_);
         }
@@ -5344,6 +5389,9 @@ static size_t zlang_collect_function_masks(const zlang_program_t *program,
                 _mask_k |= (uint32_t)1U << (uint32_t)(_argument - _argument_start_k);
             }
         }
+        /* The declaration fixes its own bits: a declared ownership parameter is a handle at every
+           call, whether or not the site writes `move`. */
+        _mask_k |= zlang_declaration_move_mask(program, function);
         if (!zlang_mask_contains(masks, _count_k, _mask_k)) {
             masks[_count_k++] = _mask_k;
         }

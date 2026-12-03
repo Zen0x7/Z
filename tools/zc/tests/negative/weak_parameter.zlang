@@ -1,0 +1,11 @@
+struct Leaf {
+    int32 value;
+}
+
+function peek(clone weak heap Leaf leaf): clone int32 {
+    return 0;
+}
+
+function main(): clone int32 {
+    return 0;
+}

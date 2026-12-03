@@ -20,3 +20,4 @@ value_cycle|3024|cannot contain itself by value|7|5
 value_result_without_destination|3010|value result requires a heap destination or a moved argument|8|38
 weak_dangling|3023|a weak handle can only be read through upgrade()|8|12
 weak_field_fresh|1004|a weak field must be assigned from an existing strong owner|16|28
+weak_parameter|1004|a weak heap parameter is not implemented|6|15

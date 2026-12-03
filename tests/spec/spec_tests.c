@@ -702,8 +702,31 @@ static void emits_array_record_field_access(zlang_test_context_t *const context)
                        "zlang_gen_array_get_2_i32(app_local_matrix.cells_.data_, 2, 3") != NULL);
 }
 
-/* A moved argument leaves the frame with the callee, so the caller must null the handle before the
-   release that follows, or both sides free the same block. */
+/* A shared parameter owns one reference: the caller retains before the call and the callee releases
+   at exit, so the caller keeps its own handle and the function still has a single body. */
+static void retains_before_a_shared_parameter(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Leaf {\n"
+                                  "    int32 value;\n"
+                                  "}\n"
+                                  "function peek(clone shared heap Leaf leaf): clone int32 {\n"
+                                  "    return leaf.value;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    shared heap Leaf leaf;\n"
+                                  "    return peek(leaf);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "(zlang_shared_retain(app_local_leaf), app_fn_peek_m1(app_local_leaf))") !=
+                    NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "int32_t app_fn_peek(app_struct_leaf_t ") == NULL);
+}
+
+/* The declaration owns the handle, so the by-value variant is never emitted. */
 static void
 emits_one_body_for_a_parameter_that_states_ownership(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;

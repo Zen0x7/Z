@@ -3537,6 +3537,12 @@ static bool zlang_analyze_statement(zlang_semantic_context_t *context,
             if (_parameter_symbol_k != NULL) {
                 _parameter_symbol_k->declaration_ = NULL;
                 _parameter_symbol_k->is_reference_ = _parameter_k->is_reference_;
+                /* A declared ownership makes the parameter a handle of that kind, so the checks
+                   that apply to a local apply here too: a weak handle is read through `upgrade()`
+                   and a heap parameter is an owner. */
+                _parameter_symbol_k->is_heap_ = _parameter_k->ownership_ != zlang_ownership_none_;
+                _parameter_symbol_k->is_weak_heap_ =
+                    _parameter_k->ownership_ == zlang_ownership_weak_;
                 if (_parameter_k->is_array_) {
                     uint32_t _capacity_k = 1U;
                     for (uint32_t _axis = 0U; _axis < _parameter_k->rank_; ++_axis) {
@@ -4162,6 +4168,33 @@ static void zlang_check_literal_index(zlang_semantic_context_t *context,
                                   statement, "literal index exceeds the declared array extent");
 }
 
+/* A weak parameter would be a weak handle the callee can only read through `upgrade()`, which needs
+   the result envelope as a parameter type; until that is designed the declaration is refused. */
+static bool zlang_reject_weak_parameters(zlang_semantic_context_t *context) {
+    const zlang_program_t *const _program_k = context->program_;
+    bool _result_k = true;
+    for (size_t _index = 0U; _index < _program_k->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &_program_k->statements_[_index];
+        if (_statement_k->kind_ != zlang_statement_function_ || _statement_k->is_extern_) {
+            continue;
+        }
+        const size_t _end_k = _statement_k->parameter_start_ + _statement_k->parameter_count_;
+        for (size_t _parameter = _statement_k->parameter_start_;
+             _parameter < _end_k && _parameter < _program_k->parameter_count_; ++_parameter) {
+            const zlang_parameter_t *const _parameter_k = &_program_k->parameters_[_parameter];
+            if (_parameter_k->ownership_ != zlang_ownership_weak_) {
+                continue;
+            }
+            (void)zlang_diagnostics_add(
+                context->diagnostics_, ZLANG_DIAGNOSTIC_UNSUPPORTED_CONSTRUCT, _parameter_k->line_,
+                _parameter_k->column_,
+                "a weak heap parameter is not implemented; take a shared heap parameter instead");
+            _result_k = false;
+        }
+    }
+    return _result_k;
+}
+
 /* A parameter that declares ownership takes exactly what the declaration says. */
 static void zlang_check_ownership_argument(zlang_semantic_context_t *context,
                                            const zlang_ast_statement_t *statement,
@@ -4654,7 +4687,7 @@ bool zlang_analyze_program(zlang_program_t *program, zlang_semantic_context_t *c
         !zlang_validate_thread_handles(program, context->diagnostics_) ||
         !zlang_validate_thread_domains(program, context->diagnostics_) ||
         !zlang_validate_generic_applications(context) || !zlang_validate_value_cycles(context) ||
-        !zlang_validate_stack_parameters(context) ||
+        !zlang_reject_weak_parameters(context) || !zlang_validate_stack_parameters(context) ||
         !zlang_validate_inferred_shapes(program, context->diagnostics_)) {
         return false;
     }

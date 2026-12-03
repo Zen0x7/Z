@@ -615,6 +615,11 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
         if (_owner_k < plan->owner_count_) {
             zlang_ownership_set(_entry_k.live_, _owner_k);
             plan->owners_[_owner_k].is_parameter_ = true;
+            /* The declaration already said which reference the callee owns, so the release uses
+               the matching runtime function. */
+            const zlang_ownership_kind_t _kind_k = program->parameters_[_parameter].ownership_;
+            plan->owners_[_owner_k].is_shared_ = _kind_k == zlang_ownership_shared_;
+            plan->owners_[_owner_k].is_weak_ = _kind_k == zlang_ownership_weak_;
         }
     }
     const size_t _nodes_k = _end_k - function->body_start_ + 1U;

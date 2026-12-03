@@ -1,0 +1,17 @@
+struct Leaf {
+    int32 value;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+function peek(clone shared heap Leaf leaf): clone int32 {
+    return leaf.value;
+}
+
+function main(): clone int32 {
+    shared heap Leaf leaf = Leaf(6);
+    stack int32 first = peek(leaf);
+    return first + peek(leaf);
+}

@@ -362,6 +362,14 @@ static bool zlang_parser_parse_view_type(zlang_parser_t *parser, const char **ty
 }
 
 /* `[3]` or `[2][3]` after `array` states the shape of an array signature. */
+/* `unique`, `shared` and `weak` map to the ownership kind they name. */
+static zlang_ownership_kind_t zlang_parser_ownership_of(zlang_token_kind_t kind) {
+    if (kind == zlang_token_unique_) {
+        return zlang_ownership_unique_;
+    }
+    return kind == zlang_token_shared_ ? zlang_ownership_shared_ : zlang_ownership_weak_;
+}
+
 static bool zlang_parser_parse_array_extents(zlang_parser_t *parser, uint32_t extents[],
                                              uint32_t *rank) {
     *rank = 0U;
@@ -2997,6 +3005,20 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
             }
             break;
         }
+        /* `unique heap`, `shared heap` and `weak heap` state who owns the handle the callee
+           receives. */
+        zlang_ownership_kind_t _parameter_ownership_k = zlang_ownership_none_;
+        const zlang_token_kind_t _owner_kind_k = zlang_parser_current(parser)->kind_;
+        if (_owner_kind_k == zlang_token_unique_ || _owner_kind_k == zlang_token_shared_ ||
+            _owner_kind_k == zlang_token_weak_) {
+            _parameter_ownership_k = zlang_parser_ownership_of(_owner_kind_k);
+            zlang_parser_advance(parser);
+            if (zlang_parser_current(parser)->kind_ != zlang_token_heap_) {
+                zlang_parser_unsupported(parser, "unique, shared and weak require heap storage");
+                return false;
+            }
+            zlang_parser_advance(parser);
+        }
         const zlang_token_t *const _type_k = zlang_parser_current(parser);
         const bool _is_array_type_k = _type_k->kind_ == zlang_token_array_;
         const bool _is_view_type_k = _type_k->kind_ == zlang_token_view_;
@@ -3026,6 +3048,7 @@ static bool zlang_parse_function_signature(zlang_parser_t *parser, const char *o
         _parameter_k->column_ = _type_k->column_;
         _parameter_k->is_const_ = _is_const_k;
         _parameter_k->is_reference_ = _is_reference_k;
+        _parameter_k->ownership_ = _parameter_ownership_k;
         _parameter_k->is_view_ = zlang_std_is_view_type(_parameter_type_k);
         _parameter_k->storage_ = _storage_k;
         if (zlang_parser_current(parser)->kind_ != zlang_token_comma_) {
@@ -3129,6 +3152,7 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         bool _is_const_k = false;
         bool _is_reference_k = false;
         zlang_storage_kind_t _parameter_storage_k = zlang_storage_kind_unspecified_;
+        zlang_ownership_kind_t _parameter_ownership_k = zlang_ownership_none_;
         if (_is_main_k) {
             if (_qualifier_kind_k == zlang_token_const_ ||
                 _qualifier_kind_k == zlang_token_clone_ ||
@@ -3173,6 +3197,20 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
                 break;
             }
             _parameter_storage_k = _storage_k;
+            /* `unique heap`, `shared heap` and `weak heap` state who owns the handle the callee
+               receives. */
+            const zlang_token_kind_t _owner_kind_k = zlang_parser_current(parser)->kind_;
+            if (_owner_kind_k == zlang_token_unique_ || _owner_kind_k == zlang_token_shared_ ||
+                _owner_kind_k == zlang_token_weak_) {
+                _parameter_ownership_k = zlang_parser_ownership_of(_owner_kind_k);
+                zlang_parser_advance(parser);
+                if (zlang_parser_current(parser)->kind_ != zlang_token_heap_) {
+                    zlang_parser_unsupported(parser,
+                                             "unique, shared and weak require heap storage");
+                    return false;
+                }
+                zlang_parser_advance(parser);
+            }
         }
         const zlang_token_t *const _type_k = zlang_parser_current(parser);
         const bool _is_array_type_k = _type_k->kind_ == zlang_token_array_;
@@ -3250,6 +3288,7 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         _parameter_k->is_const_ = _is_const_k;
         _parameter_k->is_reference_ = _is_reference_k;
         _parameter_k->storage_ = _parameter_storage_k;
+        _parameter_k->ownership_ = _parameter_ownership_k;
         _parameter_k->has_explicit_extents_ = _has_explicit_extents_k;
         memset(_parameter_k->extents_, 0, sizeof(_parameter_k->extents_));
         _parameter_k->rank_ = _has_explicit_extents_k ? _parameter_rank_k : 0U;

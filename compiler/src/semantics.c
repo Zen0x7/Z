@@ -52,6 +52,10 @@ static bool zlang_reject_value_cycle(zlang_semantic_context_t *context,
 static void zlang_check_argument_shape(zlang_semantic_context_t *context,
                                        const zlang_ast_statement_t *statement,
                                        const zlang_parameter_t *parameter, size_t expression_index);
+static void zlang_check_ownership_argument(zlang_semantic_context_t *context,
+                                           const zlang_ast_statement_t *statement,
+                                           const zlang_parameter_t *parameter,
+                                           size_t expression_index, bool is_move);
 static void zlang_check_literal_index(zlang_semantic_context_t *context,
                                       const zlang_ast_statement_t *statement,
                                       const zlang_symbol_t *target, size_t expression_index);
@@ -2292,6 +2296,8 @@ zlang_analyze_expression(zlang_semantic_context_t *context, size_t index,
                                               "mutable reference cannot bind a const argument");
             }
             zlang_check_argument_shape(context, statement, _parameter_k, _expression_index_k);
+            zlang_check_ownership_argument(context, statement, _parameter_k, _expression_index_k,
+                                           _argument_is_move_k);
             const char *const _actual_k =
                 zlang_analyze_expression(context, _expression_index_k, statement);
             context->expected_const_view_ = _previous_const_view_k;
@@ -4154,6 +4160,42 @@ static void zlang_check_literal_index(zlang_semantic_context_t *context,
     }
     (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_UNBOUNDED_SEQUENCE, expression_index,
                                   statement, "literal index exceeds the declared array extent");
+}
+
+/* A parameter that declares ownership takes exactly what the declaration says. */
+static void zlang_check_ownership_argument(zlang_semantic_context_t *context,
+                                           const zlang_ast_statement_t *statement,
+                                           const zlang_parameter_t *parameter,
+                                           size_t expression_index, bool is_move) {
+    /* Without a declared ownership the parameter keeps the old behaviour: `move` is an optimisation
+       the mask machinery already understands, so it stays legal. */
+    if (parameter->ownership_ == zlang_ownership_none_) {
+        return;
+    }
+    const zlang_ast_expression_t *const _argument_k =
+        expression_index < context->program_->expression_count_
+            ? &context->program_->expressions_[expression_index]
+            : NULL;
+    const zlang_symbol_t *const _symbol_k =
+        _argument_k != NULL && _argument_k->kind_ == zlang_expression_identifier_
+            ? zlang_find_symbol(context, _argument_k->name_)
+            : NULL;
+    if (_symbol_k == NULL || !_symbol_k->is_heap_) {
+        (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_TYPE_MISMATCH, expression_index,
+                                      statement, "a heap parameter needs a heap handle argument");
+        return;
+    }
+    if (parameter->ownership_ == zlang_ownership_unique_ && !is_move) {
+        (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, expression_index,
+                                      statement,
+                                      "a clone unique heap parameter takes ownership; pass move");
+        return;
+    }
+    if (parameter->ownership_ == zlang_ownership_shared_ && is_move) {
+        (void)zlang_report_expression(context, ZLANG_DIAGNOSTIC_ILLEGAL_MOVE, expression_index,
+                                      statement,
+                                      "a shared heap parameter retains; do not move the handle");
+    }
 }
 
 static bool zlang_validate_value_cycles(zlang_semantic_context_t *context) {

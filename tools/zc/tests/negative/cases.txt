@@ -6,6 +6,7 @@ heap_array_copy|1004|a unique heap array is built in place and cannot be copied|
 heap_owner_required|3021|heap requires unique or shared ownership|3|5
 indirect_shared_cycle|3020|shared heap ownership cycle|4|12
 invalid_lock_order|3018|nested lock order is not strictly increasing|6|28
+ownership_parameter_without_move|3010|takes ownership|16|17
 recursion_required|3022|recursion requires the recursive annotation|3|5
 sequential_lock_order|3018|nested lock order is not strictly increasing|6|5
 shared_cycle|3020|shared heap ownership cycle|2|15

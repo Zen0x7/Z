@@ -1,0 +1,16 @@
+struct Leaf {
+    int32 value;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+function take(clone unique heap Leaf leaf): clone int32 {
+    return leaf.value;
+}
+
+function main(): clone int32 {
+    unique heap Leaf leaf = Leaf(4);
+    return take(move leaf);
+}

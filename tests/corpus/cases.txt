@@ -270,6 +270,7 @@ tools/zc/tests/negative/heap_array_copy.zlang|diag:1004
 tools/zc/tests/negative/heap_owner_required.zlang|diag:3021
 tools/zc/tests/negative/indirect_shared_cycle.zlang|diag:3020
 tools/zc/tests/negative/invalid_lock_order.zlang|diag:3018
+tools/zc/tests/negative/ownership_parameter_without_move.zlang|diag:3010
 tools/zc/tests/negative/recursion_required.zlang|diag:3022
 tools/zc/tests/negative/sequential_lock_order.zlang|diag:3018
 tools/zc/tests/negative/shared_cycle.zlang|diag:3020
@@ -284,6 +285,7 @@ tools/zc/tests/negative/value_result_without_destination.zlang|diag:3010
 tools/zc/tests/negative/weak_dangling.zlang|diag:3023
 tools/zc/tests/negative/weak_field_fresh.zlang|diag:1004
 tools/zc/tests/nested_aggregate.zlang|ok
+tools/zc/tests/ownership_parameter.zlang|ok
 tools/zc/tests/program_options.zlang|ok
 tools/zc/tests/range.zlang|ok
 tools/zc/tests/self_edges.zlang|ok

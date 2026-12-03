@@ -704,6 +704,30 @@ static void emits_array_record_field_access(zlang_test_context_t *const context)
 
 /* A moved argument leaves the frame with the callee, so the caller must null the handle before the
    release that follows, or both sides free the same block. */
+static void
+emits_one_body_for_a_parameter_that_states_ownership(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "struct Leaf {\n"
+                                  "    int32 value;\n"
+                                  "}\n"
+                                  "function take(clone unique heap Leaf leaf): clone int32 {\n"
+                                  "    return leaf.value;\n"
+                                  "}\n"
+                                  "function main(): clone int32 {\n"
+                                  "    unique heap Leaf leaf;\n"
+                                  "    return take(move leaf);\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    /* The declaration owns the handle, so the by-value variant is never emitted. */
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "int32_t app_fn_take(app_struct_leaf_t ") == NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "int32_t app_fn_take_m1(app_struct_leaf_t *") != NULL);
+    /* Prototype, definition and the one call site. */
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_, "app_fn_take_m1(") == 3U);
+}
+
 static void nulls_a_moved_argument_before_the_release(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "function consume(clone int32 value): clone int32 {\n"

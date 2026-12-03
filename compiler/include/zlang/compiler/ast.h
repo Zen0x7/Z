@@ -102,6 +102,14 @@ typedef enum zlang_storage_kind_t {
     zlang_storage_kind_heap_
 } zlang_storage_kind_t;
 
+/* How a binding owns what it refers to. */
+typedef enum zlang_ownership_kind_t {
+    zlang_ownership_none_,
+    zlang_ownership_unique_,
+    zlang_ownership_shared_,
+    zlang_ownership_weak_
+} zlang_ownership_kind_t;
+
 typedef struct zlang_ast_string_value_t {
     const char *data_;
     uint32_t length_;
@@ -196,6 +204,9 @@ typedef struct zlang_parameter_t {
     /* An array parameter may state its extents (`array[3] int32`). The shape is then part of the
        contract, so the function is emitted once instead of once per call-site shape. */
     bool has_explicit_extents_;
+    /* `clone unique heap T` states that the callee owns the handle it receives, which the call site
+       must hand over with `move`. `shared` and `weak` retain one reference instead. */
+    zlang_ownership_kind_t ownership_;
 } zlang_parameter_t;
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)

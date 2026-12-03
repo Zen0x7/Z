@@ -5258,6 +5258,25 @@ static const zlang_array_specialization_t *zlang_find_specialization(const zlang
     return NULL;
 }
 
+/* A parameter that states `unique heap` owns the handle, so every call site passes it with `move`.
+   The declaration therefore fixes that bit and the by-value body is never emitted. */
+static uint32_t zlang_declaration_move_mask(const zlang_program_t *program,
+                                            const zlang_ast_statement_t *function) {
+    uint32_t _mask_k = 0U;
+    if (function == NULL) {
+        return 0U;
+    }
+    const size_t _end_k = function->parameter_start_ + function->parameter_count_;
+    for (size_t _index = function->parameter_start_;
+         _index < _end_k && _index < program->parameter_count_; ++_index) {
+        if (program->parameters_[_index].ownership_ == zlang_ownership_unique_ &&
+            _index - function->parameter_start_ < 32U) {
+            _mask_k |= (uint32_t)1U << (uint32_t)(_index - function->parameter_start_);
+        }
+    }
+    return _mask_k;
+}
+
 static uint32_t zlang_call_move_mask(const zlang_program_t *program,
                                      const zlang_ast_expression_t *expression) {
     uint32_t _mask_k = 0U;
@@ -5268,7 +5287,10 @@ static uint32_t zlang_call_move_mask(const zlang_program_t *program,
             _mask_k |= (uint32_t)1U << (uint32_t)_argument;
         }
     }
-    (void)program;
+    if (expression->name_ != NULL) {
+        _mask_k |= zlang_declaration_move_mask(
+            program, zlang_find_function_statement(program, expression->name_));
+    }
     return _mask_k;
 }
 
@@ -5286,7 +5308,9 @@ static size_t zlang_collect_function_masks(const zlang_program_t *program,
                                            size_t capacity) {
     size_t _count_k = 0U;
     if (capacity > 0U) {
-        masks[_count_k++] = 0U;
+        /* A declared `unique heap` parameter owns the handle on every call, so the base variant is
+           that mask instead of zero. */
+        masks[_count_k++] = zlang_declaration_move_mask(program, function);
     }
     for (size_t _index = 0U; _index < program->expression_count_; ++_index) {
         const zlang_ast_expression_t *const _expression_k = &program->expressions_[_index];

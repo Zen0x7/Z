@@ -5509,8 +5509,11 @@ static bool zlang_register_function_names(const zlang_program_t *program,
                     return false;
                 }
                 const uint32_t _mask_k = _masks_k[_mask_index];
+                /* A mask the signature fixes is not a call-site choice, so the body keeps the
+                   declared name instead of advertising a variant nobody selects. */
+                const uint32_t _declared_k = zlang_declaration_move_mask(program, _function_k);
                 bool _name_ok_k = false;
-                if (_mask_k == 0U) {
+                if (_mask_k == 0U || _mask_k == _declared_k) {
                     _name_ok_k = zlang_copy_name(_base_name_k, _entry_k->generated_name_,
                                                  sizeof(_entry_k->generated_name_));
                 } else {

@@ -720,10 +720,10 @@ static void retains_before_a_shared_parameter(zlang_test_context_t *const contex
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     ZLANG_CHECK(context,
                 strstr(_session.output_,
-                       "(zlang_shared_retain(app_local_leaf), app_fn_peek_m1(app_local_leaf))") !=
+                       "(zlang_shared_retain(app_local_leaf), app_fn_peek(app_local_leaf))") !=
                     NULL);
     ZLANG_CHECK(context,
-                strstr(_session.output_, "int32_t app_fn_peek(app_struct_leaf_t ") == NULL);
+                strstr(_session.output_, "app_fn_peek(app_struct_leaf_t app_param") == NULL);
 }
 
 /* The declaration owns the handle, so the by-value variant is never emitted. */
@@ -744,11 +744,12 @@ emits_one_body_for_a_parameter_that_states_ownership(zlang_test_context_t *const
     ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
     /* The declaration owns the handle, so the by-value variant is never emitted. */
     ZLANG_CHECK(context,
-                strstr(_session.output_, "int32_t app_fn_take(app_struct_leaf_t ") == NULL);
+                strstr(_session.output_, "app_fn_take(app_struct_leaf_t app_param") == NULL);
     ZLANG_CHECK(context,
-                strstr(_session.output_, "int32_t app_fn_take_m1(app_struct_leaf_t *") != NULL);
-    /* Prototype, definition and the one call site. */
-    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_, "app_fn_take_m1(") == 3U);
+                strstr(_session.output_, "int32_t app_fn_take(app_struct_leaf_t *") != NULL);
+    /* Prototype, definition and the one call site, under the declared name. */
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_, "app_fn_take(") == 3U);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_take_m1") == NULL);
 }
 
 static void nulls_a_moved_argument_before_the_release(zlang_test_context_t *const context) {

@@ -383,6 +383,16 @@ static const char *zlang_expression_type(const zlang_program_t *program,
                                          const zlang_emitter_t *emitter, size_t index);
 static const char *zlang_atomic_order(const zlang_program_t *program, size_t index);
 
+/* A full table is a limit of the compiler, not a user error, but it still has to be reported: a
+   `return false` alone becomes `ZLANG1000` with no location and no hint. The message must be
+   static, because the diagnostic keeps the pointer instead of a copy. */
+static bool zlang_emitter_limit(zlang_emitter_t *emitter, uint32_t line, uint32_t column) {
+    (void)zlang_diagnostics_add(emitter->diagnostics_, ZLANG_DIAGNOSTIC_EMISSION_LIMIT, line,
+                                column,
+                                "the unit fills an emitter table; split it into smaller modules");
+    return false;
+}
+
 static bool zlang_append_unsigned(zlang_emitter_t *emitter, uint32_t value) {
     char _digits[16];
     const int _written_k = snprintf(_digits, sizeof(_digits), "%u", (unsigned int)value);
@@ -1287,7 +1297,7 @@ static bool zlang_collect_sequences(zlang_emitter_t *emitter, const zlang_progra
            that declares the same shape, whatever the storage of either one. */
         zlang_mark_canonical_shape(program, _statement_k);
         if (emitter->emitted_sequence_count_ >= ZLANG_EMITTED_SEQUENCE_CAPACITY) {
-            return false;
+            return zlang_emitter_limit(emitter, 0U, 0U);
         }
         zlang_emitted_sequence_t *const _entry_k =
             &emitter->emitted_sequences_[emitter->emitted_sequence_count_];
@@ -1387,7 +1397,7 @@ static bool zlang_collect_capacities(zlang_emitter_t *emitter, const zlang_progr
             continue;
         }
         if (emitter->emitted_capacity_count_ >= ZLANG_EMITTED_SEQUENCE_CAPACITY) {
-            return false;
+            return zlang_emitter_limit(emitter, 0U, 0U);
         }
         char _upper[ZLANG_EMITTED_NAME_CAPACITY];
         if (!zlang_upper_name(_statement_k->name_, _upper, sizeof(_upper))) {
@@ -1856,7 +1866,7 @@ static bool zlang_collect_user_result_types(zlang_emitter_t *emitter,
             continue;
         }
         if (emitter->emitted_user_result_count_ >= ZLANG_EMITTED_USER_TYPE_CAPACITY) {
-            return false;
+            return zlang_emitter_limit(emitter, 0U, 0U);
         }
         zlang_emitted_user_result_t *const _entry_k =
             &emitter->emitted_user_results_[emitter->emitted_user_result_count_++];
@@ -1897,7 +1907,7 @@ static bool zlang_collect_user_types(zlang_emitter_t *emitter, const zlang_progr
             continue;
         }
         if (emitter->emitted_user_type_count_ >= ZLANG_EMITTED_USER_TYPE_CAPACITY) {
-            return false;
+            return zlang_emitter_limit(emitter, 0U, 0U);
         }
         zlang_emitted_user_type_t *const _entry_k =
             &emitter->emitted_user_types_[emitter->emitted_user_type_count_++];
@@ -1938,7 +1948,7 @@ static bool zlang_collect_user_types(zlang_emitter_t *emitter, const zlang_progr
                 continue;
             }
             if (emitter->emitted_enum_item_count_ >= ZLANG_EMITTED_ENUM_ITEM_CAPACITY) {
-                return false;
+                return zlang_emitter_limit(emitter, 0U, 0U);
             }
             char _item_upper[ZLANG_EMITTED_NAME_CAPACITY];
             char _base_name[ZLANG_EMITTED_NAME_CAPACITY];
@@ -12478,9 +12488,7 @@ static bool zlang_is_file_scope(const zlang_emitter_t *emitter,
 }
 
 static bool zlang_debug_step(bool ok, const char *label) {
-    if (!ok) {
-        (void)fprintf(stderr, "[emit-step-failed] %s\n", label);
-    }
+    (void)label;
     return ok;
 }
 
@@ -12560,10 +12568,6 @@ static bool zlang_emit_program_pass(const zlang_program_t *program, zlang_emitte
         }
         if (zlang_is_file_scope(emitter, _statement_k)) {
             if (!zlang_emit_statement(program, _statement_k, emitter, 0U)) {
-                (void)fprintf(stderr, "[emit-stmt-failed] %s at %u:%u kind=%d\n",
-                              _statement_k->name_ != NULL ? _statement_k->name_ : "(none)",
-                              (unsigned)_statement_k->line_, (unsigned)_statement_k->column_,
-                              (int)_statement_k->kind_);
                 return false;
             }
         }

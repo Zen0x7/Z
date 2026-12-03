@@ -3945,6 +3945,28 @@ static void exports_common_release_point(zlang_test_context_t *const context) {
     ZLANG_CHECK(context, strstr(_json_k, "\"line\": 3") != NULL);
 }
 
+/* An early release needs proof that nothing observes the owner afterwards. A call in the same scope
+   can hand the handle to a callee, so the release stays at the exits instead. */
+static void
+keeps_releases_at_the_exits_when_a_call_is_in_scope(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k = "function consume(clone int32 value): clone int32 {\n"
+                                  "    return value;\n"
+                                  "}\n"
+                                  "function work(clone boolean flag): clone int32 {\n"
+                                  "    unique heap int32 early = 3;\n"
+                                  "    stack int32 used = consume(early);\n"
+                                  "    if (flag) {\n"
+                                  "        return used + 1;\n"
+                                  "    }\n"
+                                  "    return used;\n"
+                                  "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context, zlang_spec_count_occurrences(_session.output_,
+                                                      "zlang_heap_release(app_local_early)") == 2U);
+}
+
 static void emits_work_guard(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k =

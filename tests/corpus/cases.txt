@@ -36,6 +36,9 @@ docs:site/content/docs/language/types.md:0|ok
 docs:site/content/docs/language/types.md:1|ok
 docs:site/content/docs/quick-start/first-program.md:0|ok
 docs:site/content/docs/quick-start/index.md:0|ok
+docs:site/content/docs/quick-start/migration.md:0|diag:1004
+docs:site/content/docs/quick-start/migration.md:1|diag:1004
+docs:site/content/docs/quick-start/migration.md:2|diag:1004
 docs:site/content/docs/specification/declarations.md:0|ok
 docs:site/content/docs/specification/declarations.md:1|ok
 docs:site/content/docs/specification/declarations.md:2|ok
@@ -238,6 +241,7 @@ tools/zc/tests/compiles.zlang|ok
 tools/zc/tests/conditional_move_release.zlang|ok
 tools/zc/tests/constraints.zlang|ok
 tools/zc/tests/do_while.zlang|ok
+tools/zc/tests/early_release_with_call.zlang|ok
 tools/zc/tests/early_return_certificate.zlang|ok
 tools/zc/tests/emit_c.zlang|ok
 tools/zc/tests/explicit_array_shape.zlang|ok

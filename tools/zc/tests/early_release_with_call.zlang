@@ -1,0 +1,16 @@
+function consume(clone int32 value): clone int32 {
+    return value;
+}
+
+function work(clone boolean flag): clone int32 {
+    unique heap int32 early = 3;
+    stack int32 used = consume(early);
+    if (flag) {
+        return used + 1;
+    }
+    return used;
+}
+
+function main(): clone int32 {
+    return work(true) + work(false);
+}

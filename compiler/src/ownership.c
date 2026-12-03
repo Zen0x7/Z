@@ -535,6 +535,30 @@ static bool zlang_ownership_expression_has_identifier(const zlang_program_t *pro
 
 /* A weak handle observes its strong owner, so the owner must not be released before the weak handle
    is used: `upgrade` after an early release would fail for a handle the program still observes. */
+/* An early release is only provable when the owner cannot be observed after it. A call in the same
+ scope may hand the handle to a callee that upgrades a weak reference or stores it, so a function
+ that calls anything keeps its releases at the exits. */
+static bool zlang_ownership_function_calls_anything(const zlang_program_t *program,
+                                                    const zlang_ast_statement_t *function) {
+    const size_t _end_k = function->body_start_ + function->body_count_;
+    for (size_t _index = function->body_start_;
+         _index < _end_k && _index < program->statement_count_; ++_index) {
+        const zlang_ast_statement_t *const _statement_k = &program->statements_[_index];
+        if (_statement_k->expression_ >= program->expression_count_) {
+            continue;
+        }
+        const zlang_ast_expression_t *const _expression_k =
+            &program->expressions_[_statement_k->expression_];
+        if (_expression_k->kind_ == zlang_expression_call_ ||
+            _expression_k->kind_ == zlang_expression_method_call_ ||
+            _expression_k->kind_ == zlang_expression_spawn_ ||
+            _expression_k->kind_ == zlang_expression_post_) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool zlang_ownership_owner_observed_by_weak(const zlang_program_t *program,
                                                    const zlang_ast_statement_t *function,
                                                    const char *name) {
@@ -829,6 +853,7 @@ static bool zlang_ownership_analyze_variant(const zlang_program_t *program,
                     zlang_ownership_has(_in_k[_candidate].released_, _owner) ||
                     _owner_k->field_name_ != NULL ||
                     zlang_ownership_owner_observed_by_weak(program, function, _owner_k->name_) ||
+                    zlang_ownership_function_calls_anything(program, function) ||
                     zlang_ownership_owner_used_from(program, _owner_k->name_, _index_k,
                                                     _owner_k->scope_end_)) {
                     continue;

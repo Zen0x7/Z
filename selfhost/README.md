@@ -15,6 +15,8 @@ itself:
 - fixed arrays of scalars and bounded strings;
 - `struct` declarations with scalar fields: a capitalised type name is emitted as `struct Name`, a field
   line is translated by shape, and the closing brace is tracked by a flag so C gets `};`;
+- multiple input files concatenated in dependency order, as SH2b specifies; calls to an imported
+  function work because the definition is emitted before the caller;
 - top-level functions with `clone`/`reference` scalar parameters and scalar returns;
 - `if`, `while`, assignment, compound assignment, calls, literals and checked scalar operators;
 - a single native host bridge for stdin/stdout byte I/O (`@native/hostio`);

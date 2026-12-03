@@ -1,0 +1,8 @@
+import { add } from "./math";
+import { host_write_i32, host_write } from "@native/hostio";
+
+function main(): clone int32 {
+    host_write_i32(add(5, 6));
+    host_write("\n");
+    return 0;
+}

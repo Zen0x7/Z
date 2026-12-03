@@ -1,0 +1,3 @@
+function add(clone int32 a, clone int32 b): clone int32 {
+    return a + b;
+}

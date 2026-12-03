@@ -64,13 +64,20 @@ if(NOT stage1_text STREQUAL stage2_text)
     message(FATAL_ERROR "selfhost fixed point failed: stage1 and stage2 differ")
 endif()
 
-foreach(_name arithmetic arrays_loops strings structs)
-    set(_fixture "${WORK_DIR}/tests/${_name}.zlang")
+foreach(_name arithmetic arrays_loops strings structs modules)
+    if(_name STREQUAL "modules")
+        # SH2b: the bootstrap only concatenates its inputs, so dependency order matters.
+        set(_fixture_sources "${WORK_DIR}/tests/math.zlang" "${WORK_DIR}/tests/modules_main.zlang")
+        set(_fixture "${WORK_DIR}/tests/modules_main.zlang")
+    else()
+        set(_fixture_sources "${WORK_DIR}/tests/${_name}.zlang")
+        set(_fixture "${WORK_DIR}/tests/${_name}.zlang")
+    endif()
     set(_fixture_c "${WORK_DIR}/build/${_name}.c")
     set(_fixture_exe "${WORK_DIR}/bin/${_name}")
 
     execute_process(
-        COMMAND "${WORK_DIR}/bin/zlang_stage1" "${_fixture}"
+        COMMAND "${WORK_DIR}/bin/zlang_stage1" ${_fixture_sources}
         WORKING_DIRECTORY "${WORK_DIR}"
         RESULT_VARIABLE fixture_emit OUTPUT_VARIABLE fixture_text ERROR_VARIABLE fixture_error)
     if(NOT fixture_emit EQUAL 0)

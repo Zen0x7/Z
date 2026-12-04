@@ -204,6 +204,9 @@ typedef struct zlang_parameter_t {
     /* An array parameter may state its extents (`array[3] int32`). The shape is then part of the
        contract, so the function is emitted once instead of once per call-site shape. */
     bool has_explicit_extents_;
+    /* `array[N] string[M]` states the element capacity, like a local bounded string array. */
+    bool has_element_capacity_;
+    uint32_t element_capacity_;
     /* `clone unique heap T` states that the callee owns the handle it receives, which the call site
        must hand over with `move`. `shared` and `weak` retain one reference instead. */
     zlang_ownership_kind_t ownership_;

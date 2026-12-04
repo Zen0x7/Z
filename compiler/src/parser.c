@@ -3217,6 +3217,8 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         const bool _is_view_type_k = _type_k->kind_ == zlang_token_view_;
         const char *_parameter_type_k = NULL;
         bool _has_explicit_extents_k = false;
+        bool _has_parameter_element_capacity_k = false;
+        uint32_t _parameter_element_capacity_k = 0U;
         uint32_t _parameter_rank_k = 0U;
         uint32_t _parameter_extents_k[ZLANG_ARRAY_MAX_RANK] = {0};
         if (_is_array_type_k && zlang_parser_current(parser)->kind_ == zlang_token_array_ &&
@@ -3254,6 +3256,25 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
             } else if (!zlang_parser_parse_type_reference(parser, &_element_type_k, false)) {
                 return false;
             }
+            /* `array[N] string[M]` states the element capacity in the signature. */
+            if (_element_type_k != NULL && strcmp(_element_type_k, "string") == 0 &&
+                zlang_parser_current(parser)->kind_ == zlang_token_left_bracket_) {
+                zlang_parser_advance(parser);
+                const zlang_token_t *const _capacity_k = zlang_parser_current(parser);
+                if (_capacity_k->kind_ != zlang_token_integer_literal_ ||
+                    _capacity_k->integer_value_ <= 0) {
+                    zlang_parser_unsupported(parser,
+                                             "a string element needs a positive capacity literal");
+                    return false;
+                }
+                _parameter_element_capacity_k = (uint32_t)_capacity_k->integer_value_;
+                _has_parameter_element_capacity_k = true;
+                zlang_parser_advance(parser);
+                if (!zlang_parser_expect(parser, zlang_token_right_bracket_,
+                                         "expected ']' after the string element capacity")) {
+                    return false;
+                }
+            }
             _parameter_type_k = _element_type_k;
             _has_explicit_extents_k = true;
         } else if (_is_array_type_k) {
@@ -3290,6 +3311,8 @@ static bool zlang_parse_function(zlang_parser_t *parser, const char *owner, bool
         _parameter_k->storage_ = _parameter_storage_k;
         _parameter_k->ownership_ = _parameter_ownership_k;
         _parameter_k->has_explicit_extents_ = _has_explicit_extents_k;
+        _parameter_k->has_element_capacity_ = _has_parameter_element_capacity_k;
+        _parameter_k->element_capacity_ = _parameter_element_capacity_k;
         memset(_parameter_k->extents_, 0, sizeof(_parameter_k->extents_));
         _parameter_k->rank_ = _has_explicit_extents_k ? _parameter_rank_k : 0U;
         for (uint32_t _axis = 0U; _axis < _parameter_rank_k; ++_axis) {

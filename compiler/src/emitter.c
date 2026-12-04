@@ -1167,8 +1167,8 @@ static bool zlang_append_text_suffix(char *text, const char *suffix, size_t capa
 static bool zlang_canonical_array_name_ex(const zlang_program_t *program,
                                           const zlang_emitter_t *emitter, const char *element_type,
                                           uint32_t rank, const uint32_t *extents,
-                                          bool is_element_heap, bool is_outer_heap, char *output,
-                                          size_t capacity) {
+                                          uint32_t element_capacity, bool is_element_heap,
+                                          bool is_outer_heap, char *output, size_t capacity) {
     if (output == NULL || capacity == 0U) {
         return false;
     }
@@ -1188,6 +1188,14 @@ static bool zlang_canonical_array_name_ex(const zlang_program_t *program,
             return false;
         }
     }
+    /* A bounded string element changes the layout, so its capacity is part of the shape name. */
+    if (element_capacity > 0U && strcmp(element_type, "string") == 0) {
+        const int _element_written_k = snprintf(output + strlen(output), capacity - strlen(output),
+                                                "_s%lu", (unsigned long)element_capacity);
+        if (_element_written_k < 0 || (size_t)_element_written_k >= capacity - strlen(output)) {
+            return false;
+        }
+    }
     if (is_element_heap && !zlang_append_text_suffix(output, "_eh", capacity)) {
         return false;
     }
@@ -1200,10 +1208,10 @@ static bool zlang_canonical_array_name_ex(const zlang_program_t *program,
 
 static bool zlang_canonical_array_name(const zlang_program_t *program,
                                        const zlang_emitter_t *emitter, const char *element_type,
-                                       uint32_t rank, const uint32_t *extents, char *output,
-                                       size_t capacity) {
-    return zlang_canonical_array_name_ex(program, emitter, element_type, rank, extents, false,
-                                         false, output, capacity);
+                                       uint32_t rank, const uint32_t *extents,
+                                       uint32_t element_capacity, char *output, size_t capacity) {
+    return zlang_canonical_array_name_ex(program, emitter, element_type, rank, extents,
+                                         element_capacity, false, false, output, capacity);
 }
 
 static bool zlang_make_sequence_names(const zlang_program_t *program, zlang_emitter_t *emitter,
@@ -1223,8 +1231,9 @@ static bool zlang_make_sequence_names(const zlang_program_t *program, zlang_emit
     for (uint32_t _attempt = 0U;; ++_attempt) {
         const bool _canonical_k = zlang_canonical_array_name_ex(
             program, emitter, statement->type_name_, statement->rank_, statement->extents_,
-            statement->is_element_heap_, statement->storage_ == zlang_storage_kind_heap_,
-            _canonical_name, sizeof(_canonical_name));
+            statement->element_capacity_, statement->is_element_heap_,
+            statement->storage_ == zlang_storage_kind_heap_, _canonical_name,
+            sizeof(_canonical_name));
         const bool _canonical_type_k = statement->use_canonical_type_;
         const bool _type_name_ok_k =
             _canonical_type_k
@@ -1351,6 +1360,8 @@ static bool zlang_collect_sequences(zlang_emitter_t *emitter, const zlang_progra
         _shape_k->name_ = _name_k;
         _shape_k->rank_ = _parameter_k->rank_;
         _shape_k->capacity_ = 1U;
+        _shape_k->has_element_capacity_ = _parameter_k->has_element_capacity_;
+        _shape_k->element_capacity_ = _parameter_k->element_capacity_;
         for (uint32_t _axis = 0U; _axis < _parameter_k->rank_; ++_axis) {
             _shape_k->extents_[_axis] = _parameter_k->extents_[_axis];
             _shape_k->capacity_ *= _parameter_k->extents_[_axis];
@@ -1363,10 +1374,10 @@ static bool zlang_collect_sequences(zlang_emitter_t *emitter, const zlang_progra
             &emitter->emitted_sequences_[emitter->emitted_sequence_count_];
         memset(_entry_k, 0, sizeof(*_entry_k));
         _entry_k->statement_ = _shape_k;
-        if (!zlang_make_sequence_names(program, emitter, _shape_k->name_, _shape_k, false,
-                                       _entry_k->type_name_, _entry_k->capacity_macro_,
-                                       _entry_k->element_macro_, _entry_k->length_macro_,
-                                       _entry_k->extent_macros_, sizeof(_entry_k->type_name_))) {
+        if (!zlang_make_sequence_names(
+                program, emitter, _shape_k->name_, _shape_k, _shape_k->has_element_capacity_,
+                _entry_k->type_name_, _entry_k->capacity_macro_, _entry_k->element_macro_,
+                _entry_k->length_macro_, _entry_k->extent_macros_, sizeof(_entry_k->type_name_))) {
             return false;
         }
         ++emitter->emitted_sequence_count_;
@@ -4251,6 +4262,14 @@ static bool zlang_emit_expression(const zlang_program_t *program, size_t index,
                    zlang_emit_index_expression(program, _expression_k->right_, emitter) &&
                    zlang_append_text(emitter, "]");
         }
+        /* Bounded string arrays hold zlang_string_t views in `data_`: indexing one yields a string,
+           not a byte. */
+        if (_symbol_k->is_sequence_ && _symbol_k->type_name_ != NULL &&
+            strcmp(_symbol_k->type_name_, "string") == 0) {
+            return zlang_append_array_data(emitter, _symbol_k) && zlang_append_text(emitter, "[") &&
+                   zlang_emit_index_expression(program, _expression_k->right_, emitter) &&
+                   zlang_append_text(emitter, "]");
+        }
         if (!_symbol_k->is_sequence_ && strcmp(_symbol_k->type_name_, "string") == 0) {
             return zlang_append_text(emitter, "zlang_string_byte(") &&
                    zlang_append_text(emitter, _name_k) && zlang_append_text(emitter, ", ") &&
@@ -6049,7 +6068,7 @@ static bool zlang_emit_specialization_typedefs(const zlang_program_t *program,
             &emitter->array_specializations_[_index];
         char _type_name_k[ZLANG_EMITTED_NAME_CAPACITY];
         if (!zlang_canonical_array_name_ex(program, emitter, _entry_k->type_name_, _entry_k->rank_,
-                                           _entry_k->extents_, _entry_k->is_element_heap_,
+                                           _entry_k->extents_, 0U, _entry_k->is_element_heap_,
                                            _entry_k->is_outer_heap_, _type_name_k,
                                            sizeof(_type_name_k)) ||
             zlang_has_sequence_type(emitter, _type_name_k)) {
@@ -8354,7 +8373,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             const zlang_array_specialization_t *const _spec_k = emitter->active_specialization_;
             char _canonical_k[ZLANG_EMITTED_NAME_CAPACITY];
             if (!zlang_canonical_array_name(program, emitter, _spec_k->type_name_, _spec_k->rank_,
-                                            _spec_k->extents_, _canonical_k,
+                                            _spec_k->extents_, 0U, _canonical_k,
                                             sizeof(_canonical_k)) ||
                 !zlang_register_symbol(emitter, statement->name_, _spec_k->type_name_, "app_local_",
                                        _spec_k->rank_, true, false, true, false, _name,
@@ -9237,16 +9256,16 @@ static bool zlang_emit_statement(const zlang_program_t *program,
             char _return_array_type_k[ZLANG_EMITTED_NAME_CAPACITY];
             const char *_return_type_k = NULL;
             if (statement->is_array_return_ && _specialization_k != NULL) {
-                if (zlang_canonical_array_name(program, emitter, _specialization_k->type_name_,
-                                               _specialization_k->rank_,
-                                               _specialization_k->extents_, _return_array_type_k,
-                                               sizeof(_return_array_type_k))) {
+                if (zlang_canonical_array_name(
+                        program, emitter, _specialization_k->type_name_, _specialization_k->rank_,
+                        _specialization_k->extents_, 0U, _return_array_type_k,
+                        sizeof(_return_array_type_k))) {
                     _return_type_k = _return_array_type_k;
                 }
             } else if (statement->is_array_return_) {
                 if (zlang_canonical_array_name(program, emitter, statement->type_name_,
                                                statement->return_rank_, statement->return_extents_,
-                                               _return_array_type_k,
+                                               0U, _return_array_type_k,
                                                sizeof(_return_array_type_k))) {
                     _return_type_k = _return_array_type_k;
                 }
@@ -9348,6 +9367,7 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                     }
                     if (_symbol_k != NULL) {
                         _symbol_k->is_array_ = true;
+                        _symbol_k->is_sequence_ = true;
                         _symbol_k->is_element_heap_ =
                             _specialization_k != NULL && _specialization_k->is_element_heap_;
                         _symbol_k->array_rank_ = _parameter_rank_k;
@@ -9361,7 +9381,8 @@ static bool zlang_emit_statement(const zlang_program_t *program,
                 if (_parameter_k->is_array_) {
                     if (zlang_canonical_array_name(program, emitter, _parameter_type_name_k,
                                                    _parameter_rank_k, _parameter_extents_k,
-                                                   _array_type_k, sizeof(_array_type_k))) {
+                                                   _parameter_k->element_capacity_, _array_type_k,
+                                                   sizeof(_array_type_k))) {
                         _parameter_type_k = _array_type_k;
                     }
                 } else {
@@ -10903,10 +10924,10 @@ static bool zlang_emit_user_types(const zlang_program_t *program, zlang_emitter_
                     char _field_array_type_k[ZLANG_EMITTED_NAME_CAPACITY];
                     const char *_type_k = NULL;
                     if (_field_k->kind_ == zlang_statement_array_declaration_) {
-                        if (zlang_canonical_array_name(program, emitter, _field_k->type_name_,
-                                                       _field_k->rank_, _field_k->extents_,
-                                                       _field_array_type_k,
-                                                       sizeof(_field_array_type_k))) {
+                        if (zlang_canonical_array_name(
+                                program, emitter, _field_k->type_name_, _field_k->rank_,
+                                _field_k->extents_, _field_k->element_capacity_,
+                                _field_array_type_k, sizeof(_field_array_type_k))) {
                             _type_k = _field_array_type_k;
                         }
                     } else {
@@ -11396,9 +11417,9 @@ static bool zlang_emit_rebind_function(const zlang_program_t *program, zlang_emi
             return false;
         }
     }
-    if (!zlang_append_text(emitter, "static void ") || !zlang_append_text(emitter, _name_k) ||
-        !zlang_append_text(emitter, "(") || !zlang_append_text(emitter, _c_type_k) ||
-        !zlang_append_text(emitter, " *app_value) {\n")) {
+    if (!zlang_append_text(emitter, "ZLANG_MAYBE_UNUSED static void ") ||
+        !zlang_append_text(emitter, _name_k) || !zlang_append_text(emitter, "(") ||
+        !zlang_append_text(emitter, _c_type_k) || !zlang_append_text(emitter, " *app_value) {\n")) {
         return false;
     }
     if (_struct_k != NULL) {
@@ -11581,7 +11602,7 @@ static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_
     const char *_return_type_k = NULL;
     if (_statement_k->is_array_return_ && _specialization_k != NULL) {
         if (zlang_canonical_array_name_ex(program, emitter, _specialization_k->type_name_,
-                                          _specialization_k->rank_, _specialization_k->extents_,
+                                          _specialization_k->rank_, _specialization_k->extents_, 0U,
                                           _specialization_k->is_element_heap_,
                                           _specialization_k->is_outer_heap_, _return_array_type_k,
                                           sizeof(_return_array_type_k))) {
@@ -11590,7 +11611,7 @@ static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_
     } else if (_statement_k->is_array_return_) {
         if (zlang_canonical_array_name(program, emitter, _statement_k->type_name_,
                                        _statement_k->return_rank_, _statement_k->return_extents_,
-                                       _return_array_type_k, sizeof(_return_array_type_k))) {
+                                       0U, _return_array_type_k, sizeof(_return_array_type_k))) {
             _return_type_k = _return_array_type_k;
         }
     } else {
@@ -11634,7 +11655,7 @@ static bool zlang_emit_function_prototype(const zlang_program_t *program, zlang_
         if (_parameter_k->is_array_) {
             if (zlang_canonical_array_name_ex(
                     program, emitter, _parameter_type_name_k, _parameter_rank_k,
-                    _parameter_extents_k,
+                    _parameter_extents_k, _parameter_k->element_capacity_,
                     _specialization_k != NULL && _specialization_k->is_element_heap_,
                     _specialization_k != NULL && _specialization_k->is_outer_heap_, _array_type_k,
                     sizeof(_array_type_k))) {

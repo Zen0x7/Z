@@ -250,7 +250,7 @@
 #define ZLANG_SPEC_STRING_SEQUENCE_SOURCE                                                          \
     "stack array[2] string[8] names = {\"a\", \"b\"};\n"                                           \
     "names[0] = \"d\";"
-#define ZLANG_SPEC_STRING_SEQUENCE_TYPE_EXPECTED "typedef struct zlang_gen_array_string_2_t"
+#define ZLANG_SPEC_STRING_SEQUENCE_TYPE_EXPECTED "typedef struct zlang_gen_array_string_2_s8_t"
 #define ZLANG_SPEC_STRING_SEQUENCE_APPEND_EXPECTED "_names.data_[0] = zlang_string_concat("
 #define ZLANG_SPEC_STRING_SEQUENCE_STORAGE_EXPECTED "ZLANG_NAMES_ELEMENT_CAPACITY + ZLANG_ONE"
 

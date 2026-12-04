@@ -1,0 +1,11 @@
+import { write } from "@std/io";
+
+function first(clone array[2] string[8] names): clone int32 {
+    write(names[0]);
+    return 0;
+}
+
+function main(): clone int32 {
+    stack array[2] string[8] names = {"ab", "cd"};
+    return first(names);
+}

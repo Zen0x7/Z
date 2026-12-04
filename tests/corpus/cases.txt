@@ -303,6 +303,7 @@ tools/zc/tests/shared_container_owning_elements.zlang|ok
 tools/zc/tests/shared_heap_variant.zlang|ok
 tools/zc/tests/stack_parameter.zlang|ok
 tools/zc/tests/stateful_calls.zlang|ok
+tools/zc/tests/string_array_parameter.zlang|ok
 tools/zc/tests/switch.zlang|ok
 tools/zc/tests/ternary.zlang|ok
 tools/zc/tests/tto.zlang|ok

@@ -1,0 +1,28 @@
+import { write } from "@std/io";
+
+struct Leaf {
+    int32 value;
+
+    constructor(clone int32 value) {
+        self.value = value;
+    }
+}
+
+function report(clone result_type<shared Leaf, status_code> got): clone int32 {
+    if (got.is_ok()) {
+        shared heap Leaf strong = got.get();
+        write(strong.value);
+        write("\n");
+        return strong.value;
+    }
+    write(got.message());
+    write("\n");
+    return -1;
+}
+
+function main(): clone int32 {
+    shared heap Leaf leaf = Leaf(7);
+    weak heap Leaf borrowed = leaf;
+    stack result_type<shared Leaf, status_code> result = borrowed.upgrade();
+    return report(result);
+}

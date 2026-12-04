@@ -42,9 +42,23 @@ function main(): clone int32 {
     write(heap_demo());
     write("\n");
 
+    /* Every concurrency call returns a result. Check it before taking the handle: `get()` on a
+       failed result would hand back an empty slot. The result itself is a value type, so it is safe
+       to pass between functions with `clone`. */
     stack result_type<executor, status_code> engine_result = executor();
+    if (!engine_result.is_ok()) {
+        write(engine_result.message());
+        write("\n");
+        return -1;
+    }
     stack executor engine = engine_result.get();
+
     stack result_type<strand, status_code> ordered_result = make_strand(engine);
+    if (!ordered_result.is_ok()) {
+        write(ordered_result.message());
+        write("\n");
+        return -2;
+    }
     stack strand ordered = ordered_result.get();
     post(engine, report, 1U);
     post(ordered, report, 2U);
@@ -52,6 +66,11 @@ function main(): clone int32 {
     after(engine, 5U, finish, engine, 0U);
 
     stack result_type<thread, status_code> driver_result = spawn drive(engine);
+    if (!driver_result.is_ok()) {
+        write(driver_result.message());
+        write("\n");
+        return -3;
+    }
     stack thread driver = driver_result.get();
     join driver;
     return 0;

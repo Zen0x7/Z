@@ -704,6 +704,40 @@ static void emits_array_record_field_access(zlang_test_context_t *const context)
 
 /* A shared parameter owns one reference: the caller retains before the call and the callee releases
    at exit, so the caller keeps its own handle and the function still has a single body. */
+/* A result envelope is a value, so it crosses a function boundary as a parameter: the callee checks
+   `is_ok()` before taking the handle and the caller keeps its own reference. */
+static void passes_a_result_envelope_as_a_parameter(zlang_test_context_t *const context) {
+    zlang_spec_session_t _session;
+    const char *const _source_k =
+        "struct Leaf {\n"
+        "    int32 value;\n"
+        "}\n"
+        "function report(clone result_type<shared Leaf, status_code> got): "
+        "clone int32 {\n"
+        "    if (got.is_ok()) {\n"
+        "        shared heap Leaf strong = got.get();\n"
+        "        return strong.value;\n"
+        "    }\n"
+        "    return -1;\n"
+        "}\n"
+        "function main(): clone int32 {\n"
+        "    shared heap Leaf leaf;\n"
+        "    weak heap Leaf borrowed = leaf;\n"
+        "    stack result_type<shared Leaf, status_code> result = "
+        "borrowed.upgrade();\n"
+        "    return report(result);\n"
+        "}\n";
+
+    ZLANG_CHECK(context, zlang_spec_transpile(&_session, _source_k));
+    ZLANG_CHECK(context,
+                strstr(_session.output_,
+                       "int32_t app_fn_report(zlang_std_result_handle_status_t app_param_got)") !=
+                    NULL);
+    ZLANG_CHECK(context,
+                strstr(_session.output_, "zlang_shared_result_is_ok(app_param_got)") != NULL);
+    ZLANG_CHECK(context, strstr(_session.output_, "app_fn_report(app_local_result)") != NULL);
+}
+
 static void retains_before_a_shared_parameter(zlang_test_context_t *const context) {
     zlang_spec_session_t _session;
     const char *const _source_k = "struct Leaf {\n"

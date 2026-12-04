@@ -298,6 +298,7 @@ tools/zc/tests/ownership_parameter_shared.zlang|ok
 tools/zc/tests/ownership_parameter_weak.zlang|ok
 tools/zc/tests/program_options.zlang|ok
 tools/zc/tests/range.zlang|ok
+tools/zc/tests/result_parameter.zlang|ok
 tools/zc/tests/self_edges.zlang|ok
 tools/zc/tests/shared_container_owning_elements.zlang|ok
 tools/zc/tests/shared_heap_variant.zlang|ok

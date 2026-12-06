@@ -43,7 +43,9 @@ typedef struct zlang_mutex_t {
     atomic_flag flag_;
 } zlang_mutex_t;
 
+// clang-format off
 #define ZLANG_MUTEX_INIT {ATOMIC_FLAG_INIT}
+// clang-format on
 
 ZLANG_STATIC_INLINE void zlang_mutex_init(zlang_mutex_t *mutex) {
     atomic_flag_clear(&mutex->flag_);
@@ -64,7 +66,9 @@ typedef struct zlang_shared_mutex_t {
     atomic_int state_;
 } zlang_shared_mutex_t;
 
+// clang-format off
 #define ZLANG_SHARED_MUTEX_INIT {ATOMIC_FLAG_INIT, 0}
+// clang-format on
 
 ZLANG_STATIC_INLINE void zlang_shared_mutex_init(zlang_shared_mutex_t *mutex) {
     atomic_flag_clear(&mutex->gate_);
@@ -111,7 +115,9 @@ typedef struct zlang_thread_t {
     bool started_;
     bool joined_;
 } zlang_thread_t;
+// clang-format off
 #define ZLANG_THREAD_INIT {NULL, NULL, false, false}
+// clang-format on
 ZLANG_STATIC_INLINE void zlang_thread_init(zlang_thread_t *thread) {
     thread->id_ = NULL;
     thread->context_ = NULL;
@@ -136,7 +142,7 @@ ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
         zlang_trap(ZLANG_TRAP_INVALID_ARGUMENT);
     }
     (void)CloseHandle(thread->id_);
-    ZLANG_RELEASE(thread->context_);
+    /* The thread entry owns the context and releases it before returning. */
     thread->context_ = NULL;
     thread->joined_ = true;
 }
@@ -146,7 +152,9 @@ typedef struct zlang_thread_t {
     bool started_;
     bool joined_;
 } zlang_thread_t;
+// clang-format off
 #define ZLANG_THREAD_INIT {NULL, false, false}
+// clang-format on
 ZLANG_STATIC_INLINE void zlang_thread_init(zlang_thread_t *thread) {
     thread->context_ = NULL;
     thread->started_ = false;
@@ -163,7 +171,7 @@ ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
     if (!thread->started_ || thread->joined_) {
         return;
     }
-    ZLANG_RELEASE(thread->context_);
+    /* The thread entry owns the context and releases it before returning. */
     thread->context_ = NULL;
     thread->joined_ = true;
 }
@@ -176,7 +184,9 @@ typedef struct zlang_thread_t {
     bool started_;
     bool joined_;
 } zlang_thread_t;
+// clang-format off
 #define ZLANG_THREAD_INIT {0, NULL, false, false}
+// clang-format on
 ZLANG_STATIC_INLINE void zlang_thread_init(zlang_thread_t *thread) {
     thread->id_ = 0;
     thread->context_ = NULL;
@@ -199,7 +209,7 @@ ZLANG_STATIC_INLINE void zlang_thread_join(zlang_thread_t *thread) {
     if (pthread_join(thread->id_, NULL) != 0) {
         zlang_trap(ZLANG_TRAP_INVALID_ARGUMENT);
     }
-    ZLANG_RELEASE(thread->context_);
+    /* The thread entry owns the context and releases it before returning. */
     thread->context_ = NULL;
     thread->joined_ = true;
 }

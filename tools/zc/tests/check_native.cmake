@@ -1,5 +1,8 @@
-if(NOT ZLANG_COMPILE OR NOT SOURCE OR NOT EXPECTED OR NOT WORK_DIR OR NOT C_COMPILER OR NOT C_COMPILER_ID)
-    message(FATAL_ERROR "check_native.cmake requires ZLANG_COMPILE, SOURCE, EXPECTED, WORK_DIR, C_COMPILER and C_COMPILER_ID")
+if(NOT ZLANG_COMPILE OR NOT SOURCE OR NOT EXPECTED OR NOT WORK_DIR OR NOT C_COMPILER OR
+   NOT C_COMPILER_ID OR NOT CMAKE_SYSTEM_NAME)
+    message(FATAL_ERROR
+        "check_native.cmake requires ZLANG_COMPILE, SOURCE, EXPECTED, WORK_DIR, C_COMPILER, "
+        "C_COMPILER_ID and CMAKE_SYSTEM_NAME")
 endif()
 get_filename_component(_stem "${SOURCE}" NAME_WE)
 get_filename_component(_project_dir "${SOURCE}" DIRECTORY)
@@ -9,7 +12,11 @@ file(MAKE_DIRECTORY "${WORK_DIR}")
 file(COPY "${_project_dir}/" DESTINATION "${WORK_DIR}")
 set(_config "compiler:\n  include_dirs:\n    - \".\"\n")
 if(NOT C_COMPILER_ID MATCHES "MSVC")
-    string(APPEND _config "  link_libraries:\n    - \"m\"\n  link_flags:\n    - \"-Wl,-z,now\"\n")
+    string(APPEND _config "  link_libraries:\n    - \"m\"\n")
+    # Only ELF linkers accept -z now; Apple's linker rejects it.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        string(APPEND _config "  link_flags:\n    - \"-Wl,-z,now\"\n")
+    endif()
 endif()
 string(APPEND _config "modules:\n  my_math:\n    base_path: \".\"\n    bridge:\n      api: \"api.zlang\"\n      header: \"my_math.h\"\n      source: \"my_math_bridge.c\"\n")
 file(WRITE "${WORK_DIR}/zlang.yaml" "${_config}")

@@ -34,9 +34,10 @@
 #define ZLANG_TWO 2U
 
 /* generated user types */
-typedef struct app_struct_m_mathutil_api_zlang_scale_t {
+typedef struct app_struct_m_mathutil_bridge_api_zlang_scale_t app_struct_m_mathutil_bridge_api_zlang_scale_t;
+typedef struct app_struct_m_mathutil_bridge_api_zlang_scale_t {
     int32_t factor_;
-} app_struct_m_mathutil_api_zlang_scale_t;
+} app_struct_m_mathutil_bridge_api_zlang_scale_t;
 
 /* generated string literals */
 #define ZLANG_LITERAL_0_LENGTH 5U
@@ -66,84 +67,84 @@ int32_t app_fn_main(void);
 
 /* generated thread helpers */
 
-typedef struct zlang_gen_thread_ctx_75 {
+typedef struct zlang_gen_thread_ctx_95 {
     zlang_executor_t * field_0_;
-} zlang_gen_thread_ctx_75;
-static void *zlang_gen_thread_thunk_75(void *context) {
-    zlang_gen_thread_ctx_75 *const _ctx = (zlang_gen_thread_ctx_75 *)context;
+} zlang_gen_thread_ctx_95;
+static void *zlang_gen_thread_thunk_95(void *context) {
+    zlang_gen_thread_ctx_95 *const _ctx = (zlang_gen_thread_ctx_95 *)context;
     app_fn_drive(_ctx->field_0_);
     ZLANG_RELEASE(_ctx);
     return NULL;
 }
-static zlang_std_result_thread_status_t zlang_gen_spawn_75(zlang_executor_t * app_arg_0) {
-    zlang_gen_thread_ctx_75 *const _ctx = (zlang_gen_thread_ctx_75 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_75));
+static zlang_std_result_thread_status_t zlang_gen_spawn_95(zlang_executor_t * app_arg_0) {
+    zlang_gen_thread_ctx_95 *const _ctx = (zlang_gen_thread_ctx_95 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_95));
     _ctx->field_0_ = app_arg_0;
-    return zlang_std_concurrent_spawn(zlang_thread_start(zlang_gen_thread_thunk_75, _ctx));
+    return zlang_std_concurrent_spawn(zlang_thread_start(zlang_gen_thread_thunk_95, _ctx));
 }
 
 
 /* generated async helpers */
 
-typedef struct zlang_gen_thread_ctx_59 {
+typedef struct zlang_gen_thread_ctx_79 {
     uint32_t field_0_;
-} zlang_gen_thread_ctx_59;
-static void *zlang_gen_thread_thunk_59(void *context) {
-    zlang_gen_thread_ctx_59 *const _ctx = (zlang_gen_thread_ctx_59 *)context;
+} zlang_gen_thread_ctx_79;
+static void *zlang_gen_thread_thunk_79(void *context) {
+    zlang_gen_thread_ctx_79 *const _ctx = (zlang_gen_thread_ctx_79 *)context;
     app_fn_report(_ctx->field_0_);
     ZLANG_RELEASE(_ctx);
     return NULL;
 }
-static zlang_std_result_void_status_t zlang_gen_spawn_59(void *app_target, uint32_t app_target_kind, uint32_t app_arg_0) {
-    zlang_gen_thread_ctx_59 *const _ctx = (zlang_gen_thread_ctx_59 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_59));
+static zlang_std_result_void_status_t zlang_gen_spawn_79(void *app_target, uint32_t app_target_kind, uint32_t app_arg_0) {
+    zlang_gen_thread_ctx_79 *const _ctx = (zlang_gen_thread_ctx_79 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_79));
     _ctx->field_0_ = app_arg_0;
-    return zlang_std_concurrent_post(app_target, app_target_kind, zlang_gen_thread_thunk_59, _ctx);
+    return zlang_std_concurrent_post(app_target, app_target_kind, zlang_gen_thread_thunk_79, _ctx);
 }
 
-typedef struct zlang_gen_thread_ctx_63 {
+typedef struct zlang_gen_thread_ctx_83 {
     uint32_t field_0_;
-} zlang_gen_thread_ctx_63;
-static void *zlang_gen_thread_thunk_63(void *context) {
-    zlang_gen_thread_ctx_63 *const _ctx = (zlang_gen_thread_ctx_63 *)context;
+} zlang_gen_thread_ctx_83;
+static void *zlang_gen_thread_thunk_83(void *context) {
+    zlang_gen_thread_ctx_83 *const _ctx = (zlang_gen_thread_ctx_83 *)context;
     app_fn_report(_ctx->field_0_);
     ZLANG_RELEASE(_ctx);
     return NULL;
 }
-static zlang_std_result_void_status_t zlang_gen_spawn_63(void *app_target, uint32_t app_target_kind, uint32_t app_arg_0) {
-    zlang_gen_thread_ctx_63 *const _ctx = (zlang_gen_thread_ctx_63 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_63));
+static zlang_std_result_void_status_t zlang_gen_spawn_83(void *app_target, uint32_t app_target_kind, uint32_t app_arg_0) {
+    zlang_gen_thread_ctx_83 *const _ctx = (zlang_gen_thread_ctx_83 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_83));
     _ctx->field_0_ = app_arg_0;
-    return zlang_std_concurrent_post(app_target, app_target_kind, zlang_gen_thread_thunk_63, _ctx);
+    return zlang_std_concurrent_post(app_target, app_target_kind, zlang_gen_thread_thunk_83, _ctx);
 }
 
-typedef struct zlang_gen_thread_ctx_67 {
+typedef struct zlang_gen_thread_ctx_87 {
     uint32_t field_0_;
-} zlang_gen_thread_ctx_67;
-static void *zlang_gen_thread_thunk_67(void *context) {
-    zlang_gen_thread_ctx_67 *const _ctx = (zlang_gen_thread_ctx_67 *)context;
+} zlang_gen_thread_ctx_87;
+static void *zlang_gen_thread_thunk_87(void *context) {
+    zlang_gen_thread_ctx_87 *const _ctx = (zlang_gen_thread_ctx_87 *)context;
     app_fn_report(_ctx->field_0_);
     ZLANG_RELEASE(_ctx);
     return NULL;
 }
-static zlang_std_result_void_status_t zlang_gen_spawn_67(void *app_target, uint32_t app_target_kind, uint32_t app_arg_0) {
-    zlang_gen_thread_ctx_67 *const _ctx = (zlang_gen_thread_ctx_67 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_67));
+static zlang_std_result_void_status_t zlang_gen_spawn_87(void *app_target, uint32_t app_target_kind, uint32_t app_arg_0) {
+    zlang_gen_thread_ctx_87 *const _ctx = (zlang_gen_thread_ctx_87 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_87));
     _ctx->field_0_ = app_arg_0;
-    return zlang_std_concurrent_post(app_target, app_target_kind, zlang_gen_thread_thunk_67, _ctx);
+    return zlang_std_concurrent_post(app_target, app_target_kind, zlang_gen_thread_thunk_87, _ctx);
 }
 
-typedef struct zlang_gen_thread_ctx_73 {
+typedef struct zlang_gen_thread_ctx_93 {
     zlang_executor_t * field_0_;
     uint32_t field_1_;
-} zlang_gen_thread_ctx_73;
-static void *zlang_gen_thread_thunk_73(void *context) {
-    zlang_gen_thread_ctx_73 *const _ctx = (zlang_gen_thread_ctx_73 *)context;
+} zlang_gen_thread_ctx_93;
+static void *zlang_gen_thread_thunk_93(void *context) {
+    zlang_gen_thread_ctx_93 *const _ctx = (zlang_gen_thread_ctx_93 *)context;
     app_fn_finish(_ctx->field_0_, _ctx->field_1_);
     ZLANG_RELEASE(_ctx);
     return NULL;
 }
-static zlang_std_result_void_status_t zlang_gen_spawn_73(void *app_target, uint32_t app_target_kind, uint32_t app_delay, zlang_executor_t * app_arg_0, uint32_t app_arg_1) {
-    zlang_gen_thread_ctx_73 *const _ctx = (zlang_gen_thread_ctx_73 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_73));
+static zlang_std_result_void_status_t zlang_gen_spawn_93(void *app_target, uint32_t app_target_kind, uint32_t app_delay, zlang_executor_t * app_arg_0, uint32_t app_arg_1) {
+    zlang_gen_thread_ctx_93 *const _ctx = (zlang_gen_thread_ctx_93 *)ZLANG_ALLOCATE(sizeof(zlang_gen_thread_ctx_93));
     _ctx->field_0_ = app_arg_0;
     _ctx->field_1_ = app_arg_1;
-    return zlang_std_concurrent_timer(app_target, app_target_kind, app_delay, zlang_gen_thread_thunk_73, _ctx);
+    return zlang_std_concurrent_timer(app_target, app_target_kind, app_delay, zlang_gen_thread_thunk_93, _ctx);
 }
 
 
@@ -199,15 +200,42 @@ int32_t app_fn_main(void) {
     zlang_std_io_write_string(zlang_gen_literal_4);
     zlang_std_io_write_i32(app_fn_heap_demo());
     zlang_std_io_write_string(zlang_gen_literal_1);
+    /* Every concurrency call returns a result. Check it before taking the handle: `get()` on a
+       failed result would hand back an empty slot. The result itself is a value type, so it is safe
+       to pass between functions with `clone`. */
     zlang_std_result_executor_status_t app_local_engine_result = zlang_std_concurrent_executor();
+
+    if (!zlang_std_status_is_ok(app_local_engine_result.code_)) {
+        zlang_std_io_write_string(app_local_engine_result.what_);
+        zlang_std_io_write_string(zlang_gen_literal_1);
+
+        return zlang_neg_i32(1);
+    }
+
     zlang_executor_t * app_local_engine = app_local_engine_result.value_;
     zlang_std_result_strand_status_t app_local_ordered_result = zlang_std_concurrent_strand(app_local_engine);
+
+    if (!zlang_std_status_is_ok(app_local_ordered_result.code_)) {
+        zlang_std_io_write_string(app_local_ordered_result.what_);
+        zlang_std_io_write_string(zlang_gen_literal_1);
+
+        return zlang_neg_i32(2);
+    }
+
     zlang_strand_t * app_local_ordered = app_local_ordered_result.value_;
-    zlang_gen_spawn_59(app_local_engine, 0U, 1U);
-    zlang_gen_spawn_63(app_local_ordered, 1U, 2U);
-    zlang_gen_spawn_67(app_local_ordered, 1U, 3U);
-    zlang_gen_spawn_73(app_local_engine, 0U, 5U, app_local_engine, 0U);
-    zlang_std_result_thread_status_t app_local_driver_result = zlang_gen_spawn_75(app_local_engine);
+    zlang_gen_spawn_79(app_local_engine, 0U, 1U);
+    zlang_gen_spawn_83(app_local_ordered, 1U, 2U);
+    zlang_gen_spawn_87(app_local_ordered, 1U, 3U);
+    zlang_gen_spawn_93(app_local_engine, 0U, 5U, app_local_engine, 0U);
+    zlang_std_result_thread_status_t app_local_driver_result = zlang_gen_spawn_95(app_local_engine);
+
+    if (!zlang_std_status_is_ok(app_local_driver_result.code_)) {
+        zlang_std_io_write_string(app_local_driver_result.what_);
+        zlang_std_io_write_string(zlang_gen_literal_1);
+
+        return zlang_neg_i32(3);
+    }
+
     zlang_thread_t app_local_driver = app_local_driver_result.value_;
         zlang_std_concurrent_join(&app_local_driver);
 

@@ -307,6 +307,30 @@ static void *zlang_test_executor_run(void *context) {
     return NULL;
 }
 
+typedef struct zlang_test_thread_context_t {
+    _Atomic int *signal_;
+} zlang_test_thread_context_t;
+
+static void *zlang_test_releasing_entry(void *context) {
+    zlang_test_thread_context_t *const _context_k = (zlang_test_thread_context_t *)context;
+    atomic_fetch_add_explicit(_context_k->signal_, 1, memory_order_relaxed);
+    ZLANG_RELEASE(_context_k);
+    return NULL;
+}
+
+static void thread_join_leaves_context_ownership_to_the_entry(zlang_test_context_t *const context) {
+    _Atomic int _signal_k = 0;
+    zlang_test_thread_context_t *const _context_k =
+        (zlang_test_thread_context_t *)ZLANG_ALLOCATE(sizeof(zlang_test_thread_context_t));
+    ZLANG_CHECK(context, _context_k != NULL);
+    _context_k->signal_ = &_signal_k;
+    zlang_thread_t _worker_k = zlang_thread_start(zlang_test_releasing_entry, _context_k);
+
+    zlang_thread_join(&_worker_k);
+
+    ZLANG_CHECK(context, atomic_load_explicit(&_signal_k, memory_order_relaxed) == 1);
+}
+
 static void executor_strand_and_timer_run_tasks(zlang_test_context_t *const context) {
     _Atomic int _value_k = 0;
     zlang_executor_t *const _pool_k = zlang_executor_create(0U);
@@ -323,6 +347,7 @@ static void executor_strand_and_timer_run_tasks(zlang_test_context_t *const cont
     zlang_executor_stop(_pool_k);
     zlang_thread_join(&_driver_k);
     zlang_strand_destroy(_strand_k);
+    zlang_executor_destroy(_pool_k);
 
     ZLANG_CHECK(context, atomic_load_explicit(&_value_k, memory_order_relaxed) == 3);
 }

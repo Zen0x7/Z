@@ -481,6 +481,7 @@ if(ZLANG_BUILD_TESTS)
                      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/native_project
                      -DC_COMPILER=${CMAKE_C_COMPILER}
                      -DC_COMPILER_ID=${CMAKE_C_COMPILER_ID}
+                     -DCMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}
                      -DEXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_native.cmake)
     set_tests_properties(zlang.cli.native PROPERTIES LABELS module:cli)

@@ -917,9 +917,9 @@ static bool zlang_cli_write_bridges(const zlang_modules_t *modules,
         for (size_t _index = 0U; _index < strlen(_entry_k->alias_); ++_index) {
             const unsigned char _character_k = (unsigned char)_entry_k->alias_[_index];
             const unsigned char _upper_k =
-                _character_k >= (unsigned char)'a' && _character_k <= (unsigned char)'z'
-                    ? _character_k - (unsigned char)'a' + (unsigned char)'A'
-                    : _character_k;
+                (unsigned char)(_character_k >= 'a' && _character_k <= 'z'
+                                    ? _character_k - 'a' + 'A'
+                                    : _character_k);
             _guard_k[_guard_length_k++] = (char)_upper_k;
         }
         _guard_k[_guard_length_k] = '\0';

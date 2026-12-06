@@ -13,8 +13,10 @@
    text, so a parser can fill it in without pulling in the emitter. Expressions
    and statements refer to each other by index into caller-owned arrays. */
 
+// clang-format off
 #define ZLANG_NO_EXPRESSION ((size_t) - 1)
 #define ZLANG_NO_STATEMENT ((size_t) - 1)
+// clang-format on
 #define ZLANG_CALL_ARGUMENT_CAPACITY 32U
 #define ZLANG_ARRAY_MAX_RANK 4U
 #define ZLANG_MAX_INFERRED_SHAPES 16U
